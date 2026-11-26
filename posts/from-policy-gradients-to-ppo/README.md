@@ -14,14 +14,14 @@ Keep `_freeze/` intact. For a full preview use `quarto render --render all -M dr
 
 ## Run
 
-The running example uses the dependency-free Node implementation in `implementations/branching.mjs`. Its finite episodes use gamma=1, independent sigmoid logits, safe reward 1, and exits 6 or -2 after entering the second state. The browser and the experiment runner share this exact implementation:
+The running example is Sutton and Barto's short corridor with switched actions (Example 13.1), implemented without dependencies in `implementations/corridor.mjs`: three cells, actions swapped in the middle cell, reward -1 per step, gamma=1, and one logistic parameter shared by every cell. The module gives exact values, gradients and visit counts, and samples episodes for the browser demonstrations.
 
 ```text
 node tests/test_demos.mjs
-node experiments/run_branching.mjs
+python experiments/make_cartpole_chart.py
 ```
 
-The runner writes `experiments/results/branching/reference.json` and `figures/experimental/branching-study.svg`. It records analytical moments, the exact occupancy counterexample, the delayed-path GAE calculation, five fresh-batch training branches, and clipped/unclipped optimization of a frozen batch. The latter deliberately uses seed 3 and an imperfect critic to expose a failure mechanism. It is not a representative algorithm benchmark. Fresh learning curves use seed 7; plotted returns are exact values of the recorded policies.
+The second command regenerates the inline CartPole chart (`figures/_cartpole.qmd`) from the saved CartPole results.
 
 Node tests cover the mathematical helpers, reference MDP, every demonstration control, and DOM initialization using a fixture. A real-browser visual check remains a separate validation step.
 
@@ -60,7 +60,7 @@ The second command changes implementation heuristics; it is not an executed resu
 - `diagrams/generated/`: five ImageGen PNG originals; compressed WebP versions are displayed from `figures/conceptual/`.
 - `diagrams/imagegen-prompts.json`: complete prompts and provenance for the generated illustrations.
 - `diagrams/generate.py`: retained legacy SVG generator; its figures are no longer displayed in the article.
-- `implementations/branching.mjs`: shared exact MDP, trajectories, return/advantage estimators, value learning, frozen-batch objectives and fresh-batch training.
+- `implementations/corridor.mjs`: the short corridor: exact values, gradients and visits, episode sampling, estimators, GAE, importance weights, surrogate, trust step, frozen-batch optimization and the training loop.
 - `demos/math.mjs`: small mathematical helpers; `explorers.mjs`: eleven focused demonstrations of the running MDP and the clipping rule.
 - `tests/`: analytic, numerical, autograd, browser-math, and training smoke checks.
 

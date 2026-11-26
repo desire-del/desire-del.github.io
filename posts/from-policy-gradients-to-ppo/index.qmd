@@ -1,7 +1,7 @@
 ---
 title: "From Policy Gradients to PPO: A First-Principles, Visual and Mathematical Guide"
-subtitle: "Understanding how policy optimization evolved from Monte Carlo gradient estimation to stable, sample-efficient reinforcement learning."
-description: "Derive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO on one small decision problem, with exact answers and interactive experiments."
+subtitle: "One small, carefully chosen problem, followed from the first gradient to PPO: what each algorithm fixes, what it breaks, and why the next one exists."
+description: "Derive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO on Sutton and Barto's short corridor, with exact answers, interactive experiments and paper-style algorithms."
 author: "SOUSSOU Koffi Désiré"
 date: 2026-11-25
 draft: false
@@ -10,30 +10,37 @@ toc: true
 toc-depth: 3
 number-sections: false
 bibliography: references.bib
+csl: numeric.csl
 link-citations: true
+citations-hover: true
 body-classes: "journal-post pg-article"
 execute:
   enabled: false
 resources:
   - demos/**
-  - implementations/branching.mjs
+  - implementations/corridor.mjs
+  - figures/external/**
 format:
   html:
     css: styles/article.css
     lightbox: true
-    code-copy: true
-    code-overflow: scroll
     html-math-method: mathjax
     include-after-body: demos/load.html
 ---
 
-A policy gradient is easy to write down. Understanding when to trust it is much harder.
+A policy gradient is easy to write down. Knowing when to trust it is much harder.
 
-Imagine an assistant facing a hard question. It can give a short, cautious answer that is always acceptable but never excellent. Or it can commit to working the problem out, which leads to a second decision at the end: get the final step right and the answer is excellent, get it wrong and the answer is worse than the cautious one. One excellent answer after working it out is evidence about both decisions, but it does not establish how good that route is on average. Learning requires separating the quality of an action from the randomness of what followed it. Once the agent changes its behavior, even the relevance of its old journeys changes.
+Policy-gradient methods learn a decision rule directly: a probability distribution over actions, controlled by parameters $\theta$, that we nudge towards higher reward. Three difficulties appear in turn. The first is **estimating the gradient** from a few random episodes. The second is **reusing experience** once the policy that produced it has changed. The third is **controlling the size of each update**, because a step that looks good on the data can be catastrophic in reality. REINFORCE, baselines, critics, GAE, importance sampling, TRPO and PPO are a sequence of answers to these three questions.
 
-Three problems follow: **estimating a useful gradient, learning from already collected experience, and controlling the update**. REINFORCE addresses the first problem in its simplest form. Baselines, critics, and GAE improve the learning signal. Importance sampling and a surrogate objective make limited data reuse possible. TRPO and PPO address how far to follow that signal.
+To see each answer at work, and each new problem it creates, the whole article follows one small problem: the *short corridor with switched actions* from Sutton and Barto's textbook [@sutton2018, Example 13.1]. It is small enough to solve exactly, so every estimate can be compared with the truth. It is also rich enough that every algorithm in the article meets a real difficulty in it:
 
-We will follow one branching decision problem from exact expected return to sampled gradients, learned values, and repeated policy updates. Its complete solution gives us a reference for each approximation. When a section needs to expose a specific effect, it modifies this problem in one clearly marked way (an extra reward, a constant offset, a delayed exit) and then returns to the original. A one-decision bandit occasionally isolates a special case, and a short CartPole run closes the article.
+| Part of the article | What the corridor exposes |
+|:--|:--|
+| Policy gradient, REINFORCE | The best policy is random, so it must be learned as a parameterized distribution $\pi_\theta$; one $\theta$ serves every cell |
+| Variance reduction | Episodes of very different lengths and a constant cost per step make raw gradient estimates extremely noisy |
+| Critic and GAE | Information about the goal has to travel backward through three cells; an imperfect critic biases that information |
+| Data reuse, TRPO | Changing $\theta$ changes how long episodes last, so old data and frozen-visit approximations mislead |
+| PPO | Both deterministic extremes are cliffs where episodes never end, so an over-confident update is catastrophic |
 
 ::: {.pg-roadmap role="navigation" aria-label="Article reading guide"}
 **The path to PPO**
@@ -41,1258 +48,1014 @@ We will follow one branching decision problem from exact expected return to samp
 1. [Derive the policy gradient](#sec-derive)
 2. [Reduce gradient noise](#sec-reduce-noise)
 3. [Estimate advantages with a critic](#sec-estimate-advantages)
-4. [Control updates on reused experience](#sec-control-updates)
+4. [Reuse experience safely](#sec-control-updates)
 5. [Build the PPO update](#sec-build-ppo)
-6. [Test the mechanisms and PPO's limits](#sec-evaluate)
+6. [Test PPO and its limits](#sec-evaluate)
 
 :::
 
-## Notation and conventions {#sec-notation .unnumbered .unlisted}
+## Notation {#sec-notation .unnumbered .unlisted}
 
-Each symbol is introduced where it is first needed. The table below is a reference to return to, not a prerequisite.
+Every symbol is defined where it first appears. The table is a reference to come back to.
 
 <details>
 <summary>Symbol reference</summary>
 
 | Symbol | Meaning |
 |:--|:--|
-| $S_t,A_t,R_t$; $s_t,a_t,r_t$ | Random state, action, reward; their realizations |
-| $P(s',r\mid s,a)$, $\mu_0$ | Environment transition/reward kernel and initial-state law |
-| $\pi_\theta(a\mid s)$ | Stochastic policy; $\theta$ denotes actor parameters |
-| $T$, $\tau$ | Episode length and complete trajectory |
-| $\gamma$, $G_t$ | Reward discount and return measured relative to time $t$ |
-| $R(\tau)$, $J(\theta)$ | Total discounted trajectory return and its expectation |
-| $Z_t=\nabla_\theta\log\pi_\theta(A_t\mid S_t)$ | Policy score, a vector with the same dimension as $\theta$ |
-| $V^\pi,Q^\pi,A^\pi$ | State value, action value, and advantage of policy $\pi$ |
-| $V_\phi,e_\phi$ | Learned critic and its error $V_\phi-V^\pi$ |
-| $\delta_t,\lambda,\hat A_t$ | TD residual, trace parameter, estimated advantage |
-| $d^\pi$ | **Normalized** discounted state occupancy |
-| $\rho_t=\pi_\theta(a_t\mid s_t)/\pi_{\rm old}(a_t\mid s_t)$ | Action probability ratio, never a reward |
-| $\epsilon$, $\kappa$ | PPO ratio threshold and a KL trust-region budget |
-| $\operatorname{sg}[x]$ | Stop gradient: use the value of $x$ without differentiating it |
+| $S_t,A_t,R_t$; $s_t,a_t,r_t$ | Random state, action and reward at step $t$; their observed values |
+| $\pi_\theta(a\mid s)$ | Policy: probability of action $a$ in state $s$, with parameters $\theta$ |
+| $p=\sigma(\theta)$ | In the corridor: probability of choosing *right*, the same in every cell |
+| $\tau$, $T$ | Trajectory (one episode) and its length |
+| $\gamma$, $G_t$ | Discount factor and return from step $t$ onwards |
+| $J(\theta)$ | Expected return of the policy, the quantity we maximize |
+| $Z_t=\nabla_\theta\log\pi_\theta(A_t\mid S_t)$ | Score of the action taken at step $t$ |
+| $V^\pi,Q^\pi,A^\pi$ | State value, action value and advantage of policy $\pi$ |
+| $n_\pi(s)$ | Expected number of visits to $s$ in one episode |
+| $d^\pi$ | Normalized discounted state occupancy (used with $\gamma<1$) |
+| $V_\phi$, $e_\phi=V_\phi-V^\pi$ | Learned critic and its error |
+| $\delta_t$, $\lambda$, $\hat A_t$ | TD error, GAE trace parameter, estimated advantage |
+| $\rho_t=\pi_\theta(a_t\mid s_t)/\pi_{\rm old}(a_t\mid s_t)$ | Probability ratio of the action taken |
+| $\epsilon$, $\kappa$ | PPO clipping threshold and TRPO KL budget |
+| $\operatorname{sg}[x]$ | Stop-gradient: use the value of $x$ but do not differentiate through it |
 
 </details>
 
-Episodes have a finite horizon and rewards do not depend directly on policy parameters. The running example always terminates after at most two decisions, so it uses no discount ($\gamma=1$). One derivation, the [surrogate objective](#sec-surrogate), needs $\gamma<1$; that section says so where it switches and how the result maps back to the running example.
-
 ## Derive the policy gradient {#sec-derive}
 
-Start with the distribution we want to improve, then derive a gradient that can be estimated from sampled trajectories.
+We start from the interaction loop, define exactly what is being optimized, meet the corridor, and derive a gradient that can be estimated from sampled episodes.
 
-### Reinforcement learning foundations {#sec-foundations}
+### The reinforcement-learning loop {#sec-foundations}
 
-#### Decisions change the data
+#### Agent, environment, reward
 
-An agent observes an environment and selects an action. The environment produces a reward and a new state. A reward is immediate feedback; a return is the accumulated future reward that makes an early decision valuable or costly. A *policy* is a rule for choosing actions. Here it is a probability distribution, not just an instruction to select the largest network output.
-
-A Markov Decision Process is $(\mathcal S,\mathcal A,P,r,\gamma,\mu_0)$. Its Markov property says that the current state contains the information needed to predict the next transition, conditional on the action. An observation may reveal only part of that state: a robot camera image, for example, may omit velocity. A memoryless policy on partial observations is still trainable, but the simple state-value Bellman arguments below require a Markov representation, possibly a history or recurrent state.
-
-One interaction is $a_t\sim\pi_\theta(\cdot\mid s_t)$ followed by $(s_{t+1},r_t)\sim P(\cdot,\cdot\mid s_t,a_t)$. Repeating it produces an **episode**, and its record is a **trajectory** $\tau=(s_0,a_0,r_0,\ldots,s_T)$. Termination ends the underlying task. A training system can also stop observing a task early; that is a truncation, with different implications for value estimation.
+An **agent** repeatedly observes the **state** of an **environment**, chooses an **action**, and receives a **reward** together with the next state. The reward is immediate feedback; the **return** is the reward accumulated from now on, which is what makes an early decision valuable or costly.
 
 ```{=html}
-<figure class="pg-fig" id="fig-interaction">
-<div class="pg-loop">
-  <div class="pg-node pg-node-policy"><span class="pg-node-kicker">Agent</span><strong>Policy π<sub>θ</sub>(a | s)</strong><span>samples an action from a probability distribution</span></div>
-  <div class="pg-loop-arrows" aria-hidden="true">
-    <div class="pg-arrow pg-arrow-right"><span>action a<sub>t</sub></span></div>
-    <div class="pg-arrow pg-arrow-left"><span>reward r<sub>t</sub>, next state s<sub>t+1</sub></span></div>
-  </div>
-  <div class="pg-node pg-node-env"><span class="pg-node-kicker">World</span><strong>Environment</strong><span>decides what happens next; its rules are unknown to the agent</span></div>
-</div>
-<div class="pg-table pg-readings"><table>
-<thead><tr><th scope="col"></th><th scope="col">State</th><th scope="col">Action</th><th scope="col">Reward</th></tr></thead>
-<tbody>
-<tr><th scope="row">General RL</th><td>s<sub>t</sub></td><td>a<sub>t</sub> ~ π<sub>θ</sub>(· | s<sub>t</sub>)</td><td>r<sub>t</sub></td></tr>
-<tr><th scope="row">Running example</th><td>s<sub>0</sub> the question, s<sub>1</sub> the final step</td><td>safe or risky; success or failure</td><td>+1, 0, +6 or −2</td></tr>
-<tr><th scope="row">Language model</th><td>prompt and tokens so far</td><td>the next token</td><td>a score for the whole response, usually at the end</td></tr>
-</tbody></table></div>
-<figcaption>One interaction loop, three readings. The policy only chooses; the environment decides the consequences.</figcaption>
+<figure class="pg-fig pg-fig-external" id="fig-loop">
+<img src="figures/external/reinforcement-learning-diagram.svg" alt="Diagram of the reinforcement-learning loop: the agent acts on the environment; an interpreter turns the environment into a state and a reward that are passed back to the agent." width="300" height="290">
+<figcaption>The reinforcement-learning loop. The agent acts; the environment changes; an interpreter turns the result into a state and a reward for the agent. <span class="pg-credit">Image: “Reinforcement learning diagram” by Megajuice, <a href="https://commons.wikimedia.org/wiki/File:Reinforcement_learning_diagram.svg">Wikimedia Commons</a>, CC0 1.0 (public domain).</span></figcaption>
 </figure>
 ```
 
+Formally, the environment is a **Markov decision process** $(\mathcal S,\mathcal A,P,r,\gamma,\mu_0)$: a set of states, a set of actions, a transition law $P(s',r\mid s,a)$, a reward, a discount factor $\gamma\in[0,1]$ and an initial-state distribution $\mu_0$. *Markov* means that the current state and action are enough to predict what comes next. One step of interaction is
+
+$$
+a_t\sim\pi_\theta(\cdot\mid s_t),\qquad (s_{t+1},r_t)\sim P(\cdot,\cdot\mid s_t,a_t).
+$$
+
+Repeating it until a terminal state produces an **episode**; its record $\tau=(s_0,a_0,r_0,s_1,\ldots,s_T)$ is a **trajectory**. *Termination* is part of the task (the goal is reached). *Truncation* is a decision of the training system to stop watching early (a time limit); the task would have continued. The two must be treated differently when we later predict future reward.
+
 #### What are we optimizing?
 
-Define the reward-to-go and the objective by
+The **return** from step $t$ and the **objective** are
 
 $$
 G_t=\sum_{k=t}^{T-1}\gamma^{k-t}r_k,\qquad
-R(\tau)=G_0,\qquad
-J(\theta)=\mathbb E_{\tau\sim p_\theta}[R(\tau)].
+J(\theta)=\mathbb E_{\tau\sim p_\theta}\big[G_0\big],
 $$ {#eq-objective}
 
-The discount $\gamma$ controls the relative importance of later rewards. For a continuing task with bounded rewards, $\gamma<1$ also makes the return finite. It is part of the objective, not simply a variance setting. For example, discounting a two-step sequence $(0,6)$ with $\gamma=.9$ gives $G_0=5.4$ and $G_1=6$.
+where $p_\theta$ is the distribution of trajectories produced by the policy $\pi_\theta$. The discount $\gamma$ is part of the objective: it states how much later rewards matter. With $\gamma=1$ every reward counts equally, which is fine when episodes are guaranteed to end.
 
-The value functions and the advantage answer three different questions:
+Three conditional expectations describe a policy $\pi$:
 
 $$
-V^\pi(s)=\mathbb E_\pi[G_t\mid S_t=s],\quad
-Q^\pi(s,a)=\mathbb E_\pi[G_t\mid S_t=s,A_t=a],\quad
+V^\pi(s)=\mathbb E_\pi[G_t\mid S_t=s],\qquad
+Q^\pi(s,a)=\mathbb E_\pi[G_t\mid S_t=s,A_t=a],\qquad
 A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s).
 $$ {#eq-values}
 
-$V^\pi$ evaluates a state, $Q^\pi$ evaluates an action followed by the policy, and $A^\pi$ measures that action's value relative to the policy's average. These are conditional expectations, not promises about individual outcomes.
+$V^\pi(s)$ is how good it is to be in $s$ and then follow $\pi$. $Q^\pi(s,a)$ is how good it is to take $a$ first and then follow $\pi$. The **advantage** $A^\pi(s,a)$ says whether $a$ is better or worse than what $\pi$ does on average in $s$; since $V^\pi(s)=\sum_a\pi(a\mid s)Q^\pi(s,a)$, advantages average to zero under the policy.
 
-Our running problem is that assistant, reduced to two decision states. At $s_0$, the **safe** action (the cautious answer) ends the episode with reward $+1$. The **risky** action (working the problem out) gives reward $0$ and reaches $s_1$. There, the **success** action (a correct final step) ends with $+6$, and the **failure** action ends with $-2$. The environment is deterministic once an action is chosen; the policy makes the trajectories random.
+#### A policy is a parameterized distribution
 
-Let $p=\sigma(\theta_0)$ be the probability of entering $s_1$, and $q=\sigma(\theta_1)$ the probability of choosing its successful exit. The two logits are independent parameters. We start from $p=.2$, $q=.5$ and keep this policy fixed while studying estimators and value learning.
+A policy-gradient method does not learn values and act greedily on them. It learns $\pi_\theta(a\mid s)$ directly, as a differentiable function of $\theta$. With two actions, the simplest choice is a logistic policy: $\pi_\theta(\text{right}\mid s)=\sigma(\theta)=1/(1+e^{-\theta})$ and $\pi_\theta(\text{left}\mid s)=1-\sigma(\theta)$. Writing $a=1$ for right and $a=0$ for left, its **score**, the gradient of the log-probability of the action taken, is
 
-| Journey | Probability | Rewards | Undiscounted return |
-|:--|:--|:--|:--|
-| Safe | $1-p$ | $(1)$ | $1$ |
-| Risky, then success | $pq$ | $(0,6)$ | $6$ |
-| Risky, then failure | $p(1-q)$ | $(0,-2)$ | $-2$ |
+$$
+\nabla_\theta\log\pi_\theta(a\mid s)=a-\sigma(\theta).
+$$ {#eq-logistic-score}
 
-Every episode visits $s_0$, but only a fraction $p$ visit $s_1$. Changing $p$ therefore changes both the first action distribution and the frequency of the second decision.
+The score is positive when *right* was chosen and negative when *left* was chosen; increasing $\theta$ in its direction makes the chosen action more likely. Its expectation is zero, $\sigma(\theta)(1-\sigma(\theta))+(1-\sigma(\theta))(-\sigma(\theta))=0$, a fact that will matter repeatedly.
 
-::: {.pg-demo data-demo="mdp"}
-Change p and q. Branch widths track trajectory frequencies; the second state is visited only when the first choice is risky. At p=.2, q=.5, exact expected return is 1.2.
+### The running example: a corridor that punishes certainty {#sec-corridor}
+
+The corridor has three cells $s_1,s_2,s_3$ and a goal. The agent starts in $s_1$ and can move *left* or *right*. In $s_1$ and $s_3$ the actions do what they say, and moving left in $s_1$ bumps into a wall. In $s_2$ the actions are **swapped**: right moves to $s_1$, left moves to $s_3$. Moving right from $s_3$ reaches the goal and ends the episode. Every step costs $-1$, so the return is minus the number of steps, and we use $\gamma=1$.
+
+The crucial detail is what the agent can perceive: **it cannot tell the cells apart.** All three look identical, so the policy must choose the same way everywhere. A single parameter controls every decision:
+
+$$
+\pi_\theta(\text{right}\mid s)=p=\sigma(\theta)\quad\text{for } s\in\{s_1,s_2,s_3\}.
+$$
+
+This is function approximation in its most extreme form, and it is why the problem was designed: a policy that cannot see the state can still be good, but only if it is **random**.
+
+#### The exact solution
+
+Because the dynamics are known, the values follow from Bellman's equation $V(s)=\sum_a\pi(a\mid s)\big(-1+V(\text{next}(s,a))\big)$ with $V(\text{goal})=0$:
+
+$$
+\begin{aligned}
+V(s_1)&=-1+p\,V(s_2)+(1-p)\,V(s_1),\\
+V(s_2)&=-1+p\,V(s_1)+(1-p)\,V(s_3),\\
+V(s_3)&=-1+(1-p)\,V(s_2).
+\end{aligned}
+$$
+
+The first line gives $V(s_1)=V(s_2)-1/p$; substituting it and the third line into the second gives
+
+$$
+V(s_2)=-\frac{3-p}{p(1-p)},\qquad
+J(p)=V(s_1)=-\frac{2(2-p)}{p(1-p)},\qquad
+V(s_3)=-1+(1-p)V(s_2).
+$$ {#eq-corridor-values}
+
+$J(p)$ tends to $-\infty$ at both ends. With $p=0$ the agent pushes left against the wall forever; with $p=1$ it walks right from $s_1$ to $s_2$, where right sends it back to $s_1$, forever. Setting $dJ/dp=0$ gives $p^2-4p+2=0$, so the best policy is
+
+$$
+p^\star=2-\sqrt2\approx0.586,\qquad J(p^\star)\approx-11.66 .
+$$
+
+We start every experiment from $p=0.2$, that is $\theta_0=\log(0.2/0.8)\approx-1.386$. There the values are round: $V(s_1)=-22.5$, $V(s_2)=-17.5$, $V(s_3)=-15$, so an episode lasts 22.5 steps on average.
+
+::: {.pg-demo data-demo="corridor"}
+Move θ and watch the corridor, the expected return J(θ) and a sampled episode.
 :::
 
-The best policy is obvious (always work it out, always succeed, return 6), but the starting policy rarely tries the risky route and is unreliable when it does. That gap is what learning has to close.
+This small problem already rules out the most familiar recipe. A value-based method that learns action values and acts greedily produces a deterministic policy, and here every deterministic policy never reaches the goal. The policy has to be learned as a distribution, and its quality has to be improved by changing $\theta$.
 
-Why such a small problem? Every quantity in it can be computed exactly, so each estimator can be compared with the truth rather than with another estimate. Its key feature is that the first decision controls **how often the second one is visited**; that single feature is what later breaks the surrogate objective. It is also deliberately too easy to rank algorithms: with enough fresh data every method in this article solves it. The demonstrations use it to expose mechanisms, not to declare winners.
+#### Why the corridor connects to language models
 
-All demonstrations share one colour convention: **green** is the exact answer, **red** the naive estimator or update, **blue** the corrected one, and **ochre** a reference rule kept for comparison.
-
-| Distinction | Meaning in this article |
-|:--|:--|
-| Model-based / model-free | Plan using a known or learned transition model / learn from interactions without requiring that model |
-| Value-based / policy-based | Derive action choices from estimated action values / directly optimize a parameterized policy |
-| Actor-Critic | Combine a policy model with a learned value estimator |
-| On-policy / off-policy | Learn using the policy generating the current experience / account for experience generated by another behavior policy |
-
-These axes are separate. A model-free algorithm can be value-based, policy-based, or Actor-Critic. On-policy does not mean that every data point is used exactly once.
-
-#### The same loop generates language
-
-For an autoregressive language model, $s_t=(x,y_{<t})$ is the prompt and generated prefix, $a_t=y_t$ is the next token, and $\pi_\theta(a_t\mid s_t)$ is the vocabulary distribution. Appending the chosen token gives the next state deterministically. A completed response is a trajectory; a checker, environment, human evaluator, or learned model can supply a reward. A terminal response score creates a long credit-assignment problem: many token decisions precede the feedback. We do not need the additional machinery of RLHF to understand that problem.
-
-The running example is this setting compressed to its smallest form: two decisions instead of hundreds of tokens, and a reward only at the end. Its delayed-exit variation, used for GAE, adds the waiting steps that a long response would contain.
-
-Reinforcement learning optimizes the distribution of future experiences. The gradient must account for how the policy changes that distribution. For broader background and terminology, see @sutton2018, Chapters 3, 5 to 7, and 13.
+A language model is also a policy whose parameters are shared across states. The state is the prompt plus the tokens generated so far, the action is the next token, and one network chooses in every state. A change of $\theta$ meant to improve one situation also changes behaviour in others, exactly as one $\theta$ moves all three cells of the corridor at once. Rewards often arrive only when a response is complete, which is the credit-assignment problem the corridor shows in miniature: the agent pays $-1$ per step and learns only at the end how long the episode was.
 
 ### Derive REINFORCE from trajectory probabilities {#sec-policy-gradient}
 
 #### The parameter-dependent expectation
 
-In supervised learning, the usual objective is $\mathbb E_{p_{\rm data}}[\ell_\theta(X,Y)]$: differentiate the loss while leaving the sampling distribution fixed. In @eq-objective, the reward of a fixed recorded trajectory has no direct parameter dependence. Differentiating only that reward would give zero. The parameter dependence lives in *how likely the trajectory is*.
-
-We assume the policy probabilities are differentiable and that the environment itself does not depend on $\theta$. A finite problem like ours with smooth, strictly positive policies satisfies everything needed.
-
-<details>
-<summary>Technical conditions for general spaces</summary>
-
-The derivation also requires parameter-independent support and sufficient integrability to exchange differentiation and integration. For continuous spaces or infinite horizons, domination and finite moments must be checked; the log-derivative trick is not a license to interchange divergent expressions.
-
-</details>
-
-Factor the trajectory probability:
+In supervised learning the data distribution is fixed and only the loss depends on $\theta$. In @eq-objective it is the other way round: the return of a recorded trajectory does not depend on $\theta$ at all, but **how likely that trajectory is** does. The probability of a trajectory factorizes into initial state, policy and environment terms:
 
 $$
-p_\theta(\tau)=\mu_0(s_0)\prod_{t=0}^{T-1}
-\pi_\theta(a_t\mid s_t)P(s_{t+1},r_t\mid s_t,a_t).
+p_\theta(\tau)=\mu_0(s_0)\prod_{t=0}^{T-1}\pi_\theta(a_t\mid s_t)\,P(s_{t+1},r_t\mid s_t,a_t).
 $$ {#eq-trajectory}
 
-Using $\nabla p=p\nabla\log p$, we obtain
-
-$$
-\begin{aligned}
-\nabla_\theta J
-&=\int R(\tau)\nabla_\theta p_\theta(\tau)\,d\tau\\
-&=\int p_\theta(\tau)R(\tau)\nabla_\theta\log p_\theta(\tau)\,d\tau\\
-&=\mathbb E_{p_\theta}\left[R(\tau)\nabla_\theta\log p_\theta(\tau)\right].
-\end{aligned}
-$$
-
-Taking the logarithm of @eq-trajectory turns its product into a sum. The initial distribution and transition terms have zero parameter derivatives, leaving
-
-$$
-\nabla_\theta\log p_\theta(\tau)
-=\sum_{t=0}^{T-1}\nabla_\theta\log\pi_\theta(a_t\mid s_t)
-=\sum_t Z_t.
-$$
-
-Therefore,
-
-$$
-\boxed{\nabla_\theta J(\theta)=\mathbb E_{p_\theta}
-\left[R(\tau)\sum_t Z_t\right].}
-$$ {#eq-reinforce}
-
-The environment does not disappear from learning: it determines which trajectories and rewards we observe. It disappears from the *derivative we must compute*. We can estimate this expression using a simulator, a game, or a physical interaction without knowing $P$. This is a score-function estimator and the basis of REINFORCE [@williams1992].
-
-#### From an expectation to a training loss
-
-For $N$ independent trajectories collected under the same current policy,
-
-$$
-\hat g_N=\frac1N\sum_{i=1}^N R(\tau_i)\sum_t Z_{i,t},
-\qquad \theta\leftarrow\theta+\alpha\hat g_N.
-$$
-
-An automatic-differentiation system normally minimizes a scalar. Use
-
-$$
-\mathcal L_{\rm RF}(\theta)=-\frac1N\sum_i\sum_t
-\operatorname{sg}[R(\tau_i)]\log\pi_\theta(a_{i,t}\mid s_{i,t}).
-$$ {#eq-rf-loss}
-
-Its negative gradient equals the estimator at the policy that collected the trajectories. **The loss value is not negative expected return.** It is a device for producing a particular gradient on fixed data. Repeatedly minimizing it after the policy changes is a new statistical problem, which [the discussion of data reuse](#sec-reuse) will address.
-
-A single positive-return contribution increases the sampled action's log probability to first order: for $\Delta\theta=\alpha R Z_t$,
-$\Delta\log\pi(a_t\mid s_t)\approx\alpha R\|Z_t\|^2$. Contributions from different states and actions can interfere through shared parameters. A good local story for one sample is not a guarantee about the whole update.
-
-#### An exact gradient for the running MDP
-
-Summing its three possible returns gives
-
-$$
-J(p,q)=(1-p)+6pq-2p(1-q)=1+p(8q-3).
-$$ {#eq-branching-return}
-
-Differentiating through the two sigmoid logits gives
-
-$$
-\nabla_\theta J=
-\begin{pmatrix}
-p(1-p)(8q-3)\\
-8pq(1-q)
-\end{pmatrix}.
-$$ {#eq-branching-gradient}
-
-At $(p,q)=(.2,.5)$, the exact gradient is $(.16,.4)$. A safe episode contributes $(-.2,0)$ to full-return REINFORCE, a successful risky episode contributes $(4.8,3)$, and a failed risky episode contributes $(-1.6,1)$. Their probabilities are $.8$, $.1$, and $.1$. The weighted mean is the exact gradient, although two of the three first-coordinate contributions point the wrong way.
-
-The demonstration below draws batches of journeys from this policy and applies @eq-reinforce to each batch.
-
-::: {.pg-demo data-demo="reinforce"}
-Each dot is the gradient from one sampled batch under p=.2, q=.5. Increase the batch size: the estimates concentrate around the cross at (0.16, 0.4).
-:::
+Assume the policy is differentiable in $\theta$ and the environment does not depend on $\theta$; for a finite problem with strictly positive probabilities, such as the corridor, this is all we need.
 
 <details>
-<summary>A one-decision check: the Bernoulli bandit</summary>
+<summary>Technical conditions for general state spaces</summary>
 
-Let $a\in\{0,1\}$, $p=\sigma(\theta)$, and deterministic rewards $r_0,r_1$. Then
-
-$$
-J=(1-p)r_0+pr_1,\quad \frac{dp}{d\theta}=p(1-p),\quad
-\frac{dJ}{d\theta}=p(1-p)(r_1-r_0).
-$$ {#eq-bandit}
-
-The logit score is $Z=a-p$. One sample gives $(a-p)r_a$. Its expectation is
-$p(1-p)r_1+(1-p)(-p)r_0$, exactly @eq-bandit. At $p=.5$, rewards $(2,6)$ yield $J=4$, scores $(-.5,.5)$, sample gradients $(-1,3)$, and exact gradient $1$. With $\alpha=.1$, an exact-gradient update gives $\theta'= .1$ and $p'\approx.52498$. A single unlucky action-0 sample instead gives $\theta'=-.1$, reducing the better action's probability.
-
-```python
-import torch
-from torch.distributions import Bernoulli
-
-theta = torch.tensor(0.0, requires_grad=True)
-policy = Bernoulli(logits=theta)
-actions = policy.sample((1024,))
-rewards = 2.0 + 4.0 * actions
-loss = -(policy.log_prob(actions) * rewards.detach()).mean()
-loss.backward()
-with torch.no_grad():
-    theta -= 0.1 * theta.grad  # descent on loss = ascent on return estimator
-```
-
-The sampled actions are held fixed. Differentiating the action samples themselves is neither required nor what this estimator does.
+For continuous spaces or unbounded horizons, exchanging differentiation and integration requires the policy's support not to depend on $\theta$ and the integrand to be dominated by an integrable function. The log-derivative identity below is not a licence to manipulate divergent expressions.
 
 </details>
 
-The exact branching gradient will remain our reference as we change how sampled returns are used.
-
-## Reduce gradient noise {#sec-reduce-noise}
-
-**An unbiased gradient estimator can still give an inaccurate direction on a finite batch.** Causality and action-independent baselines let us remove some of that noise without changing its expectation.
-
-### Why unbiased REINFORCE can still fail {#sec-noise}
-
-#### Bias, scalar variance, and vector covariance
-
-Write $X=R\sum_t Z_t$ and $g=\mathbb E[X]$. Under the assumptions above, $\operatorname{Bias}(\hat g_N)=\mathbb E[\hat g_N]-g=0$. If the $N$ trajectories are independent with finite second moments,
+Using $\nabla_\theta p_\theta=p_\theta\nabla_\theta\log p_\theta$,
 
 $$
-\operatorname{Var}(\hat g_N)=\frac1N\left\{
-\sum_t\mathbb E[R^2Z_t^2]+2\sum_{t<u}\mathbb E[R^2Z_tZ_u]-g^2\right\}.
-$$ {#eq-scalar-variance}
-
-Temporal terms within a trajectory are generally dependent. The $1/N$ scaling applies to independent *trajectories*, not automatically to every transition placed in a buffer.
-
-For vector parameters, put $Z=\sum_tZ_t$. Then
-
-$$
-\Sigma_N=\operatorname{Cov}(\hat g_N)
-=\frac1N\left(\mathbb E[R^2ZZ^\top]-gg^\top\right),\qquad
-\mathbb E\|\hat g_N-g\|^2=\operatorname{tr}\Sigma_N.
-$$ {#eq-vector-covariance}
-
-For a biased estimator with bias $b_g$, the latter MSE becomes $\operatorname{tr}\Sigma_N+\|b_g\|^2$. A useful scalar summary of signal strength is $\|g\|/\sqrt{\operatorname{tr}\Sigma_N}$; it can be tiny near an optimum even when the estimator is unbiased.
-
-Long trajectories accumulate score contributions. Sparse terminal rewards make many estimates zero and a few very large. Random transitions and later actions can make a useful early action look bad. These mechanisms make temporal credit assignment hard, even though variance need not grow with horizon in every MDP. Reducing standard deviation tenfold by independent sampling requires one hundred times as many trajectories.
-
-#### Why unbiasedness does not imply improvement
-
-Fix the current parameter and write $\hat g=g+\xi$ with $\mathbb E[\xi\mid\theta]=0$ and covariance $\Sigma$. For a twice-differentiable objective, a sufficiently small step, and controlled higher-order remainders,
-
-$$
-\begin{aligned}
-\mathbb E[J(\theta+\alpha\hat g)-J(\theta)\mid\theta]
-&\approx \alpha\|g\|^2
-+\frac{\alpha^2}{2}\left(g^\top Hg+\operatorname{tr}(H\Sigma)\right),\\
-H&=\nabla^2J(\theta).
-\end{aligned}
-$$ {#eq-taylor}
-
-This follows by taking the expectation of the second-order expansion and using
-$\mathbb E[\hat g^\top H\hat g]=g^\top Hg+\operatorname{tr}(H\Sigma)$. If the Hessian is locally Lipschitz and the third moment of $\hat g$ is finite, the omitted expected remainder is bounded by a constant times $\alpha^3\mathbb E\|\hat g\|^3$. Large updates invalidate the approximation.
-
-At a strict local maximum, $g=0$ and $H$ is negative definite. Noise produces a negative second-order expected change. For the quadratic $J(x)=-(x-3)^2$, the expression is exact: at $x=3$, an unbiased gradient with variance $\sigma^2$ gives expected change $-\alpha^2\sigma^2$. Away from a maximum, curvature can have either sign; noise is not always harmful in the same way.
-
-
-In RL, there is an additional feedback loop:
-$\theta_k\rightarrow p_{\theta_k}(\tau)\rightarrow\hat g_k\rightarrow\theta_{k+1}$.
-A policy that becomes nearly deterministic may stop sampling alternatives that would repair it. This is one route to premature policy collapse. It is a possible outcome, not an inevitable feature of REINFORCE. The CartPole experiment later in the article shows how training outcomes vary across seeds.
-
-Unbiasedness alone says little about the size or consequences of an actual update. We can first remove contributions whose causal irrelevance is provable.
-
-### Reward-to-go: respect the direction of time {#sec-rtg}
-
-Split the full return associated with time $t$:
-
-$$
-R(\tau)=\underbrace{\sum_{k<t}\gamma^kr_k}_{P_t}
-+\gamma^t\underbrace{\sum_{k=t}^{T-1}\gamma^{k-t}r_k}_{G_t}.
+\nabla_\theta J
+=\int G_0(\tau)\nabla_\theta p_\theta(\tau)\,d\tau
+=\int p_\theta(\tau)G_0(\tau)\nabla_\theta\log p_\theta(\tau)\,d\tau
+=\mathbb E_{p_\theta}\big[G_0\nabla_\theta\log p_\theta(\tau)\big].
 $$
 
-Let $\mathcal H_t$ be the history up to the state before action $a_t$. The past return $P_t$ is already determined given that history. Meanwhile,
+Taking the logarithm of @eq-trajectory turns the product into a sum. The initial-state and transition terms do not depend on $\theta$, so their derivatives vanish and only the policy terms remain:
 
 $$
-\mathbb E[Z_t\mid\mathcal H_t]
-=\sum_a\pi_\theta(a\mid s_t)\nabla_\theta\log\pi_\theta(a\mid s_t)
-=\nabla_\theta\sum_a\pi_\theta(a\mid s_t)=0.
-$$ {#eq-score-zero}
-
-Thus $\mathbb E[P_tZ_t]=\mathbb E[P_t\mathbb E[Z_t\mid\mathcal H_t]]=0$. Delete the past-return terms in @eq-reinforce:
+\nabla_\theta\log p_\theta(\tau)=\sum_{t=0}^{T-1}\nabla_\theta\log\pi_\theta(a_t\mid s_t)=\sum_{t=0}^{T-1}Z_t .
+$$
 
 ::: {.pg-equation}
 $$
-\boxed{\nabla_\theta J=\mathbb E_\pi\left[
-\sum_t{\color{#976720}{\gamma^t}}
-\underbrace{\nabla_\theta\log\pi_\theta(a_t\mid s_t)}_{\text{policy score}}
-\underbrace{G_t}_{\text{future return}}\right].}
+\boxed{\nabla_\theta J(\theta)=\mathbb E_{p_\theta}\Big[\,G_0\sum_{t=0}^{T-1}Z_t\Big].}
+$$ {#eq-reinforce}
+:::
+
+The environment has not disappeared from learning: it decides which trajectories and rewards we see. It has disappeared from **the derivative we must compute**, so the gradient can be estimated by running the policy, without a model of $P$. This is the score-function or likelihood-ratio estimator behind REINFORCE [@williams1992].
+
+#### From an expectation to an update
+
+With $N$ episodes collected under the current policy, the sample average $\hat g_N=\frac1N\sum_{i=1}^N G_0^{(i)}\sum_t Z^{(i)}_t$ is an unbiased estimate of the gradient. Automatic-differentiation software minimizes a scalar loss, so in practice we minimize
+
+$$
+\mathcal L(\theta)=-\frac1N\sum_{i=1}^N\sum_{t}\operatorname{sg}\big[G^{(i)}_0\big]\log\pi_\theta\big(a^{(i)}_t\mid s^{(i)}_t\big),
+$$ {#eq-rf-loss}
+
+whose negative gradient equals $\hat g_N$ at the policy that collected the data. **The value of this loss is not the expected return.** It is a device that produces the right gradient on fixed data, at one point; after the policy changes, the same data no longer give an unbiased gradient, a problem we return to in [Part 4](#sec-control-updates).
+
+::: {.pg-algorithm}
+[Algorithm 1]{.pg-algo-label} [REINFORCE [@williams1992]]{.pg-algo-title}
+
+**Input:** initial parameters $\theta_0$, step size $\alpha$, batch size $N$
+
+1. **for** $k=0,1,2,\ldots$ **do**
+    1. Run $\pi_{\theta_k}$ for $N$ complete episodes $\tau^{(1)},\ldots,\tau^{(N)}$
+    2. **for** each episode $i$ **do** compute its return $G^{(i)}_0=\sum_t r^{(i)}_t$
+    3. $\hat g\leftarrow\frac1N\sum_{i=1}^N G^{(i)}_0\sum_{t}\nabla_\theta\log\pi_{\theta_k}\big(a^{(i)}_t\mid s^{(i)}_t\big)$ [unbiased estimate of $\nabla J(\theta_k)$]{.pg-algo-comment}
+    4. $\theta_{k+1}\leftarrow\theta_k+\alpha\,\hat g$ [gradient *ascent* on the return]{.pg-algo-comment}
+2. **end for**
+:::
+
+#### The exact gradient in the corridor
+
+Differentiating @eq-corridor-values through $p=\sigma(\theta)$, with $dp/d\theta=p(1-p)$, gives
+
+$$
+\frac{dJ}{d\theta}=\frac{2\,(p^2-4p+2)}{p(1-p)} .
+$$
+
+At $p=0.2$ this is $+15.5$: making *right* more likely improves the return. In one episode, the score of every step is $a_t-p$, so a single-episode estimate is $G_0\sum_t(a_t-0.2)$: minus the length of the episode, times the number of right moves minus $0.2$ times the number of steps. Short lucky episodes and long unlucky ones produce estimates of opposite signs and very different sizes. Over many episodes they average to $15.5$; in a single episode, **about half of the estimates have the wrong sign.**
+
+::: {.pg-demo data-demo="reinforce"}
+Each batch of N episodes gives one estimate of dJ/dθ. The histogram shows 200 batches.
+:::
+
+The estimator is unbiased, yet with four episodes per batch about 40% of updates move $\theta$ the wrong way. Unbiasedness is a statement about the average of many updates; we make one update at a time.
+
+## Reduce gradient noise {#sec-reduce-noise}
+
+**An unbiased estimator can still point the wrong way on any given batch.** This part measures that noise and removes two parts of it that provably carry no information: rewards earned before a decision, and the common level shared by all returns.
+
+### Why unbiased REINFORCE can still fail {#sec-noise}
+
+#### Bias, variance and the cost of averaging
+
+Write $X=G_0\sum_tZ_t$ for one episode's contribution and $g=\mathbb E[X]=\nabla J$. The batch estimate $\hat g_N$ is unbiased, $\mathbb E[\hat g_N]=g$, and for independent episodes
+
+$$
+\operatorname{Var}(\hat g_N)=\frac{\operatorname{Var}(X)}{N}.
+$$ {#eq-batch-variance}
+
+For a vector of parameters the same holds with the covariance matrix, and the expected squared error is its trace, $\mathbb E\|\hat g_N-g\|^2=\operatorname{tr}\operatorname{Cov}(X)/N$. The $1/N$ applies to independent **episodes**: the steps inside one episode are correlated and do not count as independent samples. Halving the noise requires four times as many episodes.
+
+In the corridor, the standard deviation of a one-episode estimate is about 95, six times larger than the gradient itself. With $N=16$ episodes it drops to about 24, still larger than $15.5$, and about 30% of batches still point the wrong way.
+
+#### Why unbiasedness does not guarantee improvement
+
+Write $\hat g=g+\xi$ with $\mathbb E[\xi]=0$ and covariance $\Sigma$, and take a step $\alpha\hat g$. A second-order Taylor expansion of $J$, with Hessian $H=\nabla^2J(\theta)$, gives
+
+$$
+\mathbb E\big[J(\theta+\alpha\hat g)-J(\theta)\big]\approx\alpha\|g\|^2+\frac{\alpha^2}{2}\Big(g^\top Hg+\operatorname{tr}(H\Sigma)\Big),
+$$ {#eq-taylor}
+
+using $\mathbb E[\hat g^\top H\hat g]=g^\top Hg+\operatorname{tr}(H\Sigma)$. The first term is the progress we want. The last term is the price of noise: near a maximum $H$ is negative definite, so noise *lowers* the expected return, and the larger the variance the smaller the step must be. In the corridor this price is steep, because the curve $J(\theta)$ falls off a cliff on both sides of the optimum.
+
+There is also a feedback loop: the data depend on $\theta$. A noisy step towards a nearly deterministic policy makes episodes longer, which makes the next estimates noisier, which makes the next step worse. Variance reduction is therefore not a refinement; it decides whether learning works at all.
+
+### Reward-to-go: respect the direction of time {#sec-rtg}
+
+The action at step $t$ cannot influence rewards already received. Split the return used for step $t$ into a past part and a future part:
+
+$$
+G_0=\underbrace{\sum_{k<t}\gamma^kr_k}_{\text{already received}}+\gamma^t\underbrace{\sum_{k\geq t}\gamma^{k-t}r_k}_{G_t}.
+$$
+
+Let $\mathcal H_t$ be the history up to the state $s_t$. The past part is fixed given $\mathcal H_t$, while the score has conditional mean zero:
+
+$$
+\mathbb E[Z_t\mid\mathcal H_t]=\sum_a\pi_\theta(a\mid s_t)\nabla_\theta\log\pi_\theta(a\mid s_t)=\nabla_\theta\sum_a\pi_\theta(a\mid s_t)=\nabla_\theta1=0.
+$$ {#eq-score-zero}
+
+So every past-reward term has expectation zero and can be deleted from @eq-reinforce without changing the gradient:
+
+::: {.pg-equation}
+$$
+\boxed{\nabla_\theta J=\mathbb E_{\pi}\Big[\sum_t{\color{#976720}{\gamma^t}}\underbrace{\nabla_\theta\log\pi_\theta(a_t\mid s_t)}_{\text{score}}\;\underbrace{G_t}_{\text{reward-to-go}}\Big].}
 $$ {#eq-rtg}
 :::
 
-The external $\gamma^t$ is essential for this exact discounted objective. $G_t$ discounts relative to $t$, whereas $J$ measures time from the initial state. Dropping $\gamma^t$ without changing the sampling measure or objective is not an algebraic simplification.
+The factor $\gamma^t$ is needed for the discounted objective: $G_t$ is discounted from step $t$, while $J$ counts from the start. With $\gamma=1$, as in the corridor, it equals one.
 
-In the original branching MDP, the risky first step pays zero, so full return and reward-to-go coincide on that path. **Variation of the running MDP: an entry reward.** To expose the difference, add a reward $c$ on entering $s_1$, while keeping the two exits at $6$ and $-2$. The second logit should not receive credit for the already-earned $c$.
-
-On risky paths its full-return contribution is $(c+r_1)(a_1-q)$; reward-to-go uses $r_1(a_1-q)$. Safe paths contribute zero to this coordinate. Both have exact mean $8pq(1-q)=.4$. At $c=10$, their per-trajectory variances are $7.84$ and $.84$. The first-coordinate gradient changes with the entry reward; we compare only the second coordinate here.
+In the corridor the past part is especially wasteful: at step $t$ it is exactly $-t$, the steps already walked. Those costs say nothing about whether the current move is good, but they multiply its score and inflate the noise. Reward-to-go removes them.
 
 ::: {.pg-demo data-demo="rtg"}
-Move the entry reward c. Both curves use the same batches of 32 journeys; the vertical marker is the exact second-coordinate gradient, 0.4.
+The same batches, scored with the full return and with reward-to-go.
 :::
 
-Here removing the past reward cuts the variance by a factor of nine. The causal argument guarantees equal expectation in every MDP; the size of the variance reduction depends on the problem.
-
-Reward-to-go still contains randomness from future events. It may also contain a large common reward level that says little about the relative quality of actions.
+The variance of a one-episode estimate falls from about 8,800 to about 3,200. The causal argument guarantees the same mean in every problem; the size of the variance reduction depends on the problem.
 
 ### Baselines as control variates {#sec-baselines}
 
-#### Remove the common level, preserve the preference
+#### Remove the common level, keep the preference
 
-Suppose the two bandit rewards are 100 and 101. At $p=.5$, sample gradients are $-50$ and $50.5$, but their mean is only $.25$. Most of the signal is a common reward level that says little about which action is better.
+Every return in the corridor is negative, around $-22$. Multiplying a score by $-22$ makes *every* sampled action less likely, the good ones a little less than the bad ones. The useful information is in the differences between returns, not in their common level.
 
-By @eq-score-zero, a baseline $b(s)$ independent of the current action satisfies $\mathbb E[b(S_t)Z_t]=0$. Hence
+By @eq-score-zero, any baseline $b(s_t)$ that does not depend on the action $a_t$ satisfies $\mathbb E[b(S_t)Z_t]=0$. Subtracting it therefore leaves the gradient unchanged:
 
 $$
-\nabla J=\mathbb E\left[\sum_t\gamma^t
-Z_t\{G_t-{\color{#B6534F}{b(S_t)}}\}\right].
+\nabla J=\mathbb E\Big[\sum_t\gamma^tZ_t\big(G_t-{\color{#B6534F}{b(S_t)}}\big)\Big].
 $$ {#eq-baseline}
 
-**An action-independent baseline can change the variance without changing the expected score gradient.** For a learned baseline, treat its output as fixed when differentiating the actor loss. Stop gradient prevents an unwanted derivative through the critic. It does **not** by itself establish statistical independence: fitting a baseline to the same sampled actions and returns before computing their policy update can introduce dependence.
+**An action-independent baseline changes the variance, not the expected gradient.** When the baseline is learned, its value must be treated as a constant inside the actor's loss (a stop-gradient), so that no gradient flows into the baseline through the actor's update.
 
-#### Derive the optimal scalar baseline
+#### The best constant baseline
 
-At a fixed state and for one scalar score, define $X=GZ$ and $Y=Z$. Since $\mathbb E[Y]=0$,
+Consider one state and a scalar score $Z$, and let $X=GZ$. Since $\mathbb E[Z]=0$,
 
 $$
-\operatorname{Var}(X-bY)=\operatorname{Var}(X)
-+b^2\operatorname{Var}(Y)-{\color{#426B9A}{2b\operatorname{Cov}(X,Y)}}.
+\operatorname{Var}\big((G-b)Z\big)=\operatorname{Var}(X)+b^2\,\mathbb E[Z^2]-{\color{#426B9A}{2b\,\mathbb E[GZ^2]}}.
 $$ {#eq-control-variate}
 
-The covariance term is what allows subtraction to help: for a suitable $b$, it offsets the added $b^2\operatorname{Var}(Y)$. Differentiate with respect to $b$. If $\operatorname{Var}(Y)>0$,
+This is a parabola in $b$. Its minimum is at
 
 $$
-b^*(s)=\frac{\operatorname{Cov}(GZ,Z\mid s)}{\operatorname{Var}(Z\mid s)}
-=\frac{\mathbb E[GZ^2\mid s]}{\mathbb E[Z^2\mid s]}.
+b^\star=\frac{\mathbb E[G\,Z^2]}{\mathbb E[Z^2]},
 $$ {#eq-optimal-baseline}
 
-The resulting variance is $\operatorname{Var}(X)-\operatorname{Cov}(X,Y)^2/\operatorname{Var}(Y)$. Equivalently, the excess above this optimum is $(b-b^*)^2\operatorname{Var}(Y)$. A bad baseline can make variance *larger* than using no baseline.
+a weighted average of returns in which actions with large scores count more [@greensmith2004]. The excess variance of any other $b$ is $(b-b^\star)^2\,\mathbb E[Z^2]$, so a badly chosen baseline can be *worse* than none. For a vector of parameters, minimizing the trace of the covariance gives the same formula with $\|Z\|^2$ in place of $Z^2$.
 
-For a vector score, minimize the trace of the conditional covariance. The mean gradient is independent of $b$, so minimizing the trace is equivalent to minimizing $\mathbb E[(G-b)^2\|Z\|^2\mid s]$. Differentiation gives
-
-$$
-b^*_{\rm trace}(s)=\frac{\mathbb E[G\|Z\|^2\mid s]}{\mathbb E[\|Z\|^2\mid s]}.
-$$ {#eq-vector-baseline}
-
-This optimizes each state's contribution separately; it is a good default, not the optimum for the full trajectory sum.
-
-#### The 100/101 example
-
-At $p=.5$, $b=100.5$ gives $(-.5)(-.5)=.25$ for action 0 and $(.5)(.5)=.25$ for action 1. Variance falls from $2525.0625$ to zero. This exact cancellation depends on the deterministic two-action structure; stochastic future rewards would remain noisy.
-
-For arbitrary $p$, the optimal logit-score baseline is $b^*=pr_0+(1-p)r_1$, whereas $V=(1-p)r_0+pr_1$. At $p=.8$, these are $100.2$ and $100.8$. They differ because rare actions have larger-magnitude scores; the optimal control variate weights by squared score, not merely by action probability.
-
-**Variation of the running MDP: a constant offset.** Add $100$ to every terminal reward. With $\gamma=1$, every complete trajectory gains the same $100$, so $J$ shifts but its gradient does not. The extra level makes sampled score contributions much larger. Subtracting a fixed baseline from their returns removes that level.
+In the corridor the variance-minimizing constant is close to $-24$, a little below the average return $-22.5$, because long episodes carry larger score sums. The state value $V(s_t)$ is a natural state-dependent alternative and does almost as well.
 
 ::: {.pg-demo data-demo="baseline"}
-Move the baseline. The two curves use the same shifted trajectories. Their exact first-coordinate mean remains 0.16 while their dispersion changes.
+Variance of one-episode estimates with a constant baseline b or with the state value V(s).
 :::
 
-::: {.callout-note title="A batch mean is not a fixed baseline"}
-For IID bandit pairs $(G_i,Z_i)$, let $\bar G=N^{-1}\sum_iG_i$. Then
-$\mathbb E[N^{-1}\sum_i Z_i(G_i-\bar G)]=(1-1/N)g$.
-The same sample contributes to its own baseline. A leave-one-out mean avoids this particular dependence. Learned critics and advantage normalization require similarly careful interpretation; detaching a tensor only addresses differentiation.
+With $b=-24$ the variance falls from about 3,400 to about 1,500, and the share of wrong-sign single-episode estimates from 41% to 28%. The mean stays at $15.5$ throughout.
+
+::: {.callout-note title="A batch average is not a fixed baseline"}
+Using the average return of the current batch as $b$ is common, but the baseline then depends on the episode it is subtracted from. For $N$ independent episodes this shrinks the expected gradient by the factor $1-1/N$. A leave-one-out average, which excludes the episode itself, avoids this particular bias.
+:::
+
+::: {.pg-algorithm}
+[Algorithm 2]{.pg-algo-label} [REINFORCE with reward-to-go and a learned baseline]{.pg-algo-title}
+
+**Input:** policy parameters $\theta_0$, baseline parameters $\phi_0$, step sizes $\alpha,\beta$, batch size $N$
+
+1. **for** $k=0,1,2,\ldots$ **do**
+    1. Run $\pi_{\theta_k}$ for $N$ complete episodes
+    2. **for** each episode $i$ and step $t$ **do**
+        1. $G^{(i)}_t\leftarrow\sum_{u\geq t}\gamma^{u-t}r^{(i)}_u$ [reward-to-go]{.pg-algo-comment}
+        2. $\hat A^{(i)}_t\leftarrow G^{(i)}_t-V_{\phi_k}\big(s^{(i)}_t\big)$ [baseline evaluated before it is updated]{.pg-algo-comment}
+    3. **end for**
+    4. $\theta_{k+1}\leftarrow\theta_k+\alpha\,\frac1N\sum_{i,t}\gamma^t\,\hat A^{(i)}_t\,\nabla_\theta\log\pi_{\theta_k}\big(a^{(i)}_t\mid s^{(i)}_t\big)$
+    5. $\phi_{k+1}\leftarrow\phi_k-\beta\,\nabla_\phi\frac1N\sum_{i,t}\big(V_\phi(s^{(i)}_t)-G^{(i)}_t\big)^2$ [fit the baseline to the returns]{.pg-algo-comment}
+2. **end for**
 :::
 
 ::: {.pg-takeaway role="note" aria-label="Takeaway"}
 [Takeaway]{.pg-takeaway-label}
 
-**Center the return without changing the expected gradient.**
+**Remove what cannot help, keep the mean.**
 
-Reward-to-go removes irrelevant past rewards. An action-independent baseline removes a common reference level. Under the stated independence conditions, both preserve the expected policy gradient; neither replaces a sampled future with its expectation.
+Reward-to-go removes the rewards earned before each decision; an action-independent baseline removes the level common to all returns. Both leave the expected gradient unchanged. Neither removes the randomness of what happens *after* the decision.
 :::
 
 ## Estimate advantages with a critic {#sec-estimate-advantages}
 
-A baseline centers observed returns. A critic can also predict the future, allowing us to learn from partial trajectories. That prediction introduces an error we need to understand and control.
+A baseline centres the returns we observed. A **critic** goes further: it predicts the future, so we can judge a decision before the episode ends. That prediction is never perfect, and its errors enter the gradient. This part makes both effects precise.
 
-### From value functions to Actor-Critic {#sec-actor-critic}
+### From returns to advantages {#sec-actor-critic}
 
-#### Average over possible futures
+#### Average over the futures you did not see
 
-The score $Z_t$ is determined by $(s_t,a_t)$. Conditioning @eq-rtg on that pair gives
-$\mathbb E[G_tZ_t\mid s_t,a_t]=Z_tQ^\pi(s_t,a_t)$. Since $V^\pi(s_t)$ is action-independent,
+The score $Z_t$ is fixed once $(s_t,a_t)$ is known, and the expected reward-to-go given $(s_t,a_t)$ is by definition $Q^\pi(s_t,a_t)$. Conditioning @eq-rtg on $(s_t,a_t)$, then subtracting the action-independent $V^\pi(s_t)$, gives
 
 $$
-\begin{aligned}
-\nabla J
-&=\mathbb E_\pi\left[\sum_t\gamma^tZ_tG_t\right]\\
-&=\mathbb E_\pi\left[\sum_t\gamma^tZ_tQ^\pi(s_t,a_t)\right]\\
-&=\mathbb E_\pi\left[\sum_t\gamma^tZ_tA^\pi(s_t,a_t)\right].
-\end{aligned}
+\nabla J=\mathbb E_\pi\Big[\sum_t\gamma^tZ_tG_t\Big]
+=\mathbb E_\pi\Big[\sum_t\gamma^tZ_tQ^\pi(s_t,a_t)\Big]
+=\mathbb E_\pi\Big[\sum_t\gamma^tZ_tA^\pi(s_t,a_t)\Big].
 $$ {#eq-pg-values}
 
-Also $V^\pi(s)=\sum_a\pi(a\mid s)Q^\pi(s,a)$, so $\mathbb E_{a\sim\pi}[A^\pi(s,a)]=0$. The advantage measures relative quality under the current policy. These relationships connect score-function learning to the value-function form of the policy gradient theorem [@sutton1999].
-
-Subtracting a conditional mean and *replacing a random future with its conditional mean* are different operations. At fixed $(s,a)$,
+This is the value-function form of the policy gradient theorem [@sutton1999]. Grouping the terms by state, with $\gamma=1$ and $n_\pi(s)$ the expected number of visits to $s$ in one episode,
 
 $$
-\operatorname{Var}(G_t-V^\pi(s)\mid s,a)=\operatorname{Var}(G_t\mid s,a).
+\nabla J=\sum_s n_\pi(s)\sum_a\pi_\theta(a\mid s)\,A^\pi(s,a)\,\nabla_\theta\log\pi_\theta(a\mid s).
+$$ {#eq-pg-states}
+
+Each state contributes in proportion to how often it is visited, and within a state each action pushes in proportion to its advantage.
+
+#### Where the corridor's gradient comes from
+
+With the logistic policy, $\sum_a\pi(a\mid s)A(s,a)\nabla\log\pi(a\mid s)=p\,A(s,\text{right})(1-p)+(1-p)A(s,\text{left})(-p)$, so @eq-pg-states becomes
+
 $$
+\frac{dJ}{d\theta}=p(1-p)\sum_{s}n_\pi(s)\,\big[A^\pi(s,\text{right})-A^\pi(s,\text{left})\big].
+$$ {#eq-corridor-credit}
 
-The running MDP has exact values
+At $p=0.2$ every term is known exactly:
 
-$$
-V^\pi(s_0)=1+p(8q-3),\qquad V^\pi(s_1)=8q-2,
-\qquad Q^\pi(s_0,\mathrm{safe})=1,\quad Q^\pi(s_0,\mathrm{risky})=8q-2.
-$$ {#eq-branching-values}
+| Cell | Visits $n(s)$ | $A(s,\text{left})$ | $A(s,\text{right})$ | Better action |
+|:--|--:|--:|--:|:--|
+| $s_1$ | 11.25 | $-1$ | $+4$ | right |
+| $s_2$ | 6.25 | $+1.5$ | $-6$ | **left** (actions are swapped) |
+| $s_3$ | 5 | $-3.5$ | $+14$ | right |
 
-At the reference policy, $V(s_1)=2$ and $V(s_0)=1.2$. The safe and risky action values at $s_0$ are $1$ and $2$, so their advantages are $-.2$ and $+.8$. At $s_1$, the success and failure advantages are $+4$ and $-4$.
+So $dJ/d\theta=0.16\,\big(11.25\times5+6.25\times(-7.5)+5\times17.5\big)=0.16\times96.875=15.5$, the value found before. The three cells disagree: $s_1$ and $s_3$ want more *right*, $s_2$ wants less. Because one parameter serves all of them, an improvement in one cell is a degradation in another, and the optimum is the point where these pulls balance.
 
-Condition on taking the risky action at $s_0$. Its return is still $6$ or $-2$, each with probability $.5$. Subtracting $V(s_0)=1.2$ gives sampled advantages $4.8$ and $-3.2$, despite the action's positive true advantage $.8$. Subtracting a constant cannot remove the randomness of the later policy decision.
+::: {.pg-demo data-demo="credit"}
+Per-cell contributions p(1−p)·n(s)·[A(s,right) − A(s,left)] and their sum, the gradient.
+:::
 
-```{=html}
-<figure class="pg-fig" id="fig-branching">
-<div class="pg-chart"><svg class="pg-mdp" viewBox="0 0 600 250" role="img" aria-label="From s0 with value 1.2, the risky action reaches s1 with value 2. Success returns 6, a sampled advantage of plus 4.8; failure returns minus 2, a sampled advantage of minus 3.2. The true advantage of the risky action is plus 0.8.">
-<path d="M96 118L318 158" stroke="var(--pg-blue)" stroke-width="5" stroke-linecap="round"/>
-<path d="M370 148L470 88" stroke="var(--pg-blue)" stroke-width="5" stroke-linecap="round" opacity=".8"/>
-<path d="M370 168L470 208" stroke="var(--pg-blue)" stroke-width="5" stroke-linecap="round" opacity=".8"/>
-<text class="edge-label" x="207" y="122" text-anchor="middle">risky · reward 0</text>
-<text class="edge-label" x="410" y="104" text-anchor="middle">q = 0.5</text>
-<text class="edge-label" x="424" y="228" text-anchor="middle">1 − q = 0.5</text>
-<circle class="node" cx="70" cy="118" r="26"/><text class="node-label" x="70" y="124" text-anchor="middle">s₀</text>
-<circle class="node" cx="344" cy="158" r="26"/><text class="node-label" x="344" y="164" text-anchor="middle">s₁</text>
-<text class="note" x="70" y="168" text-anchor="middle">V = 1.2</text>
-<text class="note" x="344" y="208" text-anchor="middle">V = 2</text>
-<rect class="leaf" x="472" y="64" width="56" height="36" rx="8"/><text class="leaf-label" x="500" y="88" text-anchor="middle">+6</text>
-<rect class="leaf" x="472" y="190" width="56" height="36" rx="8"/><text class="leaf-label" x="500" y="214" text-anchor="middle">−2</text>
-<text class="note strong" x="536" y="60" text-anchor="end" fill="var(--pg-blue)">6 − 1.2 = +4.8</text>
-<text class="note strong" x="536" y="246" text-anchor="end" fill="var(--pg-red)">−2 − 1.2 = −3.2</text>
-<rect class="pg-callout-box" x="40" y="12" width="250" height="56" rx="10"/>
-<text class="note" x="56" y="36">Q(s₀, risky) = 2</text>
-<text class="note strong" x="56" y="58" fill="var(--pg-green)">true advantage 2 − 1.2 = +0.8</text>
-</svg></div>
-<figcaption>Taking the risky action is worth +0.8 on average, yet a single sample reports either +4.8 or −3.2. Subtracting V(s₀) cannot remove the randomness of the later decision.</figcaption>
-</figure>
-```
+#### Subtracting is not the same as averaging
+
+A baseline subtracts a number; the critic in @eq-pg-values *replaces* a random future by its expectation. These are different operations. Take the first step, risky or not: moving right from $s_1$ has advantage $+4$, but the episode that follows may last 3 steps or 60. Subtracting $V(s_1)=-22.5$ from a return of $-3$ gives $+19.5$; from a return of $-60$ it gives $-37.5$. Subtracting a constant cannot remove the randomness of the later decisions. Only an estimate of $Q$ or $A$, which averages over those futures, can.
 
 #### Give the policy an evaluator
 
-The **actor** takes a state and outputs action probabilities. Its parameters $\theta$ change to improve expected return. The **critic** takes a state and predicts a scalar $V_\phi(s)$, aiming to approximate $V^{\pi_\theta}(s)$. It supplies an evaluation of the actor's current behavior; it is not automatically learning the optimal value $V^*$.
-
-The networks may share features or be separate. Shared features save computation but permit critic updates to change actor features. In either case, estimating values introduces approximation error. Before trusting the critic's advice, we need to understand how it learns.
-
+The **actor** is the policy $\pi_\theta$. The **critic** $V_\phi(s)$ predicts the expected return of the actor's *current* policy from state $s$; it is not the optimal value $V^\star$. In the corridor we give the critic one number per cell. The actor still cannot see which cell it is in, but the critic, which is used only during training, can: training-time critics often receive information the policy cannot use at decision time [@pinto2018].
 
 ### Learning the critic {#sec-critic}
 
 #### Monte Carlo regression learns a conditional mean
 
-For random variables $X,Y$, put $m(X)=\mathbb E[Y\mid X]$. Expand $Y-f(X)=(Y-m(X))+(m(X)-f(X))$. The cross term has zero expectation because $\mathbb E[Y-m(X)\mid X]=0$. Therefore,
+For random variables $X,Y$ and $m(X)=\mathbb E[Y\mid X]$, the cross term in $(Y-f)^2=\big((Y-m)+(m-f)\big)^2$ has zero mean, so
 
 $$
-\mathbb E[(Y-f(X))^2]
-=\mathbb E[\operatorname{Var}(Y\mid X)]
-+\mathbb E[(m(X)-f(X))^2].
+\mathbb E\big[(Y-f(X))^2\big]=\mathbb E\big[\operatorname{Var}(Y\mid X)\big]+\mathbb E\big[(m(X)-f(X))^2\big].
 $$ {#eq-regression}
 
-The first term is irreducible noise; the second is minimized by $f=m$ almost surely on the sampled distribution. Set $X=S_t$, $Y=G_t$: unrestricted squared-error regression recovers $V^\pi$. With a finite neural network and finite data, it finds only an approximate fit under the visited-state distribution. It need not be accurate in unvisited states.
-
-A successful risky journey supplies two Monte Carlo labels, $(s_0,6)$ and $(s_1,6)$; a failed risky journey supplies $(s_0,-2)$ and $(s_1,-2)$. A safe journey supplies only $(s_0,1)$. Their visitation-weighted averages approach $V(s_0)=1.2$ and $V(s_1)=2$. Labels from the same episode are correlated, but still useful for regression.
-
-
-Monte Carlo targets still require complete futures and retain their noise. The recursive structure of the return gives us a way to train the value estimate before that future has finished.
+The first term cannot be reduced; the second is zero exactly when $f=m$. With $X=S_t$ and $Y=G_t$, least-squares regression on observed returns therefore recovers $V^\pi$, up to the limits of the model and the data. In the corridor every visit to a cell provides a label: the number of steps that remained, with a minus sign.
 
 #### Bellman's equation makes the future recursive
 
-Using $G_t=r_t+\gamma G_{t+1}$ and conditioning through the next Markov state,
+Since $G_t=r_t+\gamma G_{t+1}$, conditioning on the next state gives Bellman's equation
 
 $$
-V^\pi(s)=\mathbb E_{a\sim\pi,\,(s',r)\sim P}
-[r+\gamma V^\pi(s')\mid s].
+V^\pi(s)=\mathbb E_{a\sim\pi,\,(s',r)\sim P}\big[r+\gamma V^\pi(s')\mid s\big].
 $$ {#eq-bellman}
 
-Replace the unknown next-state value with the current prediction. The **TD target** is $y_t=r_t+\gamma V_\phi(s_{t+1})$, and the TD residual is
+Replacing the unknown $V^\pi(s')$ by the current prediction gives the **TD target** $y_t=r_t+\gamma V_\phi(s_{t+1})$ and the **TD error**
 
 ::: {.pg-equation}
 $$
-\delta_t=
-\underbrace{r_t}_{\text{observed reward}}
-+\underbrace{\color{#426B9A}{\gamma V_\phi(s_{t+1})}}_{\text{estimated future}}
--\underbrace{V_\phi(s_t)}_{\text{current prediction}}.
+\delta_t=\underbrace{r_t}_{\text{observed}}+\underbrace{\color{#426B9A}{\gamma V_\phi(s_{t+1})}}_{\text{predicted future}}-\underbrace{V_\phi(s_t)}_{\text{current prediction}}.
 $$ {#eq-td}
 :::
 
-In a table, update just the visited state:
-$V(s_t)\leftarrow V(s_t)+\beta\delta_t$.
-With a network, minimize
+The critic is moved towards the target, treating the target as a constant:
 
 $$
-\mathcal L_V=\tfrac12(V_\phi(s_t)-\operatorname{sg}[y_t])^2,
-\qquad \phi\leftarrow\phi+\beta\delta_t\nabla_\phi V_\phi(s_t).
+\mathcal L_V(\phi)=\tfrac12\big(V_\phi(s_t)-\operatorname{sg}[y_t]\big)^2,\qquad\phi\leftarrow\phi+\beta\,\delta_t\,\nabla_\phi V_\phi(s_t).
 $$ {#eq-semi-gradient}
 
-This is a **semi-gradient** update: we do not differentiate the target's dependence on $\phi$. Differentiating through both predictions would optimize a different sampled residual objective, not ordinary TD policy evaluation.
+This is a **semi-gradient** update: the dependence of the target on $\phi$ is ignored on purpose. For a table of values it reduces to $V(s_t)\leftarrow V(s_t)+\beta\delta_t$.
 
-```python
-with torch.no_grad():
-    target = reward + gamma * (~terminated).float() * critic(next_obs)
-value_loss = 0.5 * (critic(obs) - target).square().mean()
-```
-
-#### How can inaccurate predictions teach anything?
-
-Start both state estimates at zero. On a successful risky journey, a forward TD update at $s_0$ first sees target $0+V(s_1)=0$. The subsequent terminal transition teaches $s_1$ about reward $6$. A later visit can propagate that new prediction to $s_0$. Monte Carlo can update both states from the complete return immediately, but uses the full noisy outcome. With a fixed learning rate, neither estimate becomes noise-free.
+In the corridor, starting from all-zero values, the first useful TD update happens on the step that reaches the goal: $V(s_3)$ moves towards $-1$. Only on a later episode can $V(s_2)$ learn from the improved $V(s_3)$, and later still $V(s_1)$ from $V(s_2)$. Monte Carlo updates all three cells at once from the observed return, but each label carries the full randomness of the episode.
 
 ::: {.pg-demo data-demo="values"}
-Monte Carlo and TD see identical journeys under the fixed policy. Advance an episode and compare their estimates with the exact values 1.2 and 2.
+Monte Carlo and TD(0) learning of the three values from the same episodes, under the fixed policy p = 0.2.
 :::
 
-For a fixed policy, define $(\mathcal T^\pi V)(s)=\mathbb E[r+\gamma V(S')\mid s]$. Then
+For a fixed policy, the Bellman operator $(\mathcal T^\pi V)(s)=\mathbb E[r+\gamma V(S')\mid s]$ is a $\gamma$-contraction in the max norm when $\gamma<1$, so repeated exact updates converge to $V^\pi$. In the corridor $\gamma=1$, and convergence holds instead because every policy with $0<p<1$ reaches the goal with probability one; stochastic TD additionally needs every cell to be visited and decreasing step sizes. A constant step size, as in the demonstration, keeps a residual jitter.
+
+#### Where bias and variance enter
+
+Hold the critic fixed and write $V_\phi=V^\pi+e_\phi$. Taking the expectation of the TD target and using @eq-bellman,
 
 $$
-\|\mathcal T^\pi V_1-\mathcal T^\pi V_2\|_\infty
-\leq\gamma\|V_1-V_2\|_\infty.
-$$
-
-The inequality follows because an expectation cannot exceed the maximum absolute difference. With $\gamma<1$, repeated exact Bellman updates contract toward the unique fixed point $V^\pi$. Tabular stochastic TD additionally needs visitation and learning-rate conditions for standard convergence results. A constant step size retains sampling variability. Arbitrary nonlinear approximation and an actor changing the policy are outside this simple guarantee. The finite acyclic running MDP uses $\gamma=1$, so this contraction argument does not apply as stated; its values can instead be solved backward from the terminal boundary.
-
-#### Exactly where bias and variance enter
-
-Hold the critic fixed and write $V_\phi=V^\pi+e_\phi$. Bellman's equation gives
-
-$$
-\mathbb E[y_t^{\rm TD}\mid S_t=s]-V^\pi(s)
-=\gamma\mathbb E[e_\phi(S_{t+1})\mid S_t=s].
+\mathbb E\big[y_t\mid S_t=s\big]-V^\pi(s)=\gamma\,\mathbb E\big[e_\phi(S_{t+1})\mid S_t=s\big].
 $$ {#eq-td-bias}
 
-For an exact critic, $y_t^{\rm TD}=\mathbb E[G_t\mid S_t,A_t,R_t,S_{t+1}]$. The law of total variance yields
+The TD target is biased by the critic's error at the next state. In exchange it is less noisy: for an exact critic, the law of total variance gives
 
 $$
-\operatorname{Var}(G_t\mid S_t)
-=\operatorname{Var}(y_t^{\rm TD}\mid S_t)
-+\gamma^2\mathbb E[\operatorname{Var}(G_{t+1}\mid S_{t+1})\mid S_t].
+\operatorname{Var}(G_t\mid S_t)=\operatorname{Var}(y_t\mid S_t)+\gamma^2\,\mathbb E\big[\operatorname{Var}(G_{t+1}\mid S_{t+1})\mid S_t\big]\ \geq\ \operatorname{Var}(y_t\mid S_t),
 $$ {#eq-rao-blackwell}
 
-Thus exact-critic bootstrapping has no larger conditional target variance than Monte Carlo. This follows from conditioning and the law of total variance. With an approximate critic the extra error is random across next states, so the variance ordering need not survive.
+because the TD target replaces everything after one step by its conditional mean. Monte Carlo targets are unbiased and noisy; TD targets are biased by the critic and calmer.
 
-#### Boundaries need two masks
+#### Termination and truncation need different treatment
 
-At a true terminal state, future value is zero. At an external time-limit truncation of a continuing task, future value still exists, so bootstrap from the **last real observation before reset**. However, an advantage trace must never continue into the reset episode. A finite-horizon task whose time limit defines its actual objective should instead treat that horizon as terminal and include remaining time in the state. The choice is semantic, not merely an API detail [@gymnasium].
+At a true terminal state the future value is zero. At a truncation (the training system stopped watching), the future still exists, so the target must bootstrap from the value of the last observed state. In the corridor, episodes are cut after 500 steps; such a cut is a truncation and must be bootstrapped, never treated as reaching the goal [@gymnasium].
 
-The TD residual can train the critic from a single transition. Using it to train the actor requires a further check: whether its conditional mean is the action's advantage.
+### Use the TD error to train the actor {#sec-ac-bias}
 
-### Use the TD residual to train the actor {#sec-ac-bias}
-
-From Bellman's equation for $Q^\pi$, an exact critic satisfies
+With an exact critic, the TD error has the advantage as its conditional mean:
 
 $$
-\mathbb E[r_t+\gamma V^\pi(S_{t+1})-V^\pi(s)\mid s,a]=A^\pi(s,a).
+\mathbb E\big[r_t+\gamma V^\pi(S_{t+1})-V^\pi(s)\mid S_t=s,A_t=a\big]=Q^\pi(s,a)-V^\pi(s)=A^\pi(s,a).
 $$
 
-Use a sample residual as the actor's advantage estimate:
-
-$$
-\mathcal L_\pi=-\gamma^t\log\pi_\theta(a_t\mid s_t)\operatorname{sg}[\delta_t],
-\qquad
-\theta\leftarrow\theta+\alpha\gamma^t\delta_t Z_t.
-$$ {#eq-ac-update}
-
-The critic moves its prediction toward a reward-plus-bootstrap target; the actor changes the action probabilities according to how surprising that target was relative to the old prediction. The same residual appears in both updates, but their gradients flow through different models.
+So $\delta_t$ can replace $G_t-b(s_t)$ in the actor's update, after a single transition. In the corridor, moving right from $s_1$ to $s_2$ with exact values gives $\delta=-1+V(s_2)-V(s_1)=-1-17.5+22.5=+4$, exactly $A(s_1,\text{right})$, because the corridor's transitions are deterministic.
 
 ```{=html}
 <figure class="pg-fig" id="fig-ac-loop">
 <div class="pg-ac">
-  <div class="pg-ac-transition"><span class="pg-chip">s₀ · V = 1.2</span><span class="pg-ac-step">risky, reward 0 →</span><span class="pg-chip">s₁ · V = 2</span></div>
-  <div class="pg-ac-td"><span class="pg-node-kicker">TD error</span><strong>δ = r + V(s₁) − V(s₀) = 0 + 2 − 1.2 = +0.8</strong><span>the transition went better than the critic expected at s₀</span></div>
+  <div class="pg-ac-transition"><span class="pg-chip">s₁ · V = −22.5</span><span class="pg-ac-step">right, reward −1 →</span><span class="pg-chip">s₂ · V = −17.5</span></div>
+  <div class="pg-ac-td"><span class="pg-node-kicker">TD error</span><strong>δ = r + V(s₂) − V(s₁) = −1 − 17.5 + 22.5 = +4</strong><span>the step went better than the critic expected from s₁</span></div>
   <div class="pg-ac-split">
-    <div class="pg-node pg-node-policy"><span class="pg-node-kicker">Actor · learns what to do</span><strong>Make “risky” more likely at s₀</strong><span>step ∝ δ × ∇log π(risky | s₀); δ is treated as a fixed number</span></div>
-    <div class="pg-node pg-node-env"><span class="pg-node-kicker">Critic · learns what to expect</span><strong>Move V(s₀) towards 2</strong><span>regression on the target r + V(s₁); the target is not differentiated</span></div>
+    <div class="pg-node pg-node-policy"><span class="pg-node-kicker">Actor · what to do</span><strong>Make “right” more likely</strong><span>θ ← θ + α · δ · (1 − p); δ is used as a fixed number</span></div>
+    <div class="pg-node pg-node-env"><span class="pg-node-kicker">Critic · what to expect</span><strong>Move V(s₁) towards −18.5</strong><span>V(s₁) ← V(s₁) + β · δ, the target −1 + V(s₂) held fixed</span></div>
   </div>
 </div>
-<figcaption>One transition of the running example, two updates. With an exact critic the TD error equals the true advantage, +0.8; with an imperfect critic it inherits the critic's errors.</figcaption>
+<figcaption>One transition of the corridor, two updates. With exact values the TD error equals the true advantage of moving right from s₁, +4. An imperfect critic passes its errors into δ.</figcaption>
 </figure>
 ```
 
+::: {.pg-algorithm}
+[Algorithm 3]{.pg-algo-label} [One-step actor-critic]{.pg-algo-title}
+
+**Input:** policy parameters $\theta$, critic parameters $\phi$, step sizes $\alpha,\beta$, discount $\gamma$
+
+1. **for** each episode **do**
+    1. Observe the initial state $s$; $I\leftarrow1$ [running factor $\gamma^t$]{.pg-algo-comment}
+    2. **while** $s$ is not terminal **do**
+        1. Sample $a\sim\pi_\theta(\cdot\mid s)$, take it, observe $r$ and $s'$
+        2. $v'\leftarrow0$ **if** $s'$ is terminal **else** $V_\phi(s')$ [a truncation would bootstrap]{.pg-algo-comment}
+        3. $\delta\leftarrow r+\gamma v'-V_\phi(s)$
+        4. $\phi\leftarrow\phi+\beta\,\delta\,\nabla_\phi V_\phi(s)$ [semi-gradient critic update]{.pg-algo-comment}
+        5. $\theta\leftarrow\theta+\alpha\,I\,\delta\,\nabla_\theta\log\pi_\theta(a\mid s)$ [$\delta$ is a constant here]{.pg-algo-comment}
+        6. $I\leftarrow\gamma I$; $s\leftarrow s'$
+    3. **end while**
+2. **end for**
+:::
+
 #### Baseline error and bootstrap error are different
 
-For a fixed imperfect critic,
+For a fixed imperfect critic, the TD error's conditional mean misses the advantage by
 
 $$
-\mathbb E[\delta_t^\phi\mid s,a]-A^\pi(s,a)
-={\color{#B6534F}{\gamma\mathbb E[e_\phi(S_{t+1})\mid s,a]-e_\phi(s)}}.
+\mathbb E\big[\delta_t\mid s,a\big]-A^\pi(s,a)={\color{#B6534F}{\gamma\,\mathbb E\big[e_\phi(S_{t+1})\mid s,a\big]-e_\phi(s)}}.
 $$ {#eq-adv-bias}
 
-This is **advantage-estimation bias**. The resulting conditional policy-gradient error is
+After multiplying by the score and averaging over actions, the $-e_\phi(s)$ term disappears by @eq-score-zero: an error at the *current* state acts like a baseline. The next-state term does not disappear, because the action chooses which state's error is consulted. In the corridor, a critic that overvalues $s_2$ makes *right* from $s_1$ look better than it is, and *left* from $s_3$ look better too: a systematic push in a wrong direction. By contrast, a fixed but imperfect baseline used with complete Monte Carlo returns leaves the expected gradient unbiased.
 
-$$
-\mathbb E_{a\sim\pi}[Z(s,a)(\mathbb E[\delta^\phi\mid s,a]-A^\pi(s,a))]
-=\gamma\mathbb E_{a\sim\pi}[Z(s,a){\color{#B6534F}{\mathbb E[e_\phi(S')\mid s,a]}}].
-$$ {#eq-actor-bias}
-
-The $-e_\phi(s)$ term disappears by the zero-mean score identity. The next-state error need not: actions determine which erroneous predictions are consulted. A critic that overvalues a dangerous corridor can systematically encourage entering it. By contrast, a fixed but imperfect baseline used with complete Monte Carlo returns preserves the expected actor gradient.
-
-| Method | Actor signal | Main benefit | Main remaining cost |
+| Method | Actor signal | Gains | Remaining cost |
 |:--|:--|:--|:--|
-| REINFORCE with reward-to-go | $G_t$ | Simple unbiased estimator under exact weighting | Full-return noise and complete episodes |
-| REINFORCE with learned baseline | $G_t-V_\phi(s_t)$ | Removes predictable reward level | Still samples the entire future |
-| TD Actor-Critic | $r_t+\gamma V_\phi(s_{t+1})-V_\phi(s_t)$ | Learns from short transitions | Action-dependent bootstrap error |
+| REINFORCE with reward-to-go | $G_t$ | Unbiased, no critic | Full-episode noise, complete episodes needed |
+| With a learned baseline | $G_t-V_\phi(s_t)$ | Removes the common level | Still samples the whole future |
+| One-step actor-critic | $r_t+\gamma V_\phi(s_{t+1})-V_\phi(s_t)$ | Learns from single transitions, low variance | Biased by the critic's next-state errors |
 
-There is also a moving target: after the actor changes, $V^{\pi_\theta}$ changes. A critic may be accurate for yesterday's policy and misleading for today's. Alternating small updates can help it track the actor, but no arbitrary learning-rate pair guarantees success.
-
-Compare the two actor signals on a successful risky journey, rewards $(0,6)$, with a crude critic that predicts $V(s_0)=V(s_1)=1$. The terminal state has value $0$: a boundary condition, not a prediction.
-
-| Signal | At $s_0$ | At $s_1$ |
-|:--|:--|:--|
-| Baseline, $G_t-V(s_t)$ | $6-1=5$ | $6-1=5$ |
-| TD residual, $r_t+V(s_{t+1})-V(s_t)$ | $0+1-1=0$ | $6+0-1=5$ |
-
-The baseline signal credits the first decision with the whole observed outcome. The TD residual gives it no credit: the critic did not expect $s_1$ to be better than $s_0$, and the first transition delivered no reward. Neither reading is wrong in general.
-
-One-step TD and Monte Carlo trust the critic at different horizons. We can combine those horizons rather than commit to either extreme.
+The critic also chases a moving target: after each actor update, $V^{\pi_\theta}$ changes. A critic that was accurate for the previous policy can be misleading for the current one.
 
 ### N-step returns and Generalized Advantage Estimation {#sec-gae}
 
 #### There is more than one place to bootstrap
 
-One-step TD observes one reward and predicts everything after it. Monte Carlo observes the whole episode. For an uninterrupted segment, an N-step estimator is
+One-step TD observes one reward and predicts the rest; Monte Carlo observes everything. In between, the **n-step** advantage estimate observes $n$ rewards before trusting the critic:
 
 $$
-\hat A_t^{(n)}=\sum_{l=0}^{n-1}\gamma^l r_{t+l}
-+{\color{#426B9A}{\gamma^nV_\phi(s_{t+n})}}-V_\phi(s_t).
+\hat A_t^{(n)}=\sum_{l=0}^{n-1}\gamma^lr_{t+l}+{\color{#426B9A}{\gamma^nV_\phi(s_{t+n})}}-V_\phi(s_t).
 $$ {#eq-nstep}
 
-For $n=1$, this is $\delta_t$. For $n=2$, it is $r_t+\gamma r_{t+1}+\gamma^2V_\phi(s_{t+2})-V_\phi(s_t)$. It waits one more transition before trusting the critic.
-
-Expanding two consecutive residuals reveals the cancellation:
+Adding consecutive TD errors makes the intermediate predictions cancel:
 
 $$
-\begin{aligned}
-\delta_t+\gamma\delta_{t+1}
-={}&r_t+{\color{#B6534F}{\gamma V_\phi(s_{t+1})}}-V_\phi(s_t)\\
-&+\gamma r_{t+1}+\gamma^2V_\phi(s_{t+2})
--{\color{#B6534F}{\gamma V_\phi(s_{t+1})}}.
-\end{aligned}
+\delta_t+\gamma\delta_{t+1}=r_t+{\color{#B6534F}{\gamma V_\phi(s_{t+1})}}-V_\phi(s_t)+\gamma r_{t+1}+\gamma^2V_\phi(s_{t+2})-{\color{#B6534F}{\gamma V_\phi(s_{t+1})}},
 $$ {#eq-two-step-cancellation}
 
-The intermediate value appears once with each sign. Repeating this cancellation leaves only observed rewards, the boundary bootstrap, and the current-state baseline:
+and by induction
 
 $$
 \hat A_t^{(n)}=\sum_{l=0}^{n-1}\gamma^l\delta_{t+l}.
 $$ {#eq-telescoping}
 
-Longer horizons accumulate subsequent prediction errors, correcting the first one with evidence from farther ahead.
+#### Average the horizons instead of choosing one
 
-#### Average horizons instead of selecting one
+GAE [@gae2016] takes a geometric average of all horizons with weights $(1-\lambda)\lambda^{n-1}$, which sum to one. Substituting @eq-telescoping and collecting the coefficient of each $\delta_{t+l}$, namely $(1-\lambda)\gamma^l\sum_{n>l}\lambda^{n-1}=(\gamma\lambda)^l$, gives
 
-For $0\leq\lambda<1$ on an infinite horizon, weight the N-step estimates geometrically:
-
+::: {.pg-equation}
 $$
-\hat A_t^{\rm GAE}=(1-\lambda)\sum_{n=1}^{\infty}\lambda^{n-1}\hat A_t^{(n)}.
-$$
-
-The weights sum to one. Substitute @eq-telescoping and collect the coefficient of $\delta_{t+l}$:
-$(1-\lambda)\gamma^l\sum_{n=l+1}^{\infty}\lambda^{n-1}=(\gamma\lambda)^l$. Under absolute integrability, which justifies rearranging the sums,
-
-$$
-\boxed{\hat A_t^{\rm GAE(\gamma,\lambda)}
-=\sum_{l=0}^{\infty}(\gamma\lambda)^l\delta_{t+l}.}
+\boxed{\hat A_t^{\rm GAE(\gamma,\lambda)}=\sum_{l\geq0}(\gamma\lambda)^l\,\delta_{t+l}.}
 $$ {#eq-gae}
-
-GAE [@gae2016] combines reward information across multiple horizons. A rollout contains only a finite segment, so the remaining mixture weight must be assigned to its last available horizon.
-
-If $L$ transitions remain in the segment, the exact finite mixture is
-
-$$
-\hat A_t=(1-\lambda)\sum_{n=1}^{L-1}\lambda^{n-1}\hat A_t^{(n)}
-+{\color{#976720}{\lambda^{L-1}}}\hat A_t^{(L)}
-=\sum_{l=0}^{L-1}(\gamma\lambda)^l\delta_{t+l}.
-$$ {#eq-finite-gae}
-
-The final horizon receives all residual weight $\lambda^{L-1}$. Truncating the infinite mixture without that residual changes the estimator. This finite formula also defines $\lambda=1$ directly, avoiding an ambiguous expression of the form $0$ times an infinite sum.
-
-#### Gamma and lambda do different jobs
-
-$\gamma$ defines how rewards contribute to the objective. $\lambda$ determines how the advantage estimator combines prediction horizons. At $\lambda=0$, use one TD error. At $\lambda=1$, telescoping gives
-
-$$
-\hat A_t=\sum_{l=0}^{L-1}\gamma^lr_{t+l}
-+\gamma^LV_\phi(s_{t+L})-V_\phi(s_t).
-$$
-
-For a genuinely terminated episode, the boundary value is zero and this becomes $G_t-V_\phi(s_t)$. At an unfinished rollout boundary, a bootstrap remains even when $\lambda=1$. An imperfect current-state baseline can bias the conditional advantage but, if fixed and action-independent, not the expected Monte Carlo score gradient.
-
-For an N-step estimate, the conditional advantage bias is
-$\gamma^n\mathbb E[e_\phi(S_{t+n})\mid s_t,a_t]-e_\phi(s_t)$.
-GAE mixes these errors. The usual rule of thumb follows: a small $\lambda$ trusts the critic early, giving less variance but more critic-induced bias; a large $\lambda$ observes more of the sampled future, giving the reverse. It is a tendency rather than a law, because errors at different states can cancel.
-
-#### Compute backward once
-
-The finite recursion is
-
-$$
-\hat A_t=\delta_t+\gamma\lambda\hat A_{t+1},\qquad \hat A_T=0.
-$$ {#eq-gae-recursion}
-
-**Variation of the running MDP: a delayed exit.** Delay the exit reward by two deterministic waiting states after the exit action has been chosen. Success and failure have distinct waiting states: the state remembers the chosen outcome, preserving the Markov property. This changes neither $J$ nor the action values when $\gamma=1$. On a successful risky journey, the rewards are $(0,0,0,6)$. Use an imperfect critic with predictions $(3,1,1,2,0)$ along that path. Then $\delta=(-2,0,1,4)$. With $\lambda=.8$, work backward:
-
-$$
-\hat A_3=4,\qquad
-\hat A_2=1+.8(4)=4.2,\qquad
-\hat A_1=.8(4.2)=3.36,\qquad
-\hat A_0=-2+.8(3.36)=.688.
-$$
-
-The initially negative TD residual becomes a positive GAE estimate. That is information from this trajectory, not proof that the action's true advantage is positive.
-
-::: {.pg-demo data-demo="gae"}
-Change λ and compare the weighted residuals. The exact-critic and failure-path settings show how this depends on both prediction error and the observed future.
 :::
 
-The critic's lambda-return target is $\hat R_t^\lambda=\hat A_t+V_{\phi_{\rm old}}(s_t)$, giving $(3.688,4.36,5.2,6)$ in the delayed-success example. Construct this target *before* normalizing advantages for the actor.
+On a finite segment with $L$ transitions left, the last available horizon receives all the remaining weight $\lambda^{L-1}$, and the sum simply stops at $l=L-1$. This finite form also defines $\lambda=1$ without ambiguity.
 
-```python
-# next_values refer to actual next observations, including pre-reset final states.
-carry = 0.0
-for t in reversed(range(T)):
-    bootstrap = 1.0 - float(terminated[t])
-    continue_trace = 1.0 - float(terminated[t] or truncated[t])
-    delta = rewards[t] + gamma * bootstrap * next_values[t] - values[t]
-    carry = delta + gamma * lam * continue_trace * carry
-    advantages[t] = carry
-targets = advantages + values
-```
+#### $\gamma$ and $\lambda$ do different jobs
 
-Two masks solve two different boundary problems. Termination suppresses the bootstrap. Either termination or truncation suppresses continuation into a reset episode. At a final ordinary rollout boundary, `carry=0` ends the trace but `next_values` still supplies the boundary bootstrap.
+$\gamma$ belongs to the objective: it says which rewards count. $\lambda$ belongs to the estimator: it says how far to look before trusting the critic. At $\lambda=0$, $\hat A_t=\delta_t$, the one-step estimate: low variance, biased by every critic error. At $\lambda=1$ the TD errors telescope to $G_t-V_\phi(s_t)$ for a terminated episode: the Monte Carlo estimate with a baseline, unbiased for the gradient but noisy. The n-step bias $\gamma^n\mathbb E[e_\phi(S_{t+n})\mid s_t,a_t]-e_\phi(s_t)$ shrinks as $n$ grows, while the number of random rewards included grows; GAE trades one against the other with a single knob.
+
+#### Compute it backward, once
+
+@eq-gae satisfies the recursion $\hat A_t=\delta_t+\gamma\lambda\hat A_{t+1}$, so one backward pass over an episode computes every estimate. Take the shortest successful episode, $s_1\xrightarrow{\text{right}}s_2\xrightarrow{\text{left}}s_3\xrightarrow{\text{right}}\text{goal}$, with rewards $(-1,-1,-1)$, and a critic that is exact except for an error of $+6$ on $s_2$: predictions $(-22.5,-11.5,-15)$. The TD errors are
+
+$$
+\delta_0=-1-11.5+22.5=10,\qquad \delta_1=-1-15+11.5=-4.5,\qquad \delta_2=-1+0+15=14 .
+$$
+
+The true advantages of these three actions are $+4$, $+1.5$ and $+14$: the error on $s_2$ adds $6$ to $\delta_0$ and removes $6$ from $\delta_1$. With $\lambda=0.9$, working backward,
+
+$$
+\hat A_2=14,\qquad \hat A_1=-4.5+0.9\times14=8.1,\qquad \hat A_0=10+0.9\times8.1=17.29 .
+$$
+
+At $\lambda=1$, $\hat A_0=10-4.5+14=19.5=G_0-V_\phi(s_1)=-3+22.5$, and the critic's error cancels out of the sum. With an *exact* critic the TD errors would be $(4,1.5,14)$, exactly the true advantages, and $\lambda=0$ would be perfect; any $\lambda>0$ then only adds the luck of later decisions. The right $\lambda$ depends on how wrong the critic is.
+
+::: {.pg-demo data-demo="gae"}
+Bias, variance and mean squared error of the GAE estimate of the first action's advantage, as functions of λ, for a critic with adjustable errors.
+:::
+
+The critic's own regression target is the **λ-return** $\hat R_t=\hat A_t+V_{\phi_{\rm old}}(s_t)$, computed from the *unnormalized* advantages before any rescaling for the actor.
+
+::: {.pg-algorithm}
+[Algorithm 4]{.pg-algo-label} [Generalized advantage estimation on a rollout]{.pg-algo-title}
+
+**Input:** rewards $r_{0:T-1}$, critic values $v_t=V_\phi(s_t)$ and next-state values $v'_t=V_\phi(s_{t+1})$, flags $\text{term}_t$ (goal reached) and $\text{trunc}_t$ (stopped early), $\gamma$, $\lambda$
+
+1. $c\leftarrow0$ [running advantage]{.pg-algo-comment}
+2. **for** $t=T-1,T-2,\ldots,0$ **do**
+    1. $\delta_t\leftarrow r_t+\gamma\,(1-\text{term}_t)\,v'_t-v_t$ [no future value after termination]{.pg-algo-comment}
+    2. $c\leftarrow\delta_t+\gamma\lambda\,(1-\text{term}_t)(1-\text{trunc}_t)\,c$ [never carry across an episode boundary]{.pg-algo-comment}
+    3. $\hat A_t\leftarrow c$; $\hat R_t\leftarrow\hat A_t+v_t$ [advantage and critic target]{.pg-algo-comment}
+3. **end for**
+4. **return** $\hat A_{0:T-1}$, $\hat R_{0:T-1}$
+:::
+
+The two flags solve two different problems. Termination removes the bootstrap. Termination *or* truncation stops the backward sum from leaking into the next episode, while a truncated step still bootstraps through $v'_t$.
 
 ::: {.pg-takeaway role="note" aria-label="Takeaway"}
 [Takeaway]{.pg-takeaway-label}
 
 **Choose how much of the future to observe and how much to predict.**
 
-GAE combines TD residuals across horizons. Its behavior depends on the critic, the trace parameter, and correct episode boundaries. It supplies the learning signal for the actor; reusing that signal after the policy changes requires a separate argument.
+A critic turns a noisy return into an estimate of the advantage, at the price of a bias from its errors at the next state. GAE blends one-step and full-episode estimates with $\lambda$. Everything so far assumes the data come from the current policy; reusing them after the policy changes needs a separate argument.
 :::
 
-## Control updates on reused experience {#sec-control-updates}
+## Reuse experience safely {#sec-control-updates}
 
-After a policy update, the stored advantages still describe experience collected under the old policy. Reusing that batch requires accounting for the change in its distribution.
+Collecting episodes is the expensive part. It is tempting to take several gradient steps on each batch, but after the first step the batch no longer comes from the policy being improved. This part measures that mismatch and derives the objective that PPO and TRPO optimize.
 
-### Why on-policy data are difficult to reuse {#sec-reuse}
+### Why on-policy data are hard to reuse {#sec-reuse}
 
 #### A policy update changes two distributions
 
-Collect a batch under $\pi_{\rm old}$, make one update, and call the new policy $\pi_\theta$. The desired expectation now uses trajectories from $p_\theta$, while the data still come from $p_{\rm old}$. In general,
-$\mathbb E_{p_{\rm old}}[f_\theta(\tau)]\neq\mathbb E_{p_\theta}[f_\theta(\tau)]$.
-Unlike ordinary supervised learning, the learner changes its future input distribution. It changes both actions *at a given state* and which states are visited.
+After one update from $\pi_{\rm old}$ to $\pi_\theta$, the expectations we need are under $p_\theta$, but the data come from $p_{\rm old}$. Unlike supervised learning, the learner changes its own input distribution: both **which actions** are taken in a state and **which states** are visited.
 
-Importance sampling corrects a distribution change by reweighting outcomes. If $p$ is absolutely continuous with respect to $q$ on the relevant support,
+**Importance sampling** corrects a change of distribution by reweighting. If $p(x)>0$ implies $q(x)>0$,
 
 $$
-\mathbb E_p[f(X)]=\int q(x)\frac{p(x)}{q(x)}f(x)\,dx
-=\mathbb E_q[w(X)f(X)],\qquad w=p/q.
+\mathbb E_p[f(X)]=\mathbb E_q\big[w(X)f(X)\big],\qquad w=\frac pq .
 $$ {#eq-is}
 
-Under the old running policy $(.2,.5)$, the three trajectory probabilities are $(.8,.1,.1)$. Under $(.9,.35)$, they become $(.1,.315,.585)$. Their ratios are $(.125,3.15,5.85)$, giving the exact reweighted return
+For trajectories, the environment's transition probabilities are the same under both policies and cancel in the ratio:
 
 $$
-.8(.125)(1)+.1(3.15)(6)+.1(5.85)(-2)=.82.
-$$
-
-The old expected return was $1.2$. A finite sampled batch only approximates this reweighted expectation. If the old policy assigns zero probability to a path that matters under the new one, the correction is unavailable.
-
-#### Exact trajectory correction can be extremely noisy
-
-Using @eq-trajectory with identical dynamics and initial-state law, transition probabilities cancel in the ratio:
-
-$$
-w(\tau)=\frac{p_\theta(\tau)}{p_{\rm old}(\tau)}
-=\prod_t\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\rm old}(a_t\mid s_t)}
-=\prod_t\rho_t.
+w(\tau)=\frac{p_\theta(\tau)}{p_{\rm old}(\tau)}=\prod_{t=0}^{T-1}\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\rm old}(a_t\mid s_t)}=\prod_{t=0}^{T-1}\rho_t .
 $$ {#eq-trajectory-is}
 
-Thus $\mathbb E_{p_{\rm old}}[wR\sum_t\nabla\log\pi_\theta]$ is an exact gradient expression, under support and moment assumptions. A particular trajectory with all ratios $1.1$ has weight $1.1^{100}\approx13781$, even though the mean of a one-step ratio under the old policy is one. Rare trajectories can carry very large weights.
+This is exact. It is also a product of $T$ random factors, and products grow or shrink exponentially with their length.
 
-For independent repeated categorical actions, the second moment has an exact form:
+#### The weight of an episode explodes with its length
+
+In the corridor, moving from $p=0.2$ to $p'=0.3$ gives each *right* step the ratio $0.3/0.2=1.5$ and each *left* step $0.7/0.8=0.875$. An episode with $k$ right moves and $m$ left moves gets weight $1.5^k\,0.875^m$. A three-step episode keeps a weight of a few units; a 60-step episode multiplies 60 such factors. For independent steps the second moment of the weight is
 
 $$
-\mathbb E_q[w^2]=\left(\sum_a\frac{p(a)^2}{q(a)}\right)^T,
-\qquad \operatorname{Var}_q(w)=\mathbb E_q[w^2]-1.
+\mathbb E_{\rm old}\big[w^2\big]=\Big(\sum_a\frac{\pi_\theta(a)^2}{\pi_{\rm old}(a)}\Big)^{T},
 $$ {#eq-is-variance}
 
-The factor is at least one and is strictly larger when the distributions differ. Even modest per-step mismatch can therefore produce exponential weight variability in this particular model. Sequential MDPs need their own dependence analysis, but the basic failure mode remains: most samples carry tiny weight while rare samples dominate.
+whose base is at least one and strictly larger as soon as the two policies differ. The variance of the weights therefore grows exponentially with the horizon.
 
 ::: {.pg-demo data-demo="importance"}
-The old policy stays at p=.2, q=.5. Change the new policy and inspect the weights of its three possible journeys. Resampling changes only the old-policy batch.
+Episode weights for a new policy p′, against episode length, for 300 episodes collected with p = 0.2.
 :::
 
-The empirical effective sample size is $(\sum_iw_i)^2/\sum_iw_i^2$. It helps diagnose concentration, but does not certify small estimation error. We use ordinary importance sampling, not a self-normalized estimator; dividing the weighted sum by the observed sum of weights changes finite-sample bias.
-
-Exact trajectory correction can be statistically expensive. To obtain PPO's single-action ratio, we need to derive a different objective rather than drop factors from @eq-trajectory-is.
+The **effective sample size** $(\sum_iw_i)^2/\sum_iw_i^2$ summarizes how many episodes really carry the estimate. Reweighting whole episodes is exact in expectation and unusable in practice beyond small policy changes. To get a usable objective we must derive a different one, not drop factors from @eq-trajectory-is.
 
 ### Derive the surrogate objective {#sec-surrogate}
 
-#### Prove the Performance Difference Lemma
+For this derivation we switch to a discount $\gamma<1$, bounded rewards and an absorbing terminal state with zero reward, which keep every sum finite. We return to the corridor, with $\gamma=1$ and visit counts, at the end.
 
-Switch now to $\gamma<1$, bounded rewards, and a zero-reward absorbing terminal state. Let $\pi$ be old and $\pi'$ new, sharing the same initial-state law. From the Bellman advantage identity, take trajectories under $\pi'$:
+#### The performance difference lemma
 
-$$
-\mathbb E_{\pi'}\left[\sum_{t=0}^H\gamma^t A^\pi(s_t,a_t)\right]
-=\mathbb E_{\pi'}\left[\sum_{t=0}^H\gamma^tr_t
--V^\pi(s_0)+\gamma^{H+1}V^\pi(s_{H+1})\right].
-$$
-
-All intermediate values telescope. Bounded $V^\pi$ makes the final term vanish as $H\to\infty$. The initial-value expectation equals $J(\pi)$, regardless of which policy later generates the trajectory. Hence
+Let $\pi$ be the old policy and $\pi'$ a new one with the same initial-state distribution. For any trajectory, the advantages of the old policy telescope along it:
 
 $$
-\boxed{J(\pi')-J(\pi)=
-\mathbb E_{\pi'}\left[\sum_{t\geq0}\gamma^t A^\pi(s_t,a_t)\right].}
+\sum_{t=0}^{H}\gamma^tA^\pi(s_t,a_t)\ \overset{\mathbb E}{=}\ \sum_{t=0}^{H}\gamma^tr_t-V^\pi(s_0)+\gamma^{H+1}V^\pi(s_{H+1}),
+$$
+
+because $\mathbb E[r_t+\gamma V^\pi(s_{t+1})\mid s_t,a_t]=Q^\pi(s_t,a_t)$ and the intermediate values cancel. Taking the expectation under trajectories of $\pi'$, letting $H\to\infty$ (the last term vanishes since $V^\pi$ is bounded), and noting that $\mathbb E[V^\pi(s_0)]=J(\pi)$ whichever policy acts afterwards:
+
+::: {.pg-equation}
+$$
+\boxed{J(\pi')-J(\pi)=\mathbb E_{\tau\sim\pi'}\Big[\sum_{t\geq0}\gamma^tA^\pi(s_t,a_t)\Big].}
 $$ {#eq-pdl}
+:::
 
-This identity is associated with the conservative policy-iteration development of @kakade2002. It says that old advantages can evaluate the new policy's improvement **if they are averaged over the new visitation distribution**.
+This identity, from the conservative policy iteration work of Kakade and Langford [@kakade2002], says that the old advantages measure the improvement of the new policy **if they are averaged over the states the new policy visits**.
 
-#### Separate state visitation from action choice
+#### Separate the states from the actions
 
-Define normalized discounted occupancy
-
-$$
-d^\pi(s)=(1-\gamma)\sum_{t\geq0}\gamma^t\Pr_\pi(S_t=s).
-$$ {#eq-occupancy}
-
-It sums to one, including the absorbing state. Omitting absorbing-state mass and still calling it normalized would be inconsistent. Equation @eq-pdl becomes
+With the normalized discounted occupancy $d^\pi(s)=(1-\gamma)\sum_t\gamma^t\Pr_\pi(S_t=s)$, which sums to one, @eq-pdl reads
 
 $$
-J(\pi')-J(\pi)=\frac1{1-\gamma}
-\mathbb E_{s\sim {\color{#B6534F}{d^{\pi'}}},\,a\sim\pi'}[A^\pi(s,a)].
+J(\pi')-J(\pi)=\frac1{1-\gamma}\,\mathbb E_{s\sim{\color{#B6534F}{d^{\pi'}}},\ a\sim\pi'(\cdot\mid s)}\big[A^\pi(s,a)\big].
 $$ {#eq-pdl-occupancy}
 
-The action distribution is easy to evaluate on recorded states. The new state distribution is generally not: reaching those states depends on many earlier decisions. **Replacing the new occupancy by the old one is the approximation** that defines
+The action distribution $\pi'(\cdot\mid s)$ can be evaluated at any recorded state. The new state distribution $d^{\pi'}$ cannot: reaching those states depends on many new decisions. **Replacing $d^{\pi'}$ by the old $d^\pi$ is the approximation** that defines the surrogate:
 
 $$
-\mathcal S_\pi(\pi')=J(\pi)+\frac1{1-\gamma}
-\mathbb E_{s\sim {\color{#426B9A}{d^\pi}},\,a\sim\pi'}[A^\pi(s,a)].
+\mathcal S_\pi(\pi')=J(\pi)+\frac1{1-\gamma}\,\mathbb E_{s\sim{\color{#426B9A}{d^\pi}},\ a\sim\pi'}\big[A^\pi(s,a)\big].
 $$ {#eq-scaled-surrogate}
 
-At each fixed state, apply exact action-level importance sampling. The probability ratio reweights the old advantage:
+At a recorded state, the action expectation under $\pi'$ is rewritten as an expectation under $\pi_{\rm old}$ with a single ratio, which is exact:
 
 $$
-L^{\rm CPI}(\theta)
-=\mathbb E_{s\sim d^{\pi_{\rm old}},\,a\sim\pi_{\rm old}}
-\left[\underbrace{\color{#426B9A}{\rho_\theta(s,a)}}_{\text{action correction}}
-\underbrace{A^{\pi_{\rm old}}(s,a)}_{\text{old advantage}}\right].
+L^{\rm CPI}(\theta)=\mathbb E_{s\sim d^{\pi_{\rm old}},\,a\sim\pi_{\rm old}}\Big[\underbrace{\color{#426B9A}{\rho_\theta(s,a)}}_{\text{one action ratio}}\ A^{\pi_{\rm old}}(s,a)\Big],\qquad \rho_\theta=\frac{\pi_\theta(a\mid s)}{\pi_{\rm old}(a\mid s)} .
 $$ {#eq-cpi}
-
-Here $\mathcal S=J(\pi_{\rm old})+L^{\rm CPI}/(1-\gamma)$. Additive and positive multiplicative constants do not change which policy maximizes it, but matter when comparing its numerical value or gradient to $J$.
 
 | Operation | Exact or approximate? |
 |:--|:--|
-| Reweight full trajectories by $\prod_t\rho_t$ | Exact if support and integrability conditions hold |
-| Reweight actions at a fixed state by $\rho(s,a)$ | Exact under action support coverage |
-| Replace $d^{\pi'}$ by $d^\pi$ | Approximation, responsible for occupancy mismatch |
-| Replace exact expectations and advantages with a batch and GAE | Additional sampling and critic errors |
+| Reweight whole trajectories by $\prod_t\rho_t$ | Exact, but the variance explodes with the horizon |
+| Reweight one action at a recorded state by $\rho$ | Exact |
+| Replace the new state distribution by the old one | **Approximation**: the source of the surrogate's error |
+| Replace exact advantages by a batch and GAE | Additional sampling and critic error |
 
-#### Local agreement is a first-order fact
+#### The surrogate is right to first order
 
-Hold the old probabilities and advantages fixed. Since $\nabla\rho=\rho\nabla\log\pi_\theta$,
+Holding the old probabilities and advantages fixed, $\nabla_\theta\rho=\rho\nabla_\theta\log\pi_\theta$, so at $\theta=\theta_{\rm old}$, where $\rho=1$,
 
 $$
-\left.\nabla_\theta L^{\rm CPI}\right|_{\theta_{\rm old}}
-=\mathbb E_{d^{\pi_{\rm old}},\pi_{\rm old}}[A^{\pi_{\rm old}}Z]
-=(1-\gamma)\nabla J(\theta_{\rm old}).
+\nabla_\theta L^{\rm CPI}\big|_{\theta_{\rm old}}=\mathbb E_{d^{\pi_{\rm old}},\pi_{\rm old}}\big[A^{\pi_{\rm old}}Z\big]=(1-\gamma)\nabla_\theta J(\theta_{\rm old}).
 $$ {#eq-local-gradient}
 
-The scaled surrogate has the same value and gradient as $J$ at the old policy. Another way to see why the occupancy derivative vanishes there is that $\mathbb E_{a\sim\pi}[A^\pi(s,a)]=0$ at every state. This statement requires exact advantages and the matching discounted occupancy; a uniform finite buffer with approximate GAE adds the qualifications already discussed.
+The surrogate and the true objective have the same value and the same slope at the old policy. Nothing more is guaranteed.
 
-#### An exact MDP where the approximation fails
+#### The corridor shows how far that is from enough
 
-Return to the finite branching MDP with $\gamma=1$. Its unnormalized episodic visits are $1$ at $s_0$ and $p$ at $s_1$. The expected return is
-
-$$
-J(p,q)=1+p(8q-3).
-$$ {#eq-small-mdp}
-
-Using the old advantages but freezing visits at $(1,p_0)$ gives the finite-horizon counterpart of the scaled surrogate:
+Return to the corridor with $\gamma=1$, using visit counts $n_{\rm old}(s)$ instead of $d^\pi$. Since every cell uses the same $p$, $\sum_a\pi'(a)A_{\rm old}(s,a)=(p'-p)\big[A_{\rm old}(s,\text{right})-A_{\rm old}(s,\text{left})\big]$, and the surrogate is a straight line in $p'$:
 
 $$
-\begin{aligned}
-\mathcal S(p,q)&=J(p_0,q_0)+(p-p_0)(8q_0-3)+8p_0(q-q_0),\\
-J(p,q)-\mathcal S(p,q)&=8(p-p_0)(q-q_0).
-\end{aligned}
-$$ {#eq-small-surrogate}
+\mathcal S(p')=J(0.2)+(p'-0.2)\sum_sn_{\rm old}(s)\big[A(s,\text{right})-A(s,\text{left})\big]=-22.5+96.875\,(p'-0.2).
+$$ {#eq-corridor-surrogate}
 
-The discrepancy is again a second-order interaction: changed visitation times changed downstream behavior. Starting from $(p_0,q_0)=(.2,.5)$, propose $(p,q)=(.9,.35)$. The surrogate predicts change $.7+1.6(-.15)=+.46$, but the true change is $-.38$. The lower success probability now affects far more visits to $s_1$ than the frozen occupancy accounts for.
+Its slope $96.875$ is exactly $dJ/dp$ at $0.2$, as @eq-local-gradient promises. At the optimum $p'=0.586$ the surrogate predicts $+14.9$, an impossible positive return, while the truth is $-11.7$; at $p'=0.95$ it predicts $+50$ while the truth is $-44$. The surrogate ignores that a new policy changes the visits: episodes last 22.5 steps at $p=0.2$, 11.7 at the optimum and 44 at $p=0.95$.
 
 ::: {.pg-demo data-demo="surrogate"}
-At the default proposal, the surrogate rises from 1.2 to 1.66 while true return falls to .82. Each curve follows the straight probability path from the old policy to the selected proposal.
+True return and frozen-visit surrogate as functions of the new probability p′.
 :::
 
-The action ratio corrects action probabilities at recorded states, while the surrogate holds state visitation fixed. Large policy changes can exploit that approximation, motivating explicit control of behavioral change.
+The action ratio is an exact correction at recorded states; freezing the visits is the approximation, and large policy changes exploit it. The next step is to limit how far the policy may move.
 
 ### Trust Region Policy Optimization {#sec-trpo}
 
-#### Measure changes in behavior
+#### Measure the change in behaviour, not in parameters
 
-A Euclidean parameter constraint $\|\theta-\theta_{\rm old}\|\leq c$ depends on parameterization. Rescaling a network layer can change parameter distances without equivalently changing behavior. Instead, compare action distributions:
-
-$$
-D_{\rm KL}(p\Vert q)=\sum_a p(a)\log\frac{p(a)}{q(a)},\qquad
-D_{\rm TV}(p,q)=\tfrac12\sum_a|p(a)-q(a)|.
-$$
-
-KL is nonnegative and asymmetric; it is not a metric. With natural logarithms, Pinsker's inequality is
-$D_{\rm TV}(p,q)\leq\sqrt{D_{\rm KL}(p\Vert q)/2}$.
-The trust-region idea is to seek improvement only where the surrogate is sufficiently faithful. In the finite example, let $K_i=D_{\rm KL}(\pi_0(\cdot\mid s_i)\Vert\pi(\cdot\mid s_i))$. Mean KL over old decision-state visits is $(K_0+p_0K_1)/(1+p_0)$. The demonstration maximizes the surrogate along the single probability path from the old policy to the proposal, subject to this mean-KL budget. The surrogate increases along this path, and KL is monotone away from the old policy, so bisection finds its farthest feasible point. This restricted search illustrates a trust region; it is not a full two-parameter TRPO solver or a maximum-state guarantee.
-
-::: {.pg-demo data-demo="trust"}
-Increase the KL budget to admit more of the same proposal. At κ=.02, the accepted move improves true return; a sufficiently loose budget admits the harmful full proposal.
-:::
-
-#### What the theoretical bound actually controls
-
-Put $\alpha_{\rm TV}=\max_sD_{\rm TV}(\pi(\cdot\mid s),\pi'(\cdot\mid s))$ and $A_{\max}=\max_{s,a}|A^\pi(s,a)|$. A standard form of the TRPO improvement bound is
+A limit on $\|\theta-\theta_{\rm old}\|$ depends on how the policy is parameterized: in the corridor, a change of $\theta$ by $0.5$ moves $p$ by $0.1$ near $p=0.5$ and by less than $0.01$ near $p=0.99$. We should compare action distributions instead. Two standard measures are
 
 $$
-J(\pi')\geq\mathcal S_\pi(\pi')
--\frac{4\gamma A_{\max}}{(1-\gamma)^2}\alpha_{\rm TV}^2.
+D_{\rm KL}(p\,\|\,q)=\sum_ap(a)\log\frac{p(a)}{q(a)},\qquad D_{\rm TV}(p,q)=\tfrac12\sum_a|p(a)-q(a)|,
+$$
+
+linked by Pinsker's inequality $D_{\rm TV}\leq\sqrt{D_{\rm KL}/2}$. KL is non-negative, zero only for equal distributions, and not symmetric.
+
+#### What the theory guarantees
+
+With $\alpha_{\rm TV}=\max_sD_{\rm TV}\big(\pi(\cdot\mid s),\pi'(\cdot\mid s)\big)$ and $A_{\max}=\max_{s,a}|A^\pi(s,a)|$, the TRPO improvement bound [@trpo2015] is
+
+$$
+J(\pi')\geq\mathcal S_\pi(\pi')-\frac{4\gamma A_{\max}}{(1-\gamma)^2}\,\alpha_{\rm TV}^2 .
 $$ {#eq-trpo-bound}
 
-We can understand the two factors of policy change directly. Define $\bar A(s)=\mathbb E_{\pi'}[A^\pi(s,a)]$. Since its old-policy mean is zero,
-$|\bar A(s)|\leq2A_{\max}\alpha_{\rm TV}$.
-For normalized occupancy, the discounted transition resolvent gives
-$\|d^{\pi'}-d^\pi\|_1\leq2\gamma\alpha_{\rm TV}/(1-\gamma)$.
-Finally,
-$|J-\mathcal S|\leq\|d^{\pi'}-d^\pi\|_1\|\bar A\|_\infty/(1-\gamma)$,
-which produces @eq-trpo-bound. The bound depends on both bounded advantages and a discrepancy controlled at every state.
-
-Pinsker can replace $\alpha_{\rm TV}^2$ by at most half the maximum forward KL, yielding a conservative KL-based penalty bound. Practical TRPO instead constrains an **average KL** on sampled old states:
+Two factors of policy change appear. Within a state, $\big|\mathbb E_{\pi'}[A^\pi(s,\cdot)]\big|\leq2A_{\max}\alpha_{\rm TV}$, because the old-policy mean of $A^\pi$ is zero. Across states, the occupancies differ by at most $\|d^{\pi'}-d^\pi\|_1\leq2\gamma\alpha_{\rm TV}/(1-\gamma)$. Their product bounds the gap between surrogate and truth. Maximizing the right-hand side of @eq-trpo-bound would guarantee improvement, but the penalty is so large that the steps would be tiny. Practical TRPO instead maximizes the surrogate under a budget on the **average** KL over visited states:
 
 $$
-\max_\theta L^{\rm CPI}(\theta)
-\quad\text{subject to}\quad
-{\color{#426B9A}{\mathbb E_{s\sim d^{\pi_{\rm old}}}}}
-[D_{\rm KL}(\pi_{\rm old}(\cdot\mid s)\Vert\pi_\theta(\cdot\mid s))]\leq\kappa.
+\max_\theta\ L^{\rm CPI}(\theta)\quad\text{subject to}\quad\mathbb E_{s\sim d^{\pi_{\rm old}}}\Big[D_{\rm KL}\big(\pi_{\rm old}(\cdot\mid s)\,\|\,\pi_\theta(\cdot\mid s)\big)\Big]\leq\kappa .
 $$ {#eq-trpo}
 
-An average can hide a large change at a rare state. Approximate advantages, finite samples, and approximate optimization add further differences. The theorem is not a promise that every practical TRPO update improves measured return [@trpo2015].
+An average can hide a large change at a rarely visited state, so this constraint no longer carries the guarantee of @eq-trpo-bound; it keeps its spirit.
 
-#### How TRPO solves the constraint
+In the corridor every cell uses the same distribution, so the average KL is exactly $D_{\rm KL}\big(\mathrm{Bern}(0.2)\,\|\,\mathrm{Bern}(p')\big)$. A budget $\kappa=0.01$ allows $p'$ up to $0.26$ (true return $-18.1$); $\kappa=0.05$ allows $0.344$ ($-14.7$); $\kappa=0.2$ allows $0.506$ ($-12.0$). With $\kappa=1$ the step reaches $0.84$, past the optimum, and the return falls back to $-17.3$.
 
-In practice TRPO linearizes the surrogate, approximates the average KL by a quadratic form, and takes the resulting *natural-gradient* step. PPO keeps the goal of a behavioral step limit but drops this solver, so the derivation is optional for what follows.
+::: {.pg-demo data-demo="trust"}
+The largest move allowed by a KL budget κ, on the true return and the surrogate.
+:::
 
-<details>
-<summary>Derive the natural-gradient step</summary>
+#### The natural-gradient step
 
-Let $\Delta=\theta-\theta_{\rm old}$ and $g=\nabla L^{\rm CPI}(\theta_{\rm old})$. Linearize the objective and use the second-order expansion of average KL:
+Let $\Delta=\theta-\theta_{\rm old}$ and $g=\nabla L^{\rm CPI}(\theta_{\rm old})$. To second order the average KL is a quadratic form,
 
 $$
-L(\theta)\approx L(\theta_{\rm old})+g^\top\Delta,
-\qquad \overline D_{\rm KL}\approx\tfrac12\Delta^\top F\Delta,
-\qquad F=\mathbb E_{\rm old}[ZZ^\top].
+L(\theta)\approx L(\theta_{\rm old})+g^\top\Delta,\qquad\overline D_{\rm KL}\approx\tfrac12\Delta^\top F\Delta,\qquad F=\mathbb E_{\rm old}\big[ZZ^\top\big],
 $$ {#eq-fisher}
 
-The KL gradient vanishes when the distributions coincide. Its Hessian equals the Fisher information under the usual regularity assumptions. $F$ measures how sensitive the distribution is to movement in each parameter direction.
+where $F$ is the Fisher information matrix: the KL's gradient vanishes at $\Delta=0$ and its Hessian is $F$. Maximizing $g^\top\Delta$ subject to $\tfrac12\Delta^\top F\Delta\leq\kappa$ with a Lagrange multiplier gives $g=\eta F\Delta$, and making the constraint active,
 
-Solve $\max_\Delta g^\top\Delta$ subject to $\tfrac12\Delta^\top F\Delta\leq\kappa$. The Lagrangian is
-$g^\top\Delta-\eta(\tfrac12\Delta^\top F\Delta-\kappa)$.
-Stationarity gives $g=\eta F\Delta$. If $F$ is positive definite and $g\neq0$, enforce the active constraint to obtain
-
+::: {.pg-equation}
 $$
-\boxed{\Delta^*=\sqrt{\frac{2\kappa}{g^\top F^{-1}g}}\,F^{-1}g.}
+\boxed{\Delta^\star=\sqrt{\frac{2\kappa}{g^\top F^{-1}g}}\;F^{-1}g .}
 $$ {#eq-natural-gradient}
+:::
 
-The direction $F^{-1}g$ is the natural policy gradient [@kakade2001]. Near an insensitive parameter direction it permits a larger Euclidean move; near a sensitive direction it permits less. This is a change of optimization geometry, not simply a smaller global learning rate.
+The direction $F^{-1}g$ is the natural policy gradient [@kakade2001]. It takes large steps in parameter directions that barely change the behaviour and small steps in sensitive ones. In the corridor $F=p(1-p)$ per step: near $p=0.5$ a unit of $\theta$ changes behaviour a lot and the step is short; near $p=0.99$ the same unit changes little and the step is long. For a neural network $F$ is too large to form; TRPO solves $Fx=g$ approximately by conjugate gradient, using only Fisher-vector products, and then checks the step with a line search.
 
-Neural networks have too many parameters to form and invert $F$. Conjugate gradient approximately solves $Fx=g$ using Fisher-vector products, computed with automatic differentiation. Damping $F+\zeta I$ handles poor conditioning and singular directions. A backtracking line search tests fractions of the proposed step against empirical objective improvement and KL. These approximations make TRPO feasible, but also substantially more involved than a standard Adam update.
+::: {.pg-algorithm}
+[Algorithm 5]{.pg-algo-label} [Trust Region Policy Optimization, practical form [@trpo2015]]{.pg-algo-title}
 
-</details>
+**Input:** policy parameters $\theta_0$, critic $V_{\phi_0}$, KL budget $\kappa$, backtracking factor $\beta\in(0,1)$, maximum backtracking steps $M$
+
+1. **for** $k=0,1,2,\ldots$ **do**
+    1. Collect a batch $\mathcal D_k$ of episodes with $\pi_{\theta_k}$
+    2. Compute advantages $\hat A_t$ with GAE (Algorithm 4) and the critic $V_{\phi_k}$
+    3. $g\leftarrow\nabla_\theta\frac1{|\mathcal D_k|}\sum_t\rho_t(\theta)\hat A_t$ at $\theta=\theta_k$ [surrogate gradient]{.pg-algo-comment}
+    4. Solve $Fx=g$ approximately by conjugate gradient, using Fisher-vector products $Fv$ [never form $F$]{.pg-algo-comment}
+    5. $\Delta\leftarrow\sqrt{2\kappa/(x^\top Fx)}\;x$ [full natural-gradient step]{.pg-algo-comment}
+    6. **for** $j=0,1,\ldots,M$ **do**
+        1. $\theta'\leftarrow\theta_k+\beta^j\Delta$
+        2. **if** $\overline D_{\rm KL}(\theta_k,\theta')\leq\kappa$ **and** the surrogate improves **then** $\theta_{k+1}\leftarrow\theta'$; **break**
+    7. **end for** [if no step is accepted, keep $\theta_{k+1}=\theta_k$]{.pg-algo-comment}
+    8. Update $\phi$ by regression on the targets $\hat R_t$
+2. **end for**
+:::
 
 ::: {.pg-takeaway role="note" aria-label="Takeaway"}
 [Takeaway]{.pg-takeaway-label}
 
-**Local agreement does not guarantee improvement after a large update.**
+**Agreeing at the starting point is not enough.**
 
-The action ratio is an exact correction at a fixed state. Freezing the state distribution is the approximation. Trust regions connect its error to behavioral change; practical sampled KL checks provide a more limited safeguard than the theoretical bound.
+The action ratio is an exact correction; freezing the visited states is the approximation, and it can promise improvement where there is none. TRPO limits the change in behaviour, measured by KL, to stay where the surrogate is a fair guide, at the cost of a second-order solver.
 :::
 
 ## Build the PPO update {#sec-build-ppo}
 
-PPO keeps the concern about behavioral change while replacing the constrained TRPO update with an objective optimized by ordinary gradient steps.
+PPO [@ppo2017] keeps TRPO's concern, do not let the policy move too far from the one that produced the data, but replaces the constrained second-order step by an objective that ordinary stochastic gradient ascent can optimize for several epochs.
 
 ### Construct the PPO objective {#sec-ppo}
 
-#### First alternative: PPO-Penalty
+#### First option: a KL penalty
 
-The original PPO work includes both a KL-penalty approach and clipping [@ppo2017]. A penalty replaces the constraint with
+The constraint can be moved into the objective as a penalty:
 
 $$
-L^{\rm penalty}(\theta)=\mathbb E_{\rm old}[\rho_t\hat A_t]
--\beta\mathbb E_{s\sim\rm old}[D_{\rm KL}(\pi_{\rm old}\Vert\pi_\theta)].
-$$
+L^{\rm KLPEN}(\theta)=\mathbb E_{\rm old}\big[\rho_t(\theta)\hat A_t\big]-\beta\,\mathbb E_{s\sim\rm old}\Big[D_{\rm KL}\big(\pi_{\rm old}(\cdot\mid s)\,\|\,\pi_\theta(\cdot\mid s)\big)\Big].
+$$ {#eq-ppo-penalty}
 
-The advantage term favors improvement; the penalty discourages large distribution shifts. A small $\beta$ may allow excessive movement; a large one may stall learning. An adaptive version compares the observed KL with a target: increase $\beta$ when KL is too large and decrease it when KL is too small. For example, the original paper describes doubling or halving around thresholds proportional to the target. This is feedback control of a penalty, not an exact constrained solve.
+A small $\beta$ allows large moves; a large one stalls learning. The PPO paper adapts $\beta$ after each update, doubling it when the measured KL is well above a target and halving it when it is well below. This works, but the right $\beta$ changes during training, and the clipped objective below turned out simpler and more robust.
 
-#### Why clipping a ratio is not enough
+#### Why clipping the ratio alone is not enough
 
-Start from one surrogate term $\rho\hat A$. With old action probability $.4$, a new probability $.48$ gives ratio $1.2$. A threshold $\epsilon=.2$ identifies the interval $[.8,1.2]$. Direct clipping would replace the term with
-$\operatorname{clip}(\rho,1-\epsilon,1+\epsilon)\hat A$.
+Take one sample from the corridor batch: *right* in $s_3$, with advantage $\hat A=+14$, collected at $p=0.2$. Its ratio is $\rho=p'/0.2$. The unclipped term $\rho\hat A$ keeps rewarding larger $p'$ without limit. Clipping the ratio to $[1-\epsilon,1+\epsilon]=[0.8,1.2]$ stops that reward once $p'>0.24$, which is what we want.
 
-But suppose $\hat A=10$ and the action has accidentally become *less* likely, with $\rho=.5$. Direct clipping gives the constant value $8$ for all ratios below $.8$. Its derivative is zero, removing precisely the gradient we need to restore a beneficial action. Similarly, an unfavorable action made too probable loses its corrective gradient above the upper boundary.
-
-We want to stop rewarding excessive movement in the estimated favorable direction, while retaining the penalty for unfavorable movement. Take the smaller of the original and directly clipped terms:
+Now take *right* in $s_2$, with $\hat A=-6$. If $p'$ has drifted *up*, this sample's term $\rho\hat A$ becomes more negative and its gradient pushes $p'$ back down: a useful correction. Clipping the ratio alone would flatten that term above $\rho=1.2$ and delete the correction. We want to stop rewarding moves that look profitable, but keep penalizing moves that look harmful. Taking the smaller of the unclipped and clipped terms does exactly that:
 
 ::: {.pg-equation}
 $$
-\boxed{L^{\rm CLIP}(\theta)=\mathbb E_{\rm old}\left[
-{\color{#426B9A}{\min}}\left(\rho_t(\theta)\hat A_t,
-\operatorname{clip}(\rho_t(\theta),1-\epsilon,1+\epsilon)\hat A_t\right)\right].}
+\boxed{L^{\rm CLIP}(\theta)=\mathbb E_{\rm old}\Big[{\color{#426B9A}{\min}}\Big(\rho_t(\theta)\hat A_t,\ \operatorname{clip}\big(\rho_t(\theta),1-\epsilon,1+\epsilon\big)\hat A_t\Big)\Big].}
 $$ {#eq-ppo-clip}
 :::
 
 #### Both signs, every region
 
-For $\hat A>0$, multiplication preserves order; for $\hat A<0$, it reverses order. The per-sample objective is
+Multiplying by a positive $\hat A$ preserves order and a negative one reverses it, so the per-sample objective is
 
 $$
 \ell(\rho,\hat A)=
 \begin{cases}
-\hat A\min(\rho,1+\epsilon), & \hat A>0,\\
-\hat A\max(\rho,1-\epsilon), & \hat A<0,\\
-0,&\hat A=0.
+\hat A\,\min(\rho,1+\epsilon), & \hat A>0,\\
+\hat A\,\max(\rho,1-\epsilon), & \hat A<0.
 \end{cases}
 $$ {#eq-piecewise}
-
-Equivalently, the complete regions are:
 
 ::: {.pg-clipping-table}
 | Advantage | $\rho<1-\epsilon$ | $1-\epsilon\leq\rho\leq1+\epsilon$ | $\rho>1+\epsilon$ |
 |:--|:--|:--|:--|
-| Positive | $\rho\hat A$ | $\rho\hat A$ | $(1+\epsilon)\hat A$ [Plateau]{.pg-plateau} |
-| Negative | $(1-\epsilon)\hat A$ [Plateau]{.pg-plateau} | $\rho\hat A$ | $\rho\hat A$ |
+| Positive | $\rho\hat A$ | $\rho\hat A$ | $(1+\epsilon)\hat A$ [flat]{.pg-plateau} |
+| Negative | $(1-\epsilon)\hat A$ [flat]{.pg-plateau} | $\rho\hat A$ | $\rho\hat A$ |
 :::
 
-The cells labelled *Plateau* are the flat branches. Their per-sample derivative with respect to the ratio is zero away from the boundary; the other cells retain the slope $\hat A$.
-
-Away from the active kink,
+Away from the kinks, the gradient with respect to $\theta$ is
 
 $$
-\frac{\partial\ell}{\partial\rho}=
+\nabla_\theta\ell=
 \begin{cases}
-0,&\hat A>0,\ \rho>1+\epsilon,\\
-0,&\hat A<0,\ \rho<1-\epsilon,\\
-\hat A,&\text{otherwise}.
+0, & \hat A>0\text{ and }\rho>1+\epsilon,\ \text{ or }\ \hat A<0\text{ and }\rho<1-\epsilon,\\
+\hat A\,\rho\,\nabla_\theta\log\pi_\theta(a\mid s), & \text{otherwise}.
 \end{cases}
-\qquad
-\nabla_\theta\ell=\frac{\partial\ell}{\partial\rho}\rho\nabla_\theta\log\pi_\theta.
 $$ {#eq-ppo-gradient}
 
-At the kink there is no unique classical derivative; autodiff follows its branch convention. Numerical gradient tests should use points strictly inside the regions. At the old policy all ratios equal one, so the first gradient agrees with the usual empirical policy gradient using the same advantages.
+At the old policy every ratio equals one, so the first step of PPO is the ordinary policy-gradient step with the same advantages.
+
+In the corridor, a *right* sample has $\rho=p'/0.2$, inside $[0.8,1.2]$ exactly when $0.16\leq p'\leq0.24$; a *left* sample has $\rho=(1-p')/0.8$, inside the band when $0.04\leq p'\leq0.36$.
 
 ::: {.pg-demo data-demo="clipping"}
-Switch the advantage sign, then move the ratio across the shaded flat branch. Outside that branch the corrective slope remains active.
+The PPO objective of one sample from the corridor batch, as a function of the new probability p′.
 :::
 
-#### What the clipped objective actually bounds
+#### What clipping does and does not bound
 
-Pointwise, $\ell(\rho,\hat A)\leq\rho\hat A$. Averaging preserves the inequality, so PPO-Clip is a lower bound on the **unclipped surrogate with the same advantages and data**. It is not generally a lower bound on true performance, whose difference also involves occupancy mismatch, estimation error, and scaling.
+Pointwise $\ell(\rho,\hat A)\leq\rho\hat A$, so $L^{\rm CLIP}$ is a lower bound on the unclipped surrogate built from the same advantages and data. It is not a lower bound on the true return, whose gap from the surrogate also contains the change of visited states, critic error and sampling error.
 
-**Clipping is not a projection onto a set of policies.** It does not require $\rho\in[1-\epsilon,1+\epsilon]$, bound the KL, or prevent an update from overshooting. Once a sample is on a flat branch, other samples can still move shared actor parameters and change its probability. Entropy gradients, optimizer momentum, and shared critic features can also contribute.
+**Clipping is not a constraint on the policy.** It does not force $\rho$ into $[1-\epsilon,1+\epsilon]$ and does not bound the KL. A sample on a flat branch stops pushing, but other samples sharing the same parameters keep moving $\theta$, and in the corridor all samples share the single $\theta$.
 
-#### Follow several updates on one frozen batch
+#### Many steps on one frozen batch
 
-Use old $p=.5$, rewards $(2,6)$, and exact advantages $(-2,+2)$, with equal counts of both actions. The unclipped surrogate is
-$L(p)=\tfrac12[2(1-p)(-2)+2p(2)]=4p-2$.
-At $p=.5$, its value is zero but its logit gradient is $4p(1-p)=1$.
-At $p=.55$, both ratios $(.9,1.1)$ remain active and the objective is $.2$.
-At $p=.7$, ratios are $(.6,1.4)$: the unclipped value is $.8$, but the clipped value is $\tfrac12(-1.6+2.4)=.4$.
+Collect 8 episodes at $p=0.2$, compute their advantages once with exact values, freeze them, and run 40 gradient steps on the batch objective, with and without clipping.
 
-
-Here the rewards are known and action 1 is better, so moving toward it improves true return. Clipping slows that immediate improvement. Its purpose is to moderate updates when the signal or local approximation is unreliable, not to improve every exact optimization problem.
-
-Now return to the branching MDP. Collect 16 episodes under $(.2,.5)$ with seed 3: 15 take the safe exit and one succeeds through $s_1$. This small batch has poor coverage of the second state. Freeze either the exact old-policy advantages or Monte Carlo advantages from an imperfect critic, $V(s_0)=3$, $V(s_1)=10$. Optimize the same per-episode objective and the same two logits in both runs; only clipping changes.
-
-::: {.pg-demo data-demo="optimization"}
-Compare exact expected return with the batch-surrogate and ratio views. With an imperfect critic, a rising batch objective can accompany falling true return. Switching to exact advantages changes that signal, not the collected trajectories.
+::: {.pg-demo data-demo="frozen"}
+The policy, true return and KL during 40 gradient steps on one frozen batch of 8 episodes.
 :::
 
-This is where clipping earns its place. With misleading advantages, the unclipped objective keeps rewarding movement: over 40 steps, true return falls from $1.2$ to $-1.58$. The clipped objective stops paying for movement once the ratios leave $[1-\epsilon,1+\epsilon]$, and true return settles at $1.06$. Clipping does not repair the incorrect advantages, and a single large step still overshoots the threshold (the largest ratio reaches $2.3$). With exact advantages, the unclipped run can improve faster: clipping is insurance against an unreliable signal, paid for with slower progress when the signal is good.
+The batch's advantages say "more *right*" because they were computed for $p=0.2$. The unclipped objective obeys them without limit: with step size $0.03$, $p$ climbs past the optimum to $0.90$ and the true return falls to $-24.3$, worse than where it started. With clipping, the samples that favour *right* go flat as $p$ leaves the band; the remaining samples pull back, and $p$ stays near $0.21$ (true return $-21.1$, a small improvement). With step size $0.06$ even the clipped run overshoots to $p=0.37$: a single large step can jump past the band before the flat branches take effect. Clipping limits the incentive to move, not the move itself.
 
-The clipped objective is only one part of PPO. Its behavior also depends on which quantities stay fixed during optimization, how advantages are computed, and when fresh data are collected.
-
-### The complete PPO training pipeline {#sec-pipeline}
+### The complete PPO training loop {#sec-pipeline}
 
 #### Freeze the evidence, recompute the predictions
 
-At the start of an iteration, treat the current actor and critic as the old models. Collect a rollout without changing their parameters. For each transition store the observation, sampled action, reward, actual next observation or its old value, termination and truncation flags, old action log probability, and old current value. Stored log probabilities avoid copying a whole old actor merely to evaluate ratios on the sampled actions.
+At the start of an iteration the current actor and critic become the "old" models. A batch is collected without changing them, and for every step we store the state, action, reward, termination and truncation flags, the old log-probability $\log\pi_{\rm old}(a_t\mid s_t)$ and the old value $V_{\rm old}(s_t)$. Advantages and critic targets are computed once (Algorithm 4). Then the batch is optimized for several epochs of shuffled mini-batches, and finally discarded.
 
-Compute GAE and lambda-return targets once. Optimize the actor and critic for several shuffled mini-batch epochs, then collect fresh experience. The scope of “old” is one rollout batch, not the start of training.
-
-| Fixed throughout this batch's optimization | Recomputed at each gradient step |
+| Fixed during the batch's optimization | Recomputed at every gradient step |
 |:--|:--|
-| Observations, actions, rewards, boundary flags | Current action distribution at stored observations |
-| Old sampled-action log probabilities | Current log probabilities of those **same actions** |
-| Old values and boundary bootstrap values | Current value predictions |
-| GAE estimates, critic targets | Ratios, losses, entropy, gradients |
-| Chosen rollout-wide normalization statistics | KL diagnostics after updates |
+| States, actions, rewards, flags | Current action probabilities at the stored states |
+| Old log-probabilities of the stored actions | Current log-probabilities of those **same** actions |
+| Advantages and critic targets | Ratios, losses, entropy, gradients |
+| Normalization statistics of the advantages | KL to the old policy (as a diagnostic) |
 
-Resampling actions during optimization would pair new actions with old actions' advantages, breaking the loss. Replacing the denominator by current probabilities would force ratios toward one and erase the purpose of PPO.
+Two mistakes break the method. Sampling new actions during optimization would pair them with advantages computed for the old actions. Using the current policy in the ratio's denominator would make every ratio equal to one and remove the purpose of PPO.
 
-#### Losses and stabilizers
+#### The full loss and its stabilizers
 
-Compute the ratio in log space:
-
-```python
-log_ratio = new_log_probs - old_log_probs  # old_log_probs is detached
-ratio = log_ratio.exp()
-actor_loss = -torch.minimum(
-    ratio * advantages,
-    ratio.clamp(1 - epsilon, 1 + epsilon) * advantages,
-).mean()
-critic_loss = 0.5 * (new_values - targets).square().mean()
-loss = actor_loss + value_coef * critic_loss - entropy_coef * dist.entropy().mean()
-```
-
-Entropy $\mathcal H(\pi)=-\sum_a\pi(a\mid s)\log\pi(a\mid s)$ rewards a less concentrated policy. It can delay premature loss of exploration, but does not guarantee discovery of meaningful sparse rewards.
-
-Advantage normalization uses $\tilde A=(\hat A-\bar A)/(s_A+\varepsilon_{\rm num})$. It changes gradient scale and can change signs relative to the batch mean. Because its statistics depend on the batch, it is a practical heuristic rather than the fixed-baseline unbiasedness theorem. This implementation normalizes once over the rollout and uses unnormalized advantages for critic targets.
-
-Optional **value clipping** defines
-$V_c=V_{\rm old}+\operatorname{clip}(V_\phi-V_{\rm old},-\epsilon_V,\epsilon_V)$ and minimizes
+PPO maximizes the clipped objective while training the critic and, optionally, rewarding entropy:
 
 $$
-\mathcal L_V^{\rm clip}=\tfrac12\mathbb E\left[
-\max\{(V_\phi-\hat R)^2,(V_c-\hat R)^2\}\right].
+L(\theta,\phi)=\hat{\mathbb E}_t\Big[\ell\big(\rho_t(\theta),\tilde A_t\big)-c_V\big(V_\phi(s_t)-\hat R_t\big)^2+c_H\,\mathcal H\big(\pi_\theta(\cdot\mid s_t)\big)\Big],
+$$ {#eq-ppo-total}
+
+where $\hat{\mathbb E}_t$ is the average over a mini-batch, $\mathcal H(\pi)=-\sum_a\pi(a)\log\pi(a)$ is the entropy and $c_V,c_H\ge0$ weight the critic and entropy terms.
+
+- **Ratio in log space.** $\rho_t=\exp\big(\log\pi_\theta(a_t\mid s_t)-\log\pi_{\rm old}(a_t\mid s_t)\big)$ avoids dividing small probabilities.
+- **Advantage normalization.** $\tilde A_t=(\hat A_t-\bar A)/(s_A+10^{-8})$ over the batch rescales the actor's gradient. It is a practical heuristic: the statistics depend on the batch, so the fixed-baseline argument of [Part 2](#sec-baselines) does not cover it. Critic targets use the unnormalized $\hat R_t$.
+- **Entropy bonus.** Rewards less concentrated policies and delays premature determinism; it is not an exploration strategy.
+- **Gradient-norm clipping** rescales a parameter gradient whose norm exceeds a threshold. It is unrelated to ratio clipping, and to the optional **value clipping** of the critic loss; the three are not interchangeable.
+
+#### Diagnostics on the policy actually produced
+
+After each epoch, two quantities show how far the policy has moved from the data:
+
 $$
-
-This is a separate conservative value-regression heuristic with a threshold in reward units; it is disabled by default here. **Gradient norm clipping** rescales a parameter-space gradient if its norm exceeds a threshold. **Policy ratio clipping** changes the objective. These three operations are not interchangeable.
-
-#### Diagnostics must be computed on the policy actually produced
-
-A useful old-action estimator of forward KL is
-
-$$
-\widehat D_{\rm KL}=\frac1B\sum_i[(\rho_i-1)-\log\rho_i].
+\widehat{D}_{\rm KL}=\frac1B\sum_{i=1}^B\big[(\rho_i-1)-\log\rho_i\big],\qquad
+\text{clip fraction}=\frac1B\sum_{i=1}^B\mathbf 1\big\{|\rho_i-1|>\epsilon\big\}.
 $$ {#eq-kl-estimator}
 
-At a fixed state, full common support gives $\mathbb E_{\rm old}[\rho-1]=0$, so its expectation is $D_{\rm KL}(\pi_{\rm old}\Vert\pi_\theta)$. Each term is nonnegative, but a finite sample can still miss rare action changes. It estimates KL on old sampled states, not a maximum over all states.
+Each term of the KL estimator is non-negative and its expectation under the old policy is $D_{\rm KL}(\pi_{\rm old}\|\pi_\theta)$ at the sampled states. A common safeguard stops the remaining epochs once this estimate exceeds a target; it cannot undo the epoch already taken.
 
-The **clip fraction** $B^{-1}\sum_i\mathbf1\{|\rho_i-1|>\epsilon\}$ measures ratios outside the interval. It is not the fraction of zero-gradient contributions; that also depends on advantage signs. Log entropy, value loss, episode returns, optimizer steps, and elapsed time. The critic's explained variance is $1-\operatorname{Var}(\hat R-V)/\operatorname{Var}(\hat R)$ when the denominator is nonzero; a constant prediction offset can escape this metric.
+::: {.pg-algorithm}
+[Algorithm 6]{.pg-algo-label} [Proximal Policy Optimization, clipped objective [@ppo2017]]{.pg-algo-title}
 
-A common safeguard measures KL on the whole buffer after each epoch and stops further epochs when it exceeds a target. It does not undo the already completed epoch. Early stopping is an extra safeguard, not a proof that the final policy meets the target.
+**Input:** actor $\theta_0$, critic $\phi_0$, clip threshold $\epsilon$, epochs $K$, mini-batch size $M$, rollout length $T$, discount $\gamma$, trace $\lambda$, coefficients $c_V,c_H$, KL target $d_{\rm targ}$
 
-::: {.callout-note title="Algorithm: one PPO iteration"}
-1. Collect $B=N_{\rm env}T$ fresh transitions with fixed actor and critic parameters; retain old log probabilities and values.
-2. Compute masked TD errors, backward GAE, and unnormalized lambda-return targets.
-3. Optionally normalize advantages for the actor; detach all stored targets and old predictions.
-4. For each optimization epoch, shuffle indices and partition the buffer into mini-batches.
-5. Recompute current distributions and values, evaluate the PPO/value/entropy loss, backpropagate, clip gradient norm, and update parameters.
-6. Measure updated-policy KL. Stop remaining epochs if the threshold is exceeded.
-7. Discard the batch after this iteration and collect the next rollout under the improved policy.
+1. **for** $k=0,1,2,\ldots$ **do**
+    1. Run $\pi_{\theta_k}$ for $T$ steps; store $s_t,a_t,r_t$, flags, $\ell^{\rm old}_t=\log\pi_{\theta_k}(a_t\mid s_t)$ and $v_t=V_{\phi_k}(s_t)$ [nothing below changes these]{.pg-algo-comment}
+    2. Compute $\hat A_t$ and $\hat R_t$ with GAE (Algorithm 4); normalize $\hat A_t$ to $\tilde A_t$
+    3. $\theta\leftarrow\theta_k$; $\phi\leftarrow\phi_k$
+    4. **for** epoch $=1,\ldots,K$ **do**
+        1. Shuffle the $T$ steps and split them into mini-batches of size $M$
+        2. **for** each mini-batch $\mathcal B$ **do**
+            1. $\rho_t\leftarrow\exp\big(\log\pi_\theta(a_t\mid s_t)-\ell^{\rm old}_t\big)$ for $t\in\mathcal B$ [same stored actions]{.pg-algo-comment}
+            2. $L\leftarrow\frac1{|\mathcal B|}\sum_{t\in\mathcal B}\Big[\min\big(\rho_t\tilde A_t,\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\tilde A_t\big)-c_V\big(V_\phi(s_t)-\hat R_t\big)^2+c_H\mathcal H_t\Big]$
+            3. Take a gradient-ascent step on $L$ for $(\theta,\phi)$ (e.g. Adam), with gradient-norm clipping
+        3. **end for**
+        4. **if** $\widehat D_{\rm KL}(\theta_k,\theta)>d_{\rm targ}$ **then break** [optional early stop]{.pg-algo-comment}
+    5. **end for**
+    6. $\theta_{k+1}\leftarrow\theta$; $\phi_{k+1}\leftarrow\phi$; discard the batch
+2. **end for**
 :::
 
 ```{=html}
 <figure class="pg-fig" id="fig-ppo-flow">
 <ol class="pg-flow">
-  <li class="pg-flow-step pg-flow-1"><span class="pg-flow-num">1</span><strong>Collect</strong><span>Run the current policy, now called π<sub>old</sub>, for a batch of episodes.</span><span>Store states, actions, rewards, log π<sub>old</sub>(a | s) and V<sub>old</sub>(s).</span></li>
-  <li class="pg-flow-step pg-flow-2"><span class="pg-flow-num">2</span><strong>Estimate</strong><span>Compute TD errors, then GAE advantages backward in time.</span><span>Value targets = advantages + old values. Freeze all of it.</span></li>
-  <li class="pg-flow-step pg-flow-3"><span class="pg-flow-num">3</span><strong>Optimize</strong><span>Several epochs of clipped-ratio updates on the frozen batch.</span><span>Recompute only current probabilities, ratios and values; stop early if KL grows too large.</span></li>
+  <li class="pg-flow-step pg-flow-1"><span class="pg-flow-num">1</span><strong>Collect</strong><span>Run the current policy, now called π<sub>old</sub>.</span><span>Store states, actions, rewards, log π<sub>old</sub>(a | s) and V<sub>old</sub>(s).</span></li>
+  <li class="pg-flow-step pg-flow-2"><span class="pg-flow-num">2</span><strong>Estimate</strong><span>TD errors, then GAE advantages backward in time.</span><span>Critic targets = advantages + old values. Freeze all of it.</span></li>
+  <li class="pg-flow-step pg-flow-3"><span class="pg-flow-num">3</span><strong>Optimize</strong><span>K epochs of clipped updates on mini-batches of the frozen data.</span><span>Recompute only current probabilities, ratios and values; stop early if KL grows too large.</span></li>
 </ol>
 <p class="pg-flow-return">↺ Discard the batch and collect fresh episodes with the updated policy.</p>
 <figcaption>One PPO iteration. The evidence is frozen once collected; only the current policy's view of it changes during optimization.</figcaption>
 </figure>
 ```
 
+#### The loop on the corridor
 
-For $N_{\rm env}=4$, $T=128$, mini-batches of 64 and four epochs, collection yields 512 environment interactions and optimization takes 32 steps. Each transition is used four times, absent early stopping.
+The same loop runs on the corridor. Each iteration collects 8 episodes, computes GAE advantages ($\lambda=0.95$) with a three-number critic learned alongside, then either takes one gradient step, or reuses the batch for $K$ steps without clipping, or for $K$ clipped steps (PPO). Every run starts from $p=0.2$ with a zero critic.
 
-The same loop runs on the running MDP. Each iteration collects only 8 episodes, computes GAE advantages with a critic learned alongside the actor, and then either takes one gradient step or reuses the batch for several steps, clipped or not.
-
-::: {.pg-demo data-demo="reuse"}
-Mean exact return over 40 training runs for three update rules: one step per batch, unclipped reuse, and clipped reuse (PPO).
+::: {.pg-demo data-demo="loop"}
+Median true return over 30 training runs for three update rules: one step per batch, unclipped reuse and PPO.
 :::
 
-Reuse is what PPO buys: at learning rate 0.3 and ten steps per batch, mean return after 10 batches is about 4.6 with clipped reuse against 2.7 with a single step. Clipping is the price of making that reuse safer, not faster. On this easy problem unclipped reuse is often even quicker, but at learning rate 0.8 it ends in the always-safe policy in 5 of 40 runs, against 1 of 40 for PPO and none for a single step.
+With step size $0.01$ and $K=10$, reuse pays off: after 10 batches the median return is $-11.8$ with PPO and $-12.1$ with unclipped reuse, against $-14.0$ with one step per batch. At step size $0.02$, unclipped reuse sends 27 of 30 runs into the cliff, where episodes stop only at the 500-step cut, while PPO converges in all 30 and one step per batch remains safe but slower. Reuse is what PPO buys; clipping is what makes reuse affordable.
 
-PPO is generally classified as on-policy because it uses recently collected batches and refreshes them after limited reuse. Learning indefinitely from a replay buffer of arbitrarily old policies requires additional machinery.
+PPO is classified as on-policy: it reuses only the most recent batch, a few times, then collects again. Learning from a replay buffer filled by many older policies requires additional machinery.
 
 ::: {.pg-takeaway role="note" aria-label="Takeaway"}
 [Takeaway]{.pg-takeaway-label}
 
 **Clipping limits the incentive to move, not the policy itself.**
 
-PPO stops rewarding excessive favorable ratio changes while retaining gradients that correct unfavorable changes. It does not enforce a hard ratio interval or KL bound. Limited batch reuse, fresh rollouts, and updated-policy diagnostics remain essential [@spinningup; @engstrom2020; @huang2022].
+PPO stops rewarding favourable ratio changes beyond $1\pm\epsilon$ while keeping the gradients that correct harmful ones. It does not enforce a ratio interval or a KL bound, so the number of epochs, the step size and the KL diagnostics still matter [@spinningup; @engstrom2020; @huang2022].
 :::
 
-## Test the mechanisms and PPO's limits {#sec-evaluate}
+## Test PPO and its limits {#sec-evaluate}
 
-Every section so far checked one mechanism against the exact solution of the running MDP, and [the full-loop demonstration](#sec-pipeline) ran the complete PPO cycle on it. That problem is too easy to separate methods once fresh data keep arriving, so the last test moves to a task with neural-network policies.
+The corridor isolated each mechanism with exact answers. A last test moves to a task with neural-network policies.
 
 ### A larger test: CartPole {#sec-cartpole}
 
-In CartPole, a policy pushes a cart left or right to keep a pole upright. Every step the pole stays up earns $+1$, up to 500. Five update rules were trained on it, each adding one idea from the article:
+```{=html}
+<figure class="pg-fig pg-fig-external pg-fig-gif" id="fig-cartpole-env">
+<img src="figures/external/cart_pole.gif" alt="Animation of the CartPole environment: a cart moves left and right along a track to keep a hinged pole upright." width="600" height="400" loading="lazy">
+<figcaption>CartPole: push the cart left or right to keep the pole upright; each step it stays up earns +1, up to 500. <span class="pg-credit">Animation from the <a href="https://gymnasium.farama.org/environments/classic_control/cart_pole/">Gymnasium documentation</a>, Farama Foundation, project released under the MIT License.</span></figcaption>
+</figure>
+```
+
+Five update rules were trained, each adding one idea from the article:
 
 | Rule | Actor signal | Update on each batch |
 |:--|:--|:--|
 | REINFORCE | Reward-to-go $G_t$ | One gradient step |
 | Baseline | $G_t-V_\phi(s_t)$ | One gradient step |
-| TD | One-step residual $\delta_t$ | One gradient step |
-| GAE | GAE advantages, $\lambda=.95$ | One gradient step |
+| TD | One-step TD error $\delta_t$ | One gradient step |
+| GAE | GAE advantages, $\lambda=0.95$ | One gradient step |
 | PPO | The **same** GAE advantages | Several clipped steps on the frozen batch |
 
-GAE is an advantage estimator and PPO uses it, so the GAE and PPO rows differ only in how each batch is used. Each rule ran for 6,000 interactions with three seeds, the same two-layer networks, Adam at $3\times10^{-4}$ and $\gamma=.99$; PPO used four epochs of mini-batches of 64, $\epsilon=.2$, and stopped early when KL exceeded $.02$.
+GAE is an advantage estimator and PPO uses it, so the GAE and PPO rows differ only in how each batch is used. Each rule ran for 6,000 interactions with three seeds, the same two-layer networks, Adam with step size $3\times10^{-4}$ and $\gamma=0.99$; PPO used four epochs of mini-batches of 64, $\epsilon=0.2$, and stopped early when the KL estimate exceeded $0.02$.
 
 {{< include figures/_cartpole.qmd >}}
 
-| Rule | Final evaluation return (mean of 3 seeds) | Seed range | Optimizer steps |
+| Rule | Final evaluation return (mean of 3 seeds) | Seed range | Gradient steps |
 |:--|--:|:--|--:|
 | REINFORCE | 34.4 | 32.0 – 37.6 | 29 |
 | Baseline | 36.7 | 32.0 – 44.4 | 29 |
@@ -1300,45 +1063,48 @@ GAE is an advantage estimator and PPO uses it, so the GAE and PPO rows differ on
 | GAE | 29.1 | 20.8 – 35.4 | 12 |
 | **PPO** | **124.1** | 53.6 – 219.6 | 376 |
 
-With the same number of environment interactions, PPO ends near 124 while the other rules stay between 19 and 37. The informative comparison is GAE against PPO: same advantages, but PPO takes about 30 times more gradient steps from the same data, and clipping is what keeps that reuse from going wrong. Three seeds and 6,000 interactions make this a pilot rather than a benchmark: the PPO range is wide, and the shaded bands are seed ranges, not confidence intervals.
+With the same number of environment interactions, PPO ends near 124 while the other rules stay between 19 and 37. The informative comparison is GAE against PPO: same advantages, but PPO takes about 30 times more gradient steps from the same data, and clipping keeps that reuse from going wrong, as in the corridor. Three seeds and 6,000 interactions make this a pilot rather than a benchmark: the PPO range is wide, and the shaded band is a seed range, not a confidence interval.
 
 ### What PPO solves and what remains {#sec-limitations}
 
-PPO combines a less noisy advantage estimator, limited reuse of recent data, and a first-order objective that moderates the incentive for large policy changes. Each part addresses a specific failure mode. None eliminates the need for meaningful experience.
+PPO combines a lower-variance advantage estimator, limited reuse of recent data, and a first-order objective that removes the incentive for large favourable moves. Each part answers a specific failure seen in the corridor. None removes the need for informative experience.
 
-Sparse rewards can leave both actor and critic without informative targets. Entropy helps retain stochasticity but is not a complete exploration strategy. An inaccurate critic can bias bootstrapped advantages. Large learning rates, many epochs, poor reward scaling, small batches, or missed rare actions can still produce instability. New rollouts remain expensive, and recent-batch reuse is much less flexible than arbitrary off-policy replay. Critic training and repeated actor evaluation add computation even when they save some environment interaction. PPO-Clip has no general monotonic-improvement guarantee.
+Sparse rewards can leave both actor and critic without a signal. Entropy keeps the policy random but is not an exploration strategy. An inaccurate critic biases bootstrapped advantages. Large step sizes, many epochs, badly scaled rewards or small batches can still cause instability. PPO-Clip has no general monotonic-improvement guarantee.
 
-| Method | Main change | Problem addressed | Limitation carried forward |
-|:--|:--|:--|:--|
-| REINFORCE | Return-weighted score | Differentiate sampled behavior | High-variance full trajectories |
-| Reward-to-go | Remove past rewards | Causal credit assignment | Noisy future returns |
-| Baseline | Subtract an action-independent reference | Common reward variability | Future randomness remains |
-| TD Actor-Critic | Bootstrap from learned values | Delay and target variance | Critic-dependent gradient bias |
-| GAE | Mix prediction horizons | Flexible estimation trade-off | Error and variance depend on critic and MDP |
-| CPI surrogate | Freeze occupancy; correct actions | Limited use of old data | Local approximation can fail |
-| TRPO | Approximate average-KL constrained update | Behavioral step control | Computation and approximate guarantees |
-| PPO-Penalty | Adaptive KL penalty | First-order step moderation | Penalty adaptation and sampling error |
-| PPO-Clip | Asymmetric clipped surrogate | Remove excessive favorable incentives | No hard ratio/KL constraint |
+| Method | Main change | Problem addressed | Limitation carried forward | Seen in the corridor |
+|:--|:--|:--|:--|:--|
+| REINFORCE | Return-weighted score | Differentiate sampled behaviour | High variance | About half the one-episode estimates have the wrong sign |
+| Reward-to-go | Drop past rewards | Causal credit | Noisy future returns | Variance divided by 2.7 |
+| Baseline | Subtract an action-independent level | Common reward level | Future randomness remains | Variance divided by 2.3 more |
+| Actor-critic | Bootstrap from a critic | Delay and target variance | Bias from next-state errors | An error on V(s₂) shifts two advantages by ±6 |
+| GAE | Mix horizons with λ | Bias–variance trade-off | Depends on the critic | Best λ moves with the critic's error |
+| Surrogate | Freeze visits; correct actions | Reuse old data | Wrong away from the old policy | Predicts +14.9 where the truth is −11.7 |
+| TRPO | KL-constrained natural step | Size of behavioural change | Second-order solver | κ decides whether the step overshoots |
+| PPO-Clip | Asymmetric clipped surrogate | Remove favourable incentives beyond 1 ± ε | No hard constraint | Reuse without collapse |
 
-#### Five objects to distinguish in LLM post-training
+#### Five objects to keep apart in language-model training
 
-For token generation, the score is $\nabla\log P_\theta(y_t\mid x,y_{<t})$ and the PPO ratio compares the probability of the same sampled token under the current and rollout policies. The old prefix is part of the stored state; optimization evaluates that prefix and token rather than generating a replacement token.
+For token generation the score is $\nabla_\theta\log\pi_\theta(y_t\mid x,y_{<t})$, and the PPO ratio compares the probability of the **same sampled token** under the current and the rollout policy. The stored prefix is part of the state; optimization re-evaluates that prefix and token rather than generating new ones.
 
 | Object | Role |
 |:--|:--|
-| Current trainable policy | The language model being updated now |
-| Old rollout policy | The snapshot that generated the current response batch; supplies the ratio denominator |
-| Fixed reference policy | A separate behavioral anchor, often used for a reference-KL regularizer |
-| Value function or value head | Predicts expected future reward from a prefix |
-| Reward model | Scores outputs when reward is learned; it is not the value function |
+| Current policy | The language model being updated now |
+| Old rollout policy | The snapshot that generated the current responses; it supplies the ratio's denominator |
+| Fixed reference policy | A separate anchor, often used in a KL penalty against drift over the whole training run |
+| Value function | Predicts the expected future reward from a prefix |
+| Reward model or checker | Scores complete responses; it is not the value function |
 
-A fixed reference model is not the old rollout policy: the former may remain unchanged across training while the latter refreshes each rollout. A penalty against the reference addresses drift from an anchor, whereas KL against the old policy measures the current optimization step. A reward model supplies a learning signal; a critic predicts its expected accumulated consequence. Some tasks use verifiable rewards instead of a reward model.
+The reference policy stays fixed for the whole run while the old policy is refreshed every batch: a KL penalty against the reference limits long-term drift, whereas the ratio against the old policy limits each optimization step. The same issues as in the corridor reappear at scale: one sampled response is noisy evidence, the critic and GAE help interpret it, the surrogate allows only limited reuse, and clipping limits the incentive to move without making the resulting policy reliable by itself.
 
-The same estimation and optimization issues arise in language-model training: a favorable sampled outcome is noisy evidence; the critic and GAE help interpret it; the surrogate permits only approximate data reuse; and PPO controls incentives to move, without making the resulting policy automatically reliable.
+## References {.unnumbered}
 
-## References and further study {.unnumbered}
-
-For a second pass, use @sutton2018 for the foundational terminology, @williams1992 and @sutton1999 for score-function and value-function policy gradients, @kakade2001 and @kakade2002 for policy geometry and conservative improvement, and @trpo2015, @gae2016, and @ppo2017 for the modern algorithms. Read @engstrom2020 and @huang2022 alongside code: they make implementation choices part of the scientific discussion. 
+For a second reading: Sutton and Barto [@sutton2018] for foundations and the corridor (Chapter 13), Williams [@williams1992] and Sutton et al. [@sutton1999] for the two forms of the policy gradient, Kakade [@kakade2001] and Kakade and Langford [@kakade2002] for policy geometry and conservative improvement, then TRPO [@trpo2015], GAE [@gae2016] and PPO [@ppo2017]. Engstrom et al. [@engstrom2020] and Huang et al. [@huang2022] show how much implementation details matter.
 
 ::: {#refs}
 :::
+
+## Image credits {.unnumbered .pg-credits}
+
+- Reinforcement-learning loop: “Reinforcement learning diagram” by Megajuice, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Reinforcement_learning_diagram.svg), released under CC0 1.0 (public domain dedication).
+- CartPole animation: [Gymnasium documentation](https://gymnasium.farama.org/environments/classic_control/cart_pole/), Farama Foundation; Gymnasium is released under the MIT License (© 2016 OpenAI, © 2022 Farama Foundation).
+- All other figures, charts and interactive demonstrations were made for this article.

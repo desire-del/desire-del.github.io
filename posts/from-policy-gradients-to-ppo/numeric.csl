@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" demote-non-dropping-particle="sort-only" default-locale="en-US">
+  <!-- Numeric style for this article: [1] in the text, entries listed in order of first citation. -->
+  <info>
+    <title>Numbered references for the policy-gradient article</title>
+    <id>pg-article-numeric</id>
+    <updated>2026-11-26T00:00:00+00:00</updated>
+  </info>
+  <locale xml:lang="en">
+    <terms>
+      <term name="accessed">accessed</term>
+    </terms>
+  </locale>
+  <macro name="author">
+    <names variable="author">
+      <name and="text" delimiter=", " delimiter-precedes-last="always" initialize-with=". " name-as-sort-order="none"/>
+      <label form="short" prefix=", "/>
+      <substitute><names variable="editor"/></substitute>
+    </names>
+  </macro>
+  <macro name="title">
+    <choose>
+      <if type="book" match="any">
+        <text variable="title" font-style="italic"/>
+      </if>
+      <else>
+        <text variable="title" quotes="true"/>
+      </else>
+    </choose>
+  </macro>
+  <macro name="link">
+    <choose>
+      <if variable="DOI">
+        <text variable="DOI" prefix="https://doi.org/"/>
+      </if>
+      <else-if variable="URL">
+        <text variable="URL"/>
+      </else-if>
+    </choose>
+  </macro>
+  <macro name="issued">
+    <date variable="issued"><date-part name="year"/></date>
+  </macro>
+  <citation collapse="citation-number">
+    <sort><key variable="citation-number"/></sort>
+    <layout prefix="[" suffix="]" delimiter=", ">
+      <group delimiter=", ">
+        <text variable="citation-number"/>
+        <text variable="locator"/>
+      </group>
+    </layout>
+  </citation>
+  <bibliography entry-spacing="0" second-field-align="flush">
+    <layout suffix=".">
+      <text variable="citation-number" prefix="[" suffix="]"/>
+      <group delimiter=". ">
+        <group delimiter=", ">
+          <text macro="author"/>
+          <text macro="title"/>
+        </group>
+        <choose>
+          <if type="book">
+            <group delimiter=", ">
+              <group delimiter=" ">
+                <text variable="edition" suffix=" ed." />
+              </group>
+              <text variable="publisher"/>
+              <text macro="issued"/>
+            </group>
+          </if>
+          <else-if type="article-journal">
+            <group delimiter=", ">
+              <text variable="container-title" font-style="italic"/>
+              <text variable="volume" prefix="vol. "/>
+              <text variable="page" prefix="pp. "/>
+              <text macro="issued"/>
+            </group>
+          </else-if>
+          <else-if type="paper-conference chapter" match="any">
+            <group delimiter=", ">
+              <text variable="container-title" font-style="italic" prefix="in "/>
+              <text variable="volume" prefix="vol. "/>
+              <text variable="page" prefix="pp. "/>
+              <text macro="issued"/>
+            </group>
+          </else-if>
+          <else>
+            <group delimiter=", ">
+              <text variable="container-title" font-style="italic"/>
+              <text variable="publisher"/>
+              <text macro="issued"/>
+            </group>
+          </else>
+        </choose>
+        <text macro="link"/>
+      </group>
+    </layout>
+  </bibliography>
+</style>

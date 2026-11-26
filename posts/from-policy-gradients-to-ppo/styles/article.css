@@ -169,6 +169,60 @@ body.pg-article.quarto-dark .pg-flow-num { color:#1c1c1f; }
 .pg-article .pg-contribution-track::before { content:''; position:absolute; left:50%; height:100%; border-left:1px solid var(--bs-border-color); }
 .pg-article .pg-contribution-track i { position:absolute; top:.12rem; height:.95rem; border-radius:4px; }
 
+/* ---------- Paper-style algorithms ---------- */
+.pg-article .pg-algorithm { counter-reset:algo; font-family:var(--pg-sans); font-size:.93rem; line-height:1.55; margin:2.2rem 0; border-top:2px solid var(--bs-heading-color); border-bottom:2px solid var(--bs-heading-color); background:color-mix(in srgb,var(--part) 3%,var(--bs-body-bg)); padding:0 .9rem .6rem; overflow-x:auto; }
+.pg-article .pg-algorithm > p:first-child { margin:0 -.9rem .55rem; padding:.55rem .9rem; border-bottom:1px solid var(--bs-heading-color); }
+.pg-article .pg-algo-label { font-weight:800; color:var(--part); margin-right:.45rem; }
+.pg-article .pg-algo-title { font-weight:650; color:var(--bs-heading-color); }
+.pg-article .pg-algorithm > p { margin:.25rem 0; }
+.pg-article .pg-algorithm ol { list-style:none; margin:0; padding-left:0; }
+.pg-article .pg-algorithm ol ol { padding-left:1.35rem; margin-left:.35rem; border-left:1px solid color-mix(in srgb,var(--bs-heading-color) 25%,transparent); }
+.pg-article .pg-algorithm li { counter-increment:algo; position:relative; padding-left:2.1rem; margin:.12rem 0; }
+.pg-article .pg-algorithm li::before { content:counter(algo) ':'; position:absolute; left:0; width:1.6rem; text-align:right; font-size:.78rem; font-variant-numeric:tabular-nums; color:var(--pg-muted); top:.12rem; }
+.pg-article .pg-algorithm ol ol li::before { left:-1.7rem; }
+.pg-article .pg-algorithm ol ol { counter-reset:none; }
+.pg-article .pg-algorithm li > p { margin:0; }
+.pg-article .pg-algorithm strong { color:var(--bs-heading-color); font-weight:700; }
+.pg-article .pg-algo-comment { display:inline; color:var(--pg-muted); font-size:.86em; font-style:italic; margin-left:.5rem; white-space:normal; }
+.pg-article .pg-algo-comment::before { content:'▷ '; font-style:normal; }
+
+/* ---------- External figures (keep their own colours on a light card) ---------- */
+.pg-article .pg-fig-external img { display:block; margin:0 auto; max-width:min(100%,340px); height:auto; background:#fff; border-radius:14px; padding:1rem 1.2rem; border:1px solid var(--bs-border-color); box-shadow:0 6px 18px -12px rgb(0 0 0 / .35); }
+.pg-article .pg-fig-gif img { max-width:min(100%,460px); padding:0; overflow:hidden; }
+.pg-article .pg-credit { display:block; margin-top:.3rem; font-size:.8rem; color:var(--pg-muted); }
+.pg-article .pg-credits ul { font-size:.9rem; font-family:var(--pg-sans); }
+
+/* ---------- The corridor and its episode trace ---------- */
+.pg-article .pg-corridor { display:block; width:100%; height:auto; }
+.pg-article .pg-corridor text { fill:currentColor; font-family:var(--pg-sans); }
+.pg-article .pg-corridor .cell { stroke:color-mix(in srgb,currentColor 45%,transparent); stroke-width:1.5; }
+.pg-article .pg-corridor .cell-label { font-size:24px; font-weight:750; }
+.pg-article .pg-corridor .cell-note { font-size:14px; opacity:.8; font-variant-numeric:tabular-nums; }
+.pg-article .pg-corridor .cell-swap { font-size:14px; font-weight:700; fill:var(--pg-rose)!important; }
+.pg-article .pg-corridor .arrow-label { font-size:13.5px; font-weight:650; }
+.pg-article .pg-corridor .wall { stroke:currentColor; stroke-width:6; stroke-linecap:round; opacity:.55; }
+.pg-article .pg-trace { display:flex; flex-wrap:wrap; gap:.25rem; margin:.5rem 0 .2rem; font-family:var(--pg-sans); font-size:.78rem; }
+.pg-article .pg-step { padding:.1rem .45rem; border-radius:999px; border:1px solid var(--bs-border-color); background:var(--bs-body-bg); font-variant-numeric:tabular-nums; }
+.pg-article .pg-step.r { border-color:color-mix(in srgb,var(--pg-blue) 55%,transparent); color:var(--pg-blue); }
+.pg-article .pg-step.l { border-color:color-mix(in srgb,var(--pg-ochre) 55%,transparent); color:var(--pg-ochre); }
+.pg-article .pg-step.goal { background:color-mix(in srgb,var(--pg-green) 18%,var(--bs-body-bg)); border-color:var(--pg-green); color:var(--pg-green); font-weight:700; }
+.pg-article .pg-step.more { font-style:italic; color:var(--pg-muted); }
+
+/* ---------- Signed contribution bars ---------- */
+.pg-article .pg-bars { margin:.8rem 0; }
+.pg-article .pg-bar-row { display:grid; grid-template-columns:5.5rem minmax(6rem,1fr) 4rem; align-items:center; gap:.7rem; margin:.45rem 0; font-variant-numeric:tabular-nums; font-size:.92rem; }
+.pg-article .pg-bar-row > span:last-child { text-align:right; font-weight:650; }
+.pg-article .pg-bar-track { display:block; position:relative; height:1.5rem; background:var(--bs-body-bg); border-radius:6px; border:1px solid var(--bs-border-color); }
+.pg-article .pg-bar-track::before { content:''; position:absolute; left:50%; height:100%; border-left:1.5px solid var(--pg-muted); }
+.pg-article .pg-bar-track i { position:absolute; top:.18rem; height:1.05rem; border-radius:4px; transition:all .15s ease-out; }
+
+/* ---------- References ---------- */
+.pg-article #refs { font-family:var(--pg-sans); font-size:.9rem; line-height:1.5; }
+.pg-article #refs .csl-entry { display:grid; grid-template-columns:2.4rem 1fr; margin-bottom:.55rem; }
+.pg-article #refs .csl-left-margin { color:var(--pg-blue); font-weight:700; }
+.pg-article #refs .csl-right-inline { margin-left:0; }
+.pg-article #refs a { word-break:break-all; }
+
 /* MathJax colours used inside equations follow the palette in both themes. */
 .pg-article mjx-container [style*="color: rgb(66, 107, 154)"] { color:var(--pg-blue)!important; }
 .pg-article mjx-container [style*="color: rgb(79, 128, 96)"] { color:var(--pg-green)!important; }
@@ -197,6 +251,13 @@ body.pg-article.quarto-dark .pg-flow-num { color:#1c1c1f; }
   .pg-article .pg-plot .tick { font-size:23px; } .pg-article .pg-plot .axis-label { font-size:22px; } .pg-article .pg-plot .annot { font-size:21px; }
   .pg-article .pg-mdp .edge-label, .pg-article .pg-mdp .note { font-size:21px; } .pg-article .pg-mdp .node-label, .pg-article .pg-mdp .leaf-label { font-size:24px; }
   .pg-article .pg-roadmap ol { grid-template-columns:1fr; }
+  .pg-article .pg-corridor .cell-note, .pg-article .pg-corridor .arrow-label, .pg-article .pg-corridor .cell-swap { font-size:19px; }
+  .pg-article .pg-algorithm { font-size:.85rem; padding:0 .6rem .5rem; }
+  .pg-article .pg-algorithm ol ol { padding-left:.55rem; margin-left:.15rem; }
+  .pg-article .pg-algorithm li { padding-left:1.75rem; }
+  .pg-article .pg-algorithm li::before { width:1.35rem; font-size:.72rem; }
+  .pg-article .pg-algorithm ol ol li::before { left:-1.1rem; width:1rem; }
+  .pg-article .pg-bar-row { grid-template-columns:4.2rem minmax(4rem,1fr) 3.4rem; gap:.4rem; }
   .pg-article .pg-takeaway { padding:1rem 1.1rem; margin-block:1.8rem 2.2rem; }
 }
 @media(prefers-reduced-motion:reduce) { .pg-article * { scroll-behavior:auto!important; transition:none!important; animation:none!important; } }

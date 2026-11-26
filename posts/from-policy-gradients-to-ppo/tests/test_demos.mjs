@@ -16,5 +16,5 @@ for(const a of [-2,0,2])for(const rho of [.3,.9,1.1,1.7]){
 near(kl([.5,.5],[.5,.5]),0);
 const r1=random(7),r2=random(7);for(let i=0;i<100;i++)near(r1(),r2());
 console.log('Browser math: bandits, baseline moments, GAE, clipping finite differences, KL, seeded RNG passed.');
-await import('./test_branching.mjs');
+await import('./test_corridor.mjs');
 await import('./test_demo_initialization.mjs');
