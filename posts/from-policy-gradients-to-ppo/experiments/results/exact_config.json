@@ -1,0 +1,47 @@
+{
+  "seed": 2026,
+  "repeats": 20000,
+  "batch": 32,
+  "numpy": "2.5.5",
+  "A": {
+    "p": 0.35,
+    "gamma": 0.9,
+    "rewards": "r0=10+a0, r1=2*a1; independent actions, shared logit"
+  },
+  "C": {
+    "learners": 300,
+    "episodes": 120,
+    "alpha": 0.15,
+    "gamma": 0.9,
+    "horizon": 5,
+    "sigmas": [
+      0,
+      2
+    ]
+  },
+  "D": {
+    "horizon": 5,
+    "gamma": 0.9,
+    "p": 0.35,
+    "action": 1,
+    "reward_std": 1,
+    "critic_errors": [
+      0.4,
+      -0.8,
+      0.6,
+      -0.4,
+      0.2,
+      0
+    ]
+  },
+  "E": {
+    "old_p": 0.5,
+    "rewards": [
+      2,
+      6
+    ],
+    "learning_rate": 0.6,
+    "epsilon": 0.2,
+    "steps": 30
+  }
+}

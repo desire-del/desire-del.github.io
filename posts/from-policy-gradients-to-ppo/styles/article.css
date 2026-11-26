@@ -1,0 +1,67 @@
+/* Everything is scoped to this article. Existing blog geometry is retained. */
+body.pg-article { --pg-blue:#365f8c; --pg-green:#326f45; --pg-teal:#216b70; --pg-purple:#7352a0; --pg-red:#a7433d; --pg-ochre:#875b13; }
+body.pg-article.quarto-dark { --pg-blue:#94b7df; --pg-green:#98c5a5; --pg-teal:#87c8ca; --pg-purple:#c6aff0; --pg-red:#eba09c; --pg-ochre:#dfbd85; }
+.pg-article .pg-demo { border-block:1px solid var(--bs-border-color); padding:1.2rem 0; margin:2rem 0; }
+.pg-article .pg-demo h4 { font-family:inherit; font-size:1.05rem; margin:0 0 .5rem; }
+.pg-article .pg-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.65rem 1.1rem; }
+.pg-article .pg-controls label { display:flex; flex-direction:column; font-size:.94rem; gap:.3rem; }
+.pg-article .pg-controls select { width:100%; color:inherit; background:var(--bs-body-bg); border:1px solid var(--bs-border-color); border-radius:3px; padding:.35rem; min-height:2.4rem; }
+.pg-article .pg-controls input { width:100%; min-width:0; accent-color:var(--pg-blue); }
+.pg-article .pg-controls input[type=text] { color:inherit; background:var(--bs-body-bg); border:1px solid var(--bs-border-color); border-radius:3px; padding:.35rem; }
+.pg-article .pg-actions { display:flex; gap:.5rem; margin:.8rem 0; flex-wrap:wrap; }
+.pg-article .pg-demo button { color:inherit; background:var(--bs-body-bg); border:1px solid var(--bs-border-color); border-radius:4px; padding:.35rem .7rem; font-size:.85rem; }
+.pg-article .pg-demo button:hover { border-color:var(--pg-blue); }
+.pg-article .pg-demo :focus-visible { outline:3px solid var(--pg-blue); outline-offset:3px; }
+.pg-article .pg-output { font-size:.95rem; font-variant-numeric:tabular-nums; }
+.pg-article .pg-output p { margin:.5rem 0; }
+.pg-article .pg-output table { font-size:.9rem; width:100%; }
+.pg-article .pg-table { overflow-x:auto; }
+.pg-article .pg-plot { width:100%; height:auto; display:block; }
+.pg-article .pg-chart { overflow-x:auto; margin-block:.7rem; }
+.pg-article .pg-chart :is(.pg-plot,.pg-mdp) { display:block; width:100%; height:auto; min-width:440px; }
+.pg-article .pg-mdp text { fill:currentColor; font:17px system-ui,sans-serif; }
+.pg-article .pg-node-updated { stroke:var(--pg-blue); stroke-width:4px; }
+.pg-article .pg-contributions { margin-block:1.2rem; }
+.pg-article .pg-contributions > div { display:grid; grid-template-columns:5rem minmax(5rem,1fr) 9rem; align-items:center; gap:.6rem; margin-block:.6rem; font-variant-numeric:tabular-nums; }
+.pg-article .pg-contribution-track { display:block; position:relative; height:1.3rem; background:color-mix(in srgb,currentColor 4%,transparent); }
+.pg-article .pg-contribution-track::before { content:''; position:absolute; left:50%; height:100%; border-left:1px solid var(--bs-border-color); }
+.pg-article .pg-contribution-track i { position:absolute; top:.15rem; height:1rem; border-radius:2px; }
+.pg-article .pg-plot text { fill:currentColor; font-family:system-ui,sans-serif; font-size:14px; }
+.pg-article .pg-plot .axis { stroke:currentColor; opacity:.4; }
+.pg-article .pg-legend { display:flex; flex-wrap:wrap; gap:.35rem 1rem; font-size:.8rem; }
+.pg-article .pg-legend span::before { content:'— '; font-weight:bold; }
+.pg-article .pg-hint { font-size:.87rem; color:var(--blog-editorial); margin:.5rem 0 0; }
+.pg-article .pg-step { background:var(--blog-accent-wash); font-weight:600; }
+.pg-article .pg-equation { padding:.65rem .9rem; border-left:3px solid var(--pg-blue); background:transparent; border-radius:0 6px 6px 0; margin-block:1.4rem; }
+.pg-article .math.display { overflow-x:auto; max-width:100%; }
+.pg-article img.pg-diagram { display:block; width:100%; height:auto; border-radius:8px; background:#f7f8fa; }
+.pg-article .quarto-figure:has(img.pg-diagram) { margin-block:2rem; }
+.pg-article .quarto-figure img { cursor:zoom-in; }
+.pg-article .pg-roadmap { border-block:1px solid var(--bs-border-color); padding:1.2rem 0; margin-block:1.8rem 2.5rem; }
+.pg-article .pg-roadmap > p:first-child { margin-bottom:.55rem; font-size:1.1rem; }
+.pg-article .pg-roadmap > p:last-child { margin-bottom:0; color:var(--blog-editorial); font-size:.9rem; }
+.pg-article .pg-roadmap ol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem 2rem; padding-left:1.4rem; margin-block:1.1rem; }
+.pg-article .pg-roadmap li { padding-left:.15rem; line-height:1.5; }
+.pg-article .pg-roadmap li::marker { color:var(--pg-blue); font-weight:600; }
+.pg-article .pg-roadmap a { text-decoration-thickness:1px; text-underline-offset:.2em; }
+.pg-article section.level2 > h2 { margin-block:3rem 1rem; }
+.pg-article section.level4 > h4 { font-size:1.1rem; font-weight:600; line-height:1.4; margin-block:1.8rem .65rem; }
+/* Brief recaps share one quiet treatment throughout the article. */
+.pg-article .pg-takeaway { border:1px solid var(--bs-border-color); border-left:3px solid var(--pg-blue); border-radius:0 8px 8px 0; background:var(--bs-body-bg); background:color-mix(in srgb,var(--pg-blue) 6%,var(--bs-body-bg)); padding:1.2rem 1.4rem; margin-block:2.2rem 2.8rem; break-inside:avoid; }
+.pg-article .pg-takeaway > p { margin:0; }
+.pg-article .pg-takeaway > p + p { margin-top:.6rem; }
+.pg-article .pg-takeaway .pg-takeaway-label { display:block; color:var(--pg-blue); font-size:.8rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; }
+.pg-article .pg-takeaway > p:nth-child(2) { color:var(--bs-heading-color); font-size:1.12rem; line-height:1.4; }
+.pg-article .pg-takeaway > p:last-child { line-height:1.65; }
+.pg-article .pg-roadmap a:focus-visible { outline:2px solid var(--pg-blue); outline-offset:3px; border-radius:2px; }
+.pg-article mjx-container [style*="color: rgb(66, 107, 154)"] { color:var(--pg-blue)!important; }
+.pg-article mjx-container [style*="color: rgb(79, 128, 96)"] { color:var(--pg-green)!important; }
+.pg-article mjx-container [style*="color: rgb(56, 125, 128)"] { color:var(--pg-teal)!important; }
+.pg-article mjx-container [style*="color: rgb(182, 83, 79)"] { color:var(--pg-red)!important; }
+.pg-article mjx-container [style*="color: rgb(115, 82, 160)"] { color:var(--pg-purple)!important; }
+.pg-article mjx-container [style*="color: rgb(151, 103, 32)"] { color:var(--pg-ochre)!important; }
+/* Keep the clipping plateau identifiable by its label as well as its color. */
+.pg-article .pg-clipping-table td:has(.pg-plateau) { background:color-mix(in srgb,var(--pg-ochre) 9%,var(--bs-body-bg)); }
+.pg-article .pg-plateau { color:var(--pg-ochre); font-size:.82rem; font-weight:600; }
+@media(max-width:520px) { .pg-article .pg-demo { padding:.9rem 0; } .pg-article .pg-controls { grid-template-columns:1fr; } .pg-article .pg-controls select { min-width:0; } .pg-article .pg-contributions > div { grid-template-columns:3.8rem minmax(2.2rem,1fr) 7.8rem; gap:.35rem; font-size:.87rem; } .pg-article .pg-roadmap ol { grid-template-columns:1fr; gap:.55rem; } .pg-article .pg-takeaway { padding:1rem 1.1rem; margin-block:1.8rem 2.2rem; } }
+@media(prefers-reduced-motion:reduce) { .pg-article * { scroll-behavior:auto!important; transition:none!important; animation:none!important; } }

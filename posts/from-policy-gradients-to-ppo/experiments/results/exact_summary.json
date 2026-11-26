@@ -1,0 +1,47 @@
+{
+  "trajectory": {
+    "exact_gradient": 0.6369999999999999,
+    "empirical_mean": 0.6113916250000004,
+    "empirical_bias": -0.02560837499999946,
+    "empirical_variance": 1.8417365091611093,
+    "exact_variance": 1.8607537812499997,
+    "mse": 1.8423922980312502,
+    "snr": 0.46697644778516584
+  },
+  "reward-to-go": {
+    "exact_gradient": 0.6369999999999999,
+    "empirical_mean": 0.6198565468750001,
+    "empirical_bias": -0.017143453124999763,
+    "empirical_variance": 0.9059197290061618,
+    "exact_variance": 0.91955784375,
+    "mse": 0.9062136269912109,
+    "snr": 0.6642780555069041
+  },
+  "constant": {
+    "exact_gradient": 0.6369999999999999,
+    "empirical_mean": 0.6308182656250002,
+    "empirical_bias": -0.006181734374999692,
+    "empirical_variance": 0.3607171200849217,
+    "exact_variance": 0.36445784374999995,
+    "mse": 0.36075533392480474,
+    "snr": 1.0551538347262266
+  },
+  "value": {
+    "exact_gradient": 0.6369999999999999,
+    "empirical_mean": 0.6362811250000001,
+    "empirical_bias": -0.0007188749999997857,
+    "empirical_variance": 0.007787205578109382,
+    "exact_variance": 0.007953257812500007,
+    "mse": 0.007787722359375006,
+    "snr": 7.14277388246561
+  },
+  "score-optimal": {
+    "exact_gradient": 0.6369999999999999,
+    "empirical_mean": 0.6371620000000001,
+    "empirical_bias": 0.00016200000000021753,
+    "empirical_variance": 0.0051728084122500025,
+    "exact_variance": 0.005240320312500003,
+    "mse": 0.0051728346562500025,
+    "snr": 8.79955105476592
+  }
+}
