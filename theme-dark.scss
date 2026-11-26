@@ -1,15 +1,21 @@
 /*-- scss:defaults --*/
-// Warm graphite and parchment text, with a soft copper accent.
-$body-bg: #1c1c1f;
-$body-color: #dedbd5;
-$link-color: #dfad93;
-$link-hover-color: #f1cbb6;
-$border-color: #3c3937;
-$navbar-bg: #1c1c1f;
-$navbar-fg: #dedbd5;
-$navbar-hl: #dfad93;
-$input-bg: #252527;
-$input-color: #dedbd5;
-$input-border-color: #3c3937;
-$input-placeholder-color: #aaa49b;
-$input-focus-border-color: #dfad93;
+// Soft graphite, light ink, the same accent lifted for contrast.
+$body-bg: #17191c;
+$body-color: #e2e3e5;
+$link-color: #8fb6ea;
+$link-hover-color: #b9d1f3;
+$border-color: #2d3036;
+$navbar-bg: #17191c;
+$navbar-fg: #c9cbcf;
+$navbar-hl: #8fb6ea;
+$footer-bg: #17191c;
+$footer-fg: #9a9da3;
+$input-bg: #1f2226;
+$input-color: #e2e3e5;
+$input-border-color: #34373d;
+$input-placeholder-color: #8a8d93;
+$input-focus-border-color: #8fb6ea;
+$font-family-sans-serif: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+$font-family-monospace: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+$headings-font-weight: 650;
+$code-color: #a9c6ea;

@@ -22,7 +22,7 @@ title-block-banner: false
 body-classes: "editorial-page topics-page"
 ---
 
-[All writing](writing.qmd)
+[All articles →](writing.qmd)
 
 ```{=html}
 <nav id="topic-controls" aria-label="Filter writing by topic" hidden></nav>
@@ -48,7 +48,8 @@ document.addEventListener("DOMContentLoaded", () => {
   sidebar.hidden = true;
   const controls = categories.querySelectorAll(".category");
   const updateSelection = () => {
-    const active = categories.querySelector(".category.active") || controls[0];
+    // Only an explicitly selected topic is marked; with no selection every article is listed.
+    const active = categories.querySelector('.category.active:not([data-category=""])');
     controls.forEach(control => control.setAttribute("aria-pressed", String(control === active)));
   };
   controls.forEach(control => {

@@ -18,16 +18,7 @@ title-block-banner: false
 body-classes: editorial-page
 ---
 
-```{=html}
-<nav class="profile-links" aria-label="Public profiles">
-  <span>Elsewhere</span>
-  <a href="https://github.com/desire-del">GitHub</a>
-  <a href="https://www.linkedin.com/in/desiresoussou">LinkedIn</a>
-  <a href="https://huggingface.co/autodidacte228">Hugging Face</a>
-</nav>
-```
-
-[Browse by topic](topics.qmd)
+[Browse by topic →](topics.qmd)
 
 ::: {#archive}
 :::
