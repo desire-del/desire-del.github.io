@@ -1,0 +1,281 @@
+---
+title: "Building a Language Model from Scratch"
+subtitle: "My work on Assignment 1 of Stanford CS336: a byte-level BPE tokenizer, a Transformer, an optimizer and a training loop, written by hand and documented as I go."
+description: "A living project write-up of CS336 Assignment 1. Part 1 explains byte-level BPE: the algorithm, pre-tokenization, parallel counting on gigabyte files, and how my implementation works."
+author: "SOUSSOU Koffi Désiré"
+date: 2026-11-27
+draft: true
+categories: [Language models, Tokenization, From scratch]
+toc: true
+toc-depth: 3
+number-sections: false
+title-block-banner: false
+body-classes: "journal-post a1-project"
+resources:
+  - demos/**
+format:
+  html:
+    css: styles/project.css
+    html-math-method: mathjax
+    include-after-body: demos/load.html
+---
+
+A language model never sees text. It sees a list of integers, and someone has to decide how text becomes those integers. That decision is the first thing [Assignment 1 of Stanford CS336](https://cs336.stanford.edu/) asks you to build, and it is where this project starts.
+
+The assignment asks for a complete, small language model written from scratch in PyTorch: a tokenizer, a Transformer, the loss, an AdamW optimizer, a training loop and text generation, then experiments on TinyStories and OpenWebText. I am working through it on my own and writing up each part when it is done. This page grows with the project: each part explains the concepts, the algorithm, the choices I made in [my implementation](https://github.com/desire-del/llm-from-scratch), and what the measurements say.
+
+::: {.a1-status role="status" aria-label="Project status"}
+Project status
+
+- [Done]{.a1-done} [**Part 1 · Tokenizer.** Byte-level BPE training and encoding; all 27 tokenizer tests pass.]{.a1-desc}
+- [In progress]{.a1-wip} [**Part 2 · Transformer.** Embeddings, RMSNorm, RoPE, attention, SwiGLU, the full LM.]{.a1-desc}
+- [In progress]{.a1-wip} [**Part 3 · Training.** Cross-entropy, AdamW, cosine schedule, gradient clipping, data loading, checkpoints.]{.a1-desc}
+- [Planned]{.a1-todo} [**Part 4 · Experiments.** Learning rate, batch size, ablations, text generation, OpenWebText.]{.a1-desc}
+:::
+
+::: {.a1-pipeline}
+1. **Text** raw UTF-8 files
+2. **Tokenizer** text → token IDs
+3. **Transformer** IDs → next-token scores
+4. **Loss** cross-entropy
+5. **Optimizer** AdamW + schedule
+6. **Generation** sample new text
+
+[The pipeline the assignment builds. This page currently covers the first two boxes.]{.figcaption}
+:::
+
+Assignment handouts, starter code and tests belong to the CS336 course staff. Examples marked "from the handout" are theirs; the implementation, measurements and demos are mine.
+
+<details>
+<summary>Changelog</summary>
+
+- **2026-11-27.** Part 1, sections 1.0 to 1.3: why bytes, the BPE algorithm, pre-tokenization and parallel counting.
+
+</details>
+
+## Part 1 · The tokenizer {#sec-tokenizer}
+
+The tokenizer turns a string into a list of integer IDs and back. It is trained once, before the model, on the same corpus, and it fixes the vocabulary the model will ever be able to read or write.
+
+### 1.0 Why bytes, and why not only bytes {#sec-why-bytes}
+
+There are three obvious ways to turn text into integers, and each fails in its own way.
+
+- **Words.** A vocabulary of words is compact per token, but it is enormous and never complete: a new name, a typo or a word in another language has no ID.
+- **Unicode characters.** Every character has a number, its *code point* (`ord("é")` is 233). There are about 150,000 of them, most rare, so the vocabulary is still large and sparse.
+- **Bytes.** Encode the text in UTF-8 and use the bytes themselves. The vocabulary has exactly 256 entries and *nothing* is ever unknown. The price is length: the 22.5 MB TinyStories validation file is 22.5 million bytes, so a byte-level model would need 22.5 million prediction steps to read it.
+
+Unicode and UTF-8 are the ground this all stands on, so the assignment starts with them. A code point is an abstract number; an *encoding* turns it into bytes. UTF-8 spends one byte on ASCII characters and two to four on everything else, which is why it is the right choice here: English-heavy training data stays short, ASCII text is unchanged, and there is no byte-order question. UTF-16 and UTF-32 spend at least two or four bytes on every character.
+
+::: {.a1-demo data-demo="bytes"}
+:::
+
+Two details from the assignment's questions are worth keeping in mind for later. First, invisible characters are still characters: `chr(0)` is the NUL control character, `print` shows nothing for it, but it is part of the string and counts towards its length. Second, a UTF-8 character is a *sequence* of bytes, so bytes cannot be decoded one at a time. The handout's broken decoder does exactly that:
+
+```python
+def decode_utf8_bytes_to_str_wrong(bytestring: bytes):
+    return "".join([bytes([b]).decode("utf-8") for b in bytestring])
+
+decode_utf8_bytes_to_str_wrong("é".encode("utf-8"))  # UnicodeDecodeError: b'\xc3' alone is not valid
+```
+
+Some byte sequences are not valid UTF-8 at all: `b'\xff\xff'` cannot be decoded, because `0xFF` never appears in UTF-8. That will matter for [decoding](#sec-next): a model can output any sequence of token IDs, and not every sequence of bytes is text.
+
+So bytes solve the coverage problem and create a length problem. **Subword tokenization** sits in between: start from the 256 bytes, then add new vocabulary entries for byte sequences that occur often. If `the` appears everywhere, giving it its own ID turns three tokens into one. Byte-pair encoding is the algorithm that chooses those entries.
+
+### 1.1 Byte-pair encoding, on paper {#sec-bpe}
+
+Byte-pair encoding (BPE) began as a compression algorithm (Gage, 1994): find the most frequent pair of adjacent symbols, replace it with a new symbol, repeat. Sennrich et al. [(2016)](https://arxiv.org/abs/1508.07909) used it to build subword vocabularies for translation, and GPT-2 made the *byte-level* version standard: the starting symbols are the 256 bytes, so any text can be encoded.
+
+Training a BPE tokenizer means deciding, in order, which pairs to merge. The output is two things: the **vocabulary**, a map from ID to the bytes it stands for, and the **list of merges** in the order they were learned. The order matters, because encoding new text will replay the merges in that same order.
+
+::: {.a1-algorithm}
+Algorithm 1 · Naive byte-level BPE training
+
+1. **Initialise the vocabulary** with the 256 single bytes and the special tokens, such as `<|endoftext|>`.
+2. **Pre-tokenize** the corpus into chunks such as words, and count how often each distinct chunk occurs ([1.2](#sec-pretokenization)).
+3. **Represent each chunk** as a sequence of single-byte tokens, keeping its count.
+4. **Repeat** until the vocabulary reaches `vocab_size`:
+    a. Count every adjacent pair of tokens inside every chunk, weighted by the chunk's count.
+    b. Take the most frequent pair $(A, B)$. Break ties by taking the **lexicographically greater** pair.
+    c. Replace every adjacent $A\,B$ by the new token $AB$ in every chunk.
+    d. Append $(A, B)$ to the merges and add $AB$ to the vocabulary.
+
+[Step 4a rescans every chunk on every merge. With about 10,000 merges, that rescan is what makes the naive version slow; [1.4](#sec-next) replaces it with incremental updates.]{.a1-cost}
+:::
+
+Three rules in this algorithm are easy to get wrong:
+
+- **Merges never cross chunk boundaries.** Pairs are counted *inside* pre-tokens only, so a token can never contain the end of one word and the start of the next.
+- **Ties are broken deterministically.** When several pairs have the same count, the assignment requires the lexicographically greater one, so everyone's tokenizer comes out identical. In Python this is simply `max` over `(count, pair)`, because tuples of `bytes` compare element by element.
+- **No end-of-word marker.** The original BPE added a special end-of-word symbol. Byte-level BPE does not need one: spaces are bytes too, and the pre-tokenizer attaches them to the word that follows, so word boundaries are already in the data.
+
+The handout illustrates the algorithm on a tiny corpus, with pre-tokenization reduced to splitting on whitespace: `low` 5 times, `lower` twice, `widest` 3 times and `newest` 6 times. The first round already has a tie: `es` and `st` both occur 9 times, and `('s', 't')` wins because `s` comes after `e`. Step through the whole run below. The demo runs the same algorithm as my Python code, and after 12 merges it reproduces the handout's list exactly: `s t`, `e st`, `o w`, `l ow`, `w est`, `n e`, `ne west`, `w i`, `wi d`, `wid est`, `low e`, `lowe r`.
+
+::: {.a1-demo data-demo="bpe"}
+:::
+
+With the first six merges, the vocabulary is the 256 bytes, `<|endoftext|>`, and `st`, `est`, `ow`, `low`, `west`, `ne`. The word `newest` would then be encoded as two tokens, `ne` and `west`.
+
+### 1.2 Pre-tokenization: counting words, not reading the corpus {#sec-pretokenization}
+
+Running Algorithm 1 directly on raw text has two problems. Counting pairs across the entire corpus on every merge is far too slow for gigabytes of text. Merging across raw text also produces tokens like `dog!` and `dog.`, two unrelated IDs for what is almost the same word.
+
+Pre-tokenization fixes both. A coarse first pass cuts the text into chunks, and BPE then works *inside* those chunks. The important consequence is that training never needs the corpus itself, only **how many times each distinct pre-token occurs**. If `" text"` occurs 10 times, the pair `(t, e)` inside it counts 10 at once.
+
+#### The GPT-2 pattern
+
+The assignment uses the regular expression introduced with GPT-2, in the form used by tiktoken:
+
+```python
+PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
+```
+
+Read it as six alternatives, tried left to right at each position:
+
+| Alternative | Matches | Example |
+|:--|:--|:--|
+| `'(?:[sdmt]\|ll\|ve\|re)` | English contractions | `'s`, `'ll`, `'re` |
+| ` ?\p{L}+` | a run of letters, with at most one leading space | `" text"`, `"Once"` |
+| ` ?\p{N}+` | a run of digits | `" 2026"` |
+| ` ?[^\s\p{L}\p{N}]+` | a run of punctuation and symbols | `","`, `" <|"` |
+| `\s+(?!\S)` | whitespace, leaving the last space for the next word | `"  "` before `" b"` |
+| `\s+` | any whitespace left over | a trailing newline |
+
+The leading `" ?"` is the key design choice: a space belongs to the word *after* it. That is why GPT-style vocabularies contain `" the"` and `"the"` as different tokens, and why most frequent words appear with a leading space. The `\s+(?!\S)` rule makes this work even with several spaces: in `"a   b"` the pieces are `"a"`, `"  "` and `" b"`.
+
+::: {.a1-demo data-demo="pretok"}
+:::
+
+#### Special tokens are walls
+
+TinyStories separates documents with `<|endoftext|>`. That string must become one token with a fixed ID, and no merge may join the end of one story with the beginning of the next. So, *before* the regex runs, my pre-tokenizer splits the text on the special tokens and pre-tokenizes each piece separately. The special tokens themselves are dropped from the counts. They are already in the vocabulary, and they must not contribute to pair statistics.
+
+```{.python filename="cs336_basics/tokenizer.py · pretokenizer (excerpt)"}
+pretoken_pattern = re.compile(pattern)
+
+if special_tokens:
+    escaped_tokens = [
+        re.escape(token)                       # "|" is a regex operator
+        for token in sorted(set(special_tokens), key=len, reverse=True)
+    ]
+    separator = re.compile("|".join(escaped_tokens))
+    segments = separator.split(text)           # the special tokens disappear here
+else:
+    segments = [text]
+
+counts = Counter()
+for segment in segments:
+    for match in pretoken_pattern.finditer(segment):
+        counts[match.group()] += 1
+
+return dict(counts)
+```
+
+Two small details carry a lot of weight. `re.escape` is required because `<|endoftext|>` contains `|`, which would otherwise mean "or". Sorting the special tokens **longest first** matters when one special token is a prefix of another: with `<|endoftext|>` and `<|endoftext|><|endoftext|>` both registered, the longer one must be tried first or it would never match. One of the assignment's tests checks exactly this case.
+
+I use `finditer`, not `findall`, so the list of every pre-token in the chunk is never built in memory: each match is counted and thrown away.
+
+#### What counting buys
+
+This is the idea that makes training on large files possible at all. The table shows what the `Counter` holds for TinyStories, measured with my pre-tokenizer:
+
+| | Validation split | Training split |
+|:--|--:|--:|
+| Size on disk | 22.5 MB | 2.23 GB |
+| Pre-tokens in the text | 5,419,001 | 536,592,168 |
+| **Distinct pre-tokens** | **13,111** | **59,933** |
+
+The 536 million pre-token occurrences of the training set collapse to about 60,000 distinct strings. Everything after this step, including the whole merge loop, works on those 60,000 entries and their counts. Reading the text is a single pass that happens once.
+
+Before merging, each distinct pre-token becomes a tuple of single-byte tokens. This is the dictionary of type `dict[tuple[bytes, ...], int]` that the handout recommends:
+
+```{.python filename="cs336_basics/tokenizer.py · train_bpe"}
+tokens_freq = {
+    tuple(bytes([b]) for b in word.encode("utf-8")): freq
+    for word, freq in pretoken_counts.items()
+}
+```
+
+Python has no single-byte type, so each element is a `bytes` object of length one, and merging two of them is plain concatenation: `b"s" + b"t" == b"st"`.
+
+### 1.3 Pre-tokenizing a 2 GB file in parallel {#sec-parallel}
+
+Even as a single pass, running the GPT-2 regex over 2.23 GB of text in one Python process is slow. That pass is the main bottleneck before any merge happens. The regex work is independent from one document to the next, so it can be split across CPU cores with `multiprocessing`. The only constraint is where to cut the file.
+
+#### Cutting on document boundaries
+
+If a cut lands in the middle of a word, the two halves are counted as two different pre-tokens and the counts are wrong. Cutting **at the start of an `<|endoftext|>`** is always safe, because merges never cross documents anyway. The course provides a function for this, which I use unchanged. It places evenly spaced guesses in the file, then moves each guess forward, 4 KB at a time, until it finds the next special token:
+
+```{.python filename="cs336_basics/tokenizer.py · find_chunk_boundaries (course starter code, condensed)"}
+chunk_size = file_size // desired_num_chunks
+chunk_boundaries = [i * chunk_size for i in range(desired_num_chunks + 1)]
+chunk_boundaries[-1] = file_size
+
+for bi in range(1, len(chunk_boundaries) - 1):
+    initial_position = chunk_boundaries[bi]
+    file.seek(initial_position)
+    while True:
+        mini_chunk = file.read(4096)
+        if mini_chunk == b"":                       # reached the end of the file
+            chunk_boundaries[bi] = file_size
+            break
+        found_at = mini_chunk.find(split_special_token)
+        if found_at != -1:                          # snap to the next separator
+            chunk_boundaries[bi] = initial_position + found_at
+            break
+        initial_position += 4096
+
+return sorted(set(chunk_boundaries))                # duplicates collapse
+```
+
+The file is opened in binary mode, and only the bytes near each guess are read. Choosing the boundaries costs a few kilobytes of reading, whatever the size of the file.
+
+::: {.a1-demo data-demo="chunks"}
+:::
+
+#### Workers that read their own slice
+
+With the boundaries known, each worker receives only a *range* of the file: a path and two offsets. It opens the file itself, reads its slice, decodes it and runs the same `pretokenizer` as above. The main process never reads the text and never sends it to the workers. Only small tuples go out, and only `Counter`s come back.
+
+```{.python filename="cs336_basics/tokenizer.py · parallel pre-tokenization (condensed)"}
+def pretokenize_chunk(args):
+    input_path, start, end, pattern, special_tokens = args
+    with open(input_path, "rb") as f:            # each worker has its own file handle
+        f.seek(start)
+        chunk = f.read(end - start)
+    return pretokenizer(chunk.decode("utf-8"), pattern, special_tokens)
+
+def parallel_pretokenize(input_path, pattern, special_tokens, num_processes=10):
+    with open(input_path, "rb") as f:
+        boundaries = find_chunk_boundaries(f, num_processes, b"<|endoftext|>")
+    tasks = [(input_path, s, e, pattern, special_tokens)
+             for s, e in zip(boundaries[:-1], boundaries[1:]) if s < e]
+
+    global_counts = Counter()
+    with Pool(processes=num_processes) as pool:
+        for local_counts in pool.imap_unordered(pretokenize_chunk, tasks):
+            global_counts.update(local_counts)  # addition does not care about order
+    return dict(global_counts)
+```
+
+Decoding each slice separately is safe for the same reason cutting is: a boundary sits at the first byte of `<|endoftext|>`, which is ASCII, so it never falls inside a multi-byte character. `imap_unordered` lets the main process merge each `Counter` as soon as its worker finishes, in whatever order they finish; the sum is the same.
+
+::: {.a1-callout}
+**Measured on TinyStories (12 cores, 15 GB RAM under WSL).** Pre-tokenizing the 2.23 GB training file with 10 worker processes takes **68 seconds**. Each worker's memory peaks at about **1.3 GB**, while the main process stays under 40 MB. With this in place, the merge loop takes longer than pre-tokenization ([1.4](#sec-next)).
+:::
+
+#### Where this design stops scaling
+
+Each worker holds its whole slice in memory: the raw bytes, the decoded string, and the list of segments after splitting on special tokens. With the number of chunks equal to the number of processes, the size of a slice grows with the file. For TinyStories that is about 223 MB per worker and 1.3 GB at peak. For OpenWebText, 11.9 GB split ten ways is about 1.2 GB of text per worker. At the same ratio, ten workers would need far more than the 15 GB this machine has.
+
+The fix does not change the algorithm. **Cut the file into many more chunks than there are processes**, for example chunks of about 50 MB, and let the pool hand them out. Memory per worker then depends on the chunk size, not the file size, and the total stays bounded however large the corpus gets. Training the OpenWebText tokenizer is the next step, and it will need this change.
+
+### Next in Part 1 {#sec-next .unnumbered}
+
+The rest of Part 1 is being written:
+
+- **1.4 · The merge loop, from naive to fast.** Incremental pair counts and an inverted index from pairs to the words that contain them, the profile that shows choosing the best pair now takes about half the training time, and a priority queue to fix it.
+- **1.5 · Training results.** Time, memory and the longest tokens for TinyStories (10K vocabulary) and OpenWebText (32K).
+- **1.6 · Encoding and decoding.** Replaying merges by rank, special tokens, malformed bytes and streaming large files with `encode_iterable`.
+- **1.7 · Tokenizer experiments.** Compression ratios (TinyStories: 4.03 bytes per token), cross-domain tokenization, throughput, and why `uint16` is enough for token IDs.
