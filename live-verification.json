@@ -1,0 +1,42 @@
+{
+  "published_resources_checked": 35,
+  "failed_resources": [],
+  "rss": {
+    "valid": true,
+    "items": 0,
+    "link": "https://desire-del.github.io/soussou/"
+  },
+  "extra_checks": [
+    {
+      "url": "https://desire-del.github.io/soussou/posts/welcome/index.html",
+      "status": 404
+    },
+    {
+      "url": "https://desire-del.github.io/soussou/posts/post-with-code/index.html",
+      "status": 404
+    },
+    {
+      "url": "https://desire-del.github.io/soussou/posts/scientific-test/index.html",
+      "status": 404
+    },
+    {
+      "url": "https://github.com/desire-del",
+      "status": 200,
+      "bytes": 214942
+    },
+    {
+      "url": "https://huggingface.co/autodidacte228",
+      "status": 200,
+      "bytes": 134758
+    },
+    {
+      "url": "https://www.linkedin.com/in/desiresoussou",
+      "status": 999
+    },
+    {
+      "url": "https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js",
+      "status": 200,
+      "bytes": 997445
+    }
+  ]
+}
