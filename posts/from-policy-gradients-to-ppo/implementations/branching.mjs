@@ -134,7 +134,8 @@ export function optimizeBatch(batch,oldPolicy,{steps=40,lr=1.2,clipped=false,eps
   }
   return history;
 }
-export function trainReference({algorithm='td',iterations=100,batchSize=32,seed=7,lr=.15,criticRate=.3,ppoSteps=4}={}) {
+// `clip:false` with algorithm 'ppo' reuses each batch for ppoSteps unclipped steps.
+export function trainReference({algorithm='td',iterations=100,batchSize=32,seed=7,lr=.15,criticRate=.3,ppoSteps=4,clip=true}={}) {
   if(!['reinforce','baseline','td','gae','ppo'].includes(algorithm))throw new Error('Unknown algorithm');
   const rng=random(seed),values={s0:0,s1:0};
   let policy={...reference};const history=[{iteration:0,...policy,j:exact(policy).j,values:{...values}}];
@@ -144,7 +145,7 @@ export function trainReference({algorithm='td',iterations=100,batchSize=32,seed=
     if(algorithm==='reinforce'||algorithm==='baseline'){
       data=batch.flatMap(t=>{const g=returns(t.rewards);return t.states.map((state,i)=>({state,action:t.actions[i],advantage:g[i]-(algorithm==='baseline'?oldValues[state]:0)}));});
     }else data=records(batch,policy,{mode:'estimated',values:oldValues,lambda:algorithm==='td'?0:.95});
-    if(algorithm==='ppo')policy=(({p,q})=>({p,q}))(optimizeBatch(batch,policy,{steps:ppoSteps,lr,clipped:true,frozenRecords:data}).at(-1));
+    if(algorithm==='ppo')policy=(({p,q})=>({p,q}))(optimizeBatch(batch,policy,{steps:ppoSteps,lr,clipped:clip,frozenRecords:data}).at(-1));
     else{
       const g=objective(data,batch.length,policy,policy).gradient;
       policy={p:sigmoid(logit(policy.p)+lr*g[0]),q:sigmoid(logit(policy.q)+lr*g[1])};

@@ -36,7 +36,7 @@ format:
 
 A policy gradient is easy to write down. Understanding when to trust it is much harder.
 
-Imagine choosing between a safe exit and a route with a second decision. A successful journey down the longer route is evidence about both decisions, but one success does not establish how good that route is on average. Learning requires separating the quality of an action from the randomness of what followed it. Once the agent changes its behavior, even the relevance of its old journeys changes.
+Imagine an assistant facing a hard question. It can give a short, cautious answer that is always acceptable but never excellent. Or it can commit to working the problem out, which leads to a second decision at the end: get the final step right and the answer is excellent, get it wrong and the answer is worse than the cautious one. One excellent answer after working it out is evidence about both decisions, but it does not establish how good that route is on average. Learning requires separating the quality of an action from the randomness of what followed it. Once the agent changes its behavior, even the relevance of its old journeys changes.
 
 Three problems follow: **estimating a useful gradient, learning from already collected experience, and controlling the update**. REINFORCE addresses the first problem in its simplest form. Baselines, critics, and GAE improve the learning signal. Importance sampling and a surrogate objective make limited data reuse possible. TRPO and PPO address how far to follow that signal.
 
@@ -120,7 +120,7 @@ $$ {#eq-values}
 
 $V^\pi$ evaluates a state, $Q^\pi$ evaluates an action followed by the policy, and $A^\pi$ measures that action's value relative to the policy's average. These are conditional expectations, not promises about individual outcomes.
 
-Our running problem has two decision states. At $s_0$, the safe action ends the episode with reward $+1$. The risky action gives reward $0$ and reaches $s_1$. There, a successful action ends with $+6$, and the other action ends with $-2$. The environment is deterministic once an action is chosen; the policy makes the trajectories random.
+Our running problem is that assistant, reduced to two decision states. At $s_0$, the **safe** action (the cautious answer) ends the episode with reward $+1$. The **risky** action (working the problem out) gives reward $0$ and reaches $s_1$. There, the **success** action (a correct final step) ends with $+6$, and the **failure** action ends with $-2$. The environment is deterministic once an action is chosen; the policy makes the trajectories random.
 
 Let $p=\sigma(\theta_0)$ be the probability of entering $s_1$, and $q=\sigma(\theta_1)$ the probability of choosing its successful exit. The two logits are independent parameters. We start from $p=.2$, $q=.5$ and keep this policy fixed while studying estimators and value learning.
 
@@ -136,6 +136,12 @@ Every episode visits $s_0$, but only a fraction $p$ visit $s_1$. Changing $p$ th
 Change p and q. Branch widths track trajectory frequencies; the second state is visited only when the first choice is risky. At p=.2, q=.5, exact expected return is 1.2.
 :::
 
+The best policy is obvious (always work it out, always succeed, return 6), but the starting policy rarely tries the risky route and is unreliable when it does. That gap is what learning has to close.
+
+Why such a small problem? Every quantity in it can be computed exactly, so each estimator can be compared with the truth rather than with another estimate. Its key feature is that the first decision controls **how often the second one is visited**; that single feature is what later breaks the surrogate objective. It is also deliberately too easy to rank algorithms: with enough fresh data every method in this article solves it. The demonstrations use it to expose mechanisms, not to declare winners.
+
+All demonstrations share one colour convention: **green** is the exact answer, **red** the naive estimator or update, **blue** the corrected one, and **ochre** a reference rule kept for comparison.
+
 | Distinction | Meaning in this article |
 |:--|:--|
 | Model-based / model-free | Plan using a known or learned transition model / learn from interactions without requiring that model |
@@ -148,6 +154,8 @@ These axes are separate. A model-free algorithm can be value-based, policy-based
 #### The same loop generates language
 
 For an autoregressive language model, $s_t=(x,y_{<t})$ is the prompt and generated prefix, $a_t=y_t$ is the next token, and $\pi_\theta(a_t\mid s_t)$ is the vocabulary distribution. Appending the chosen token gives the next state deterministically. A completed response is a trajectory; a checker, environment, human evaluator, or learned model can supply a reward. A terminal response score creates a long credit-assignment problem: many token decisions precede the feedback. We do not need the additional machinery of RLHF to understand that problem.
+
+The running example is this setting compressed to its smallest form: two decisions instead of hundreds of tokens, and a reward only at the end. Its delayed-exit variation, used for GAE, adds the waiting steps that a long response would contain.
 
 Reinforcement learning optimizes the distribution of future experiences. The gradient must account for how the policy changes that distribution. For broader background and terminology, see @sutton2018, Chapters 3, 5 to 7, and 13.
 
@@ -1188,6 +1196,14 @@ Our implementation measures full-buffer KL after each epoch and stops further ep
 
 
 For $N_{\rm env}=4$, $T=128$, mini-batches of 64 and four epochs, collection yields 512 environment interactions and optimization takes 32 steps. Each transition is used four times, absent early stopping. A partial final mini-batch is retained. The training script uses one environment; the same buffer accounting extends to parallel collection.
+
+The same loop runs on the running MDP. Each iteration collects only 8 episodes, computes GAE advantages with a critic learned alongside the actor, and then either takes one gradient step or reuses the batch for several steps, clipped or not.
+
+::: {.pg-demo data-demo="reuse"}
+Mean exact return over 40 training runs for three update rules: one step per batch, unclipped reuse, and clipped reuse (PPO).
+:::
+
+Reuse is what PPO buys: at learning rate 0.3 and ten steps per batch, mean return after 10 batches is about 4.6 with clipped reuse against 2.7 with a single step. Clipping is the price of making that reuse safer, not faster. On this easy problem unclipped reuse is often even quicker, but at learning rate 0.8 it ends in the always-safe policy in 5 of 40 runs, against 1 of 40 for PPO and none for a single step.
 
 PPO is generally classified as on-policy because it uses recently collected batches and refreshes them after limited reuse. Learning indefinitely from a replay buffer of arbitrarily old policies requires additional machinery.
 

@@ -21,7 +21,7 @@ class Element extends EventTarget {
 }
 const source=await readFile(new URL('../index.qmd',import.meta.url),'utf8');
 const names=[...source.matchAll(/\{\.pg-demo data-demo="([^"]+)"\}/g)].map(m=>m[1]);
-assert.equal(names.length,11);
+assert.equal(names.length,12);
 const panels=names.map(name=>{const el=new Element('div');el.dataset.demo=name;el.className='pg-demo';return el;});
 const doc={querySelectorAll:()=>panels,createElement:tag=>new Element(tag)};
 const originalDocument=globalThis.document;
@@ -67,5 +67,5 @@ try{
   button(r,'Reset').dispatchEvent(new Event('click'));assert.equal(output(r).innerHTML,initialSample);
   const childCounts=panels.map(x=>x.children.length);mountDemos(doc);
   assert.deepEqual(panels.map(x=>x.children.length),childCounts,'mounting twice must not duplicate controls');
-  console.log('Demo DOM fixture: all 11 panels, every control boundary and select option, exact MDP/RTG/GAE outputs, resampling, reset, next episode and idempotent mounting passed.');
+  console.log('Demo DOM fixture: all 12 panels, every control boundary and select option, exact MDP/RTG/GAE outputs, resampling, reset, next episode and idempotent mounting passed.');
 }finally{if(originalDocument===undefined)delete globalThis.document;else globalThis.document=originalDocument;}
