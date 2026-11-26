@@ -1,5 +1,5 @@
 ---
-title: "From Policy Gradients to PPO: A First-Principles, Visual and Mathematical Guide"
+title: "From Policy Gradients to PPO"
 subtitle: "One small, carefully chosen problem, followed from the first gradient to PPO: what each algorithm fixes, what it breaks, and why the next one exists."
 description: "Derive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO on Sutton and Barto's short corridor, with exact answers, interactive experiments and paper-style algorithms."
 author: "SOUSSOU Koffi Désiré"
@@ -139,15 +139,70 @@ The score is positive when *right* was chosen and negative when *left* was chose
 
 ### The running example: a corridor that punishes certainty {#sec-corridor}
 
-The corridor has three cells $s_1,s_2,s_3$ and a goal. The agent starts in $s_1$ and can move *left* or *right*. In $s_1$ and $s_3$ the actions do what they say, and moving left in $s_1$ bumps into a wall. In $s_2$ the actions are **swapped**: right moves to $s_1$, left moves to $s_3$. Moving right from $s_3$ reaches the goal and ends the episode. Every step costs $-1$, so the return is minus the number of steps, and we use $\gamma=1$.
+The corridor has three nonterminal cells $s_1,s_2,s_3$ and a terminal goal. The agent starts in $s_1$ and has two actions everywhere, *left* and *right*. In $s_1$ and $s_3$ the actions do what they say, except that *left* in $s_1$ hits the wall and leaves the agent in $s_1$. In $s_2$ the actions are **swapped**: right moves to $s_1$, left moves to $s_3$. Moving right from $s_3$ reaches the goal and ends the episode. Every step costs $-1$, so the return is minus the number of steps, and we use $\gamma=1$.
 
-The crucial detail is what the agent can perceive: **it cannot tell the cells apart.** All three look identical, so the policy must choose the same way everywhere. A single parameter controls every decision:
+::: {.pg-fig #corridor-problem}
+
+```{=html}
+<div class="pg-chart pg-problem"><svg class="pg-corridor" viewBox="0 0 640 300" role="img" aria-labelledby="corridor-problem-title corridor-problem-desc">
+<title id="corridor-problem-title">The short corridor with switched actions</title>
+<desc id="corridor-problem-desc">Three cells and a goal in a row. The agent starts in s1. In s1, right leads to s2 and left hits the wall and stays in s1. In s2 the actions are swapped: right leads back to s1 and left leads forward to s3. In s3, right reaches the goal and left returns to s2. Every step costs minus one, and the agent cannot tell the three cells apart.</desc>
+<defs>
+  <marker id="pgp-r" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" class="pgp-fill-r"/></marker>
+  <marker id="pgp-l" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" class="pgp-fill-l"/></marker>
+</defs>
+<!-- wall and start -->
+<path class="wall" d="M34 104V196"/>
+<text class="cell-note" x="22" y="224" text-anchor="middle">wall</text>
+<path class="pgp-start" d="M90 268V204" marker-end="url(#pgp-l)"/>
+<text class="arrow-label" x="90" y="288" text-anchor="middle">start</text>
+<!-- cells -->
+<rect class="cell" x="40" y="110" width="100" height="80" rx="12"/>
+<rect class="cell pgp-swap" x="210" y="110" width="100" height="80" rx="12"/>
+<rect class="cell" x="380" y="110" width="100" height="80" rx="12"/>
+<rect class="cell pgp-goal" x="540" y="110" width="88" height="80" rx="12"/>
+<text class="cell-label" x="90" y="158" text-anchor="middle">s<tspan font-size="70%" dy="5">1</tspan></text>
+<text class="cell-label" x="260" y="158" text-anchor="middle">s<tspan font-size="70%" dy="5">2</tspan></text>
+<text class="cell-label" x="430" y="158" text-anchor="middle">s<tspan font-size="70%" dy="5">3</tspan></text>
+<text class="cell-label" x="584" y="158" text-anchor="middle">Goal</text>
+<text class="cell-swap" x="260" y="214" text-anchor="middle">actions swapped</text>
+<!-- s1: left bumps into the wall (self-loop), right goes to s2 -->
+<path class="pgp-l" d="M70 108C62 60 118 60 110 106" marker-end="url(#pgp-l)"/>
+<text class="arrow-label pgp-text-l" x="90" y="54" text-anchor="middle">left: stay</text>
+<path class="pgp-r" d="M142 132H206" marker-end="url(#pgp-r)"/>
+<text class="arrow-label pgp-text-r" x="174" y="124" text-anchor="middle">right</text>
+<!-- s2: right goes BACK to s1, left goes FORWARD to s3 -->
+<path class="pgp-r" d="M236 108C226 66 136 66 122 104" marker-end="url(#pgp-r)"/>
+<text class="arrow-label pgp-text-r" x="180" y="66" text-anchor="middle">right</text>
+<path class="pgp-l" d="M312 132H376" marker-end="url(#pgp-l)"/>
+<text class="arrow-label pgp-text-l" x="344" y="124" text-anchor="middle">left</text>
+<!-- s3: left goes back to s2, right reaches the goal -->
+<path class="pgp-l" d="M378 170H314" marker-end="url(#pgp-l)"/>
+<text class="arrow-label pgp-text-l" x="346" y="188" text-anchor="middle">left</text>
+<path class="pgp-r" d="M482 150H536" marker-end="url(#pgp-r)"/>
+<text class="arrow-label pgp-text-r" x="509" y="142" text-anchor="middle">right</text>
+<!-- the single shared policy -->
+<text class="cell-note pgp-policy" x="400" y="252" text-anchor="middle">every step: reward −1</text><text class="cell-note pgp-policy" x="400" y="276" text-anchor="middle">in every cell: right with probability p = σ(θ)</text>
+</svg></div>
+```
+
+[The short corridor with switched actions, redrawn after Sutton and Barto [@sutton2018, Example 13.1]. Blue arrows show where *right* leads, grey arrows where *left* leads. In $s_2$ the two are swapped. The agent cannot tell the three cells apart, so a single probability $p$ governs every move.]{.pg-figcaption}
+
+:::
+
+The crucial detail is what the agent can perceive: **it cannot tell the cells apart.** In the book, every state has the same features, $\mathbf x(s,\text{right})=(1,0)^\top$ and $\mathbf x(s,\text{left})=(0,1)^\top$, and the policy is a soft-max over linear action preferences $h(s,a)=\boldsymbol\theta^\top\mathbf x(s,a)$ with $\boldsymbol\theta=(\theta_{\rm R},\theta_{\rm L})$:
+
+$$
+\pi(\text{right}\mid s)=\frac{e^{\theta_{\rm R}}}{e^{\theta_{\rm R}}+e^{\theta_{\rm L}}}=\sigma(\theta_{\rm R}-\theta_{\rm L})\quad\text{for every } s .
+$$
+
+Only the difference of the two preferences matters, so we write $\theta=\theta_{\rm R}-\theta_{\rm L}$ and use one parameter throughout the article:
 
 $$
 \pi_\theta(\text{right}\mid s)=p=\sigma(\theta)\quad\text{for } s\in\{s_1,s_2,s_3\}.
 $$
 
-This is function approximation in its most extreme form, and it is why the problem was designed: a policy that cannot see the state can still be good, but only if it is **random**.
+The policy must therefore act the same way in every cell. Sutton and Barto use the example to show that, under such function approximation, the best policy can be **stochastic**: a policy that cannot see the state can still be good, but only if it is random.
 
 #### The exact solution
 
@@ -175,17 +230,26 @@ $$
 p^\star=2-\sqrt2\approx0.586,\qquad J(p^\star)\approx-11.66 .
 $$
 
+This is the curve published with the example in Sutton and Barto's book, reproduced below. It also marks what an action-value method can reach. Because the features are identical in every cell, such a method learns one value for *right* and one for *left*, and acting greedily picks the same action everywhere: always *left* or always *right*, and the episode never ends. With $\varepsilon$-greedy selection and $\varepsilon=0.1$, it is forced to choose between two policies, *right* with probability $1-\varepsilon/2=0.95$ or with probability $0.05$, which gives $J(0.95)\approx-44$ and $J(0.05)\approx-82$, far below the optimum.
+
+```{=html}
+<figure class="pg-fig pg-fig-external pg-fig-book" id="sb-example-13-1">
+<img src="figures/external/sutton-barto-example-13-1.png" alt="Plot from Sutton and Barto's Example 13.1: expected return J(theta) against the probability of the right action. The curve peaks at about -11.6 near probability 0.59, marked optimal stochastic policy; epsilon-greedy left sits near -82 at probability 0.05 and epsilon-greedy right near -44 at 0.95. An inset shows the corridor: S, a cell with swapped arrows, a normal cell, and the goal G." width="1317" height="676" loading="lazy">
+<figcaption>The original figure of Example 13.1: expected return as a function of the probability of <em>right</em>, with the corridor inset (S is our s₁; the second cell's arrows are swapped). <span class="pg-credit">From R. S. Sutton and A. G. Barto, <em>Reinforcement Learning: An Introduction</em>, 2nd ed., Example 13.1, p. 323. © 2018, 2020 Richard S. Sutton and Andrew G. Barto, licensed under <a href="https://creativecommons.org/licenses/by-nc-nd/2.0/">CC BY-NC-ND 2.0</a>; reproduced without modification.</span></figcaption>
+</figure>
+```
+
 We start every experiment from $p=0.2$, that is $\theta_0=\log(0.2/0.8)\approx-1.386$. There the values are round: $V(s_1)=-22.5$, $V(s_2)=-17.5$, $V(s_3)=-15$, so an episode lasts 22.5 steps on average.
 
 ::: {.pg-demo data-demo="corridor"}
 Move θ and watch the corridor, the expected return J(θ) and a sampled episode.
 :::
 
-This small problem already rules out the most familiar recipe. A value-based method that learns action values and acts greedily produces a deterministic policy, and since the agent sees the same observation in every cell, a deterministic policy takes the same action everywhere and never reaches the goal. The policy has to be learned as a distribution, and its quality has to be improved by changing $\theta$.
+This small problem already rules out the most familiar recipe of learning action values and acting greedily on them. The policy has to be learned as a distribution, and its quality improved by changing $\theta$.
 
 #### Why the corridor connects to language models
 
-A language model is also a policy whose parameters are shared across states. The state is the prompt plus the tokens generated so far, the action is the next token, and one network chooses in every state. A change of $\theta$ meant to improve one situation also changes behaviour in others, exactly as one $\theta$ moves all three cells of the corridor at once. Rewards often arrive only when a response is complete, which is the credit-assignment problem the corridor shows in miniature: the agent pays $-1$ per step and learns only at the end how long the episode was.
+A language model is also a policy whose parameters are shared across states. The state is the prompt plus the tokens generated so far, the action is the next token, and one network chooses in every state. A change of $\theta$ meant to improve one situation also changes behaviour in others, exactly as one $\theta$ moves all three cells of the corridor at once. Whether a token was a good choice often shows only in the score of the complete response. The corridor has the same credit-assignment problem in miniature: every step costs $-1$, but whether a move was good shows only in how long the rest of the episode lasts.
 
 ### Derive REINFORCE from trajectory probabilities {#sec-policy-gradient}
 
@@ -1109,4 +1173,6 @@ For a second reading: Sutton and Barto [@sutton2018] for foundations and the cor
 
 - Reinforcement-learning loop: “Reinforcement learning diagram” by Megajuice, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Reinforcement_learning_diagram.svg), released under CC0 1.0 (public domain dedication).
 - CartPole animation: [Gymnasium documentation](https://gymnasium.farama.org/environments/classic_control/cart_pole/), Farama Foundation; Gymnasium is released under the MIT License (© 2016 OpenAI, © 2022 Farama Foundation).
+- Example 13.1 figure: R. S. Sutton and A. G. Barto, *Reinforcement Learning: An Introduction*, 2nd ed., MIT Press, p. 323, © 2018, 2020 Richard S. Sutton and Andrew G. Barto, [CC BY-NC-ND 2.0](https://creativecommons.org/licenses/by-nc-nd/2.0/), reproduced without modification from the [authors' PDF](http://incompleteideas.net/book/the-book-2nd.html).
+- The corridor diagram that opens the running example is redrawn after the same Example 13.1.
 - All other figures, charts and interactive demonstrations were made for this article.
