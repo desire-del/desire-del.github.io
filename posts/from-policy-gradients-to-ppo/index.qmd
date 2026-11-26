@@ -1,7 +1,7 @@
 ---
 title: "From Policy Gradients to PPO: A First-Principles, Visual and Mathematical Guide"
 subtitle: "Understanding how policy optimization evolved from Monte Carlo gradient estimation to stable, sample-efficient reinforcement learning."
-description: "Derive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO through exact examples, interactive experiments, and runnable PyTorch code."
+description: "Derive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO on one small decision problem, with exact answers and interactive experiments."
 author: "SOUSSOU Koffi Désiré"
 date: 2026-11-25
 draft: false
@@ -16,14 +16,7 @@ execute:
   enabled: false
 resources:
   - demos/**
-  - figures/**
-  - implementations/**
-  - experiments/**
-  - tests/**
-  - requirements.txt
-  - README.md
-  - IMPLEMENTATION_NOTES.md
-  - figure-attributions.md
+  - implementations/branching.mjs
 format:
   html:
     css: styles/article.css
@@ -96,7 +89,26 @@ A Markov Decision Process is $(\mathcal S,\mathcal A,P,r,\gamma,\mu_0)$. Its Mar
 
 One interaction is $a_t\sim\pi_\theta(\cdot\mid s_t)$ followed by $(s_{t+1},r_t)\sim P(\cdot,\cdot\mid s_t,a_t)$. Repeating it produces an **episode**, and its record is a **trajectory** $\tau=(s_0,a_0,r_0,\ldots,s_T)$. Termination ends the underlying task. A training system can also stop observing a task early; that is a truncation, with different implications for value estimation.
 
-![The policy selects an action; the environment returns a reward and next state. Token generation follows the same interaction loop.](figures/conceptual/interaction-illustrated.webp){#fig-interaction .pg-diagram fig-alt="An actor and environment exchange actions and state/reward observations. A parallel language-model loop exchanges next tokens and extended prefixes."}
+```{=html}
+<figure class="pg-fig" id="fig-interaction">
+<div class="pg-loop">
+  <div class="pg-node pg-node-policy"><span class="pg-node-kicker">Agent</span><strong>Policy π<sub>θ</sub>(a | s)</strong><span>samples an action from a probability distribution</span></div>
+  <div class="pg-loop-arrows" aria-hidden="true">
+    <div class="pg-arrow pg-arrow-right"><span>action a<sub>t</sub></span></div>
+    <div class="pg-arrow pg-arrow-left"><span>reward r<sub>t</sub>, next state s<sub>t+1</sub></span></div>
+  </div>
+  <div class="pg-node pg-node-env"><span class="pg-node-kicker">World</span><strong>Environment</strong><span>decides what happens next; its rules are unknown to the agent</span></div>
+</div>
+<div class="pg-table pg-readings"><table>
+<thead><tr><th scope="col"></th><th scope="col">State</th><th scope="col">Action</th><th scope="col">Reward</th></tr></thead>
+<tbody>
+<tr><th scope="row">General RL</th><td>s<sub>t</sub></td><td>a<sub>t</sub> ~ π<sub>θ</sub>(· | s<sub>t</sub>)</td><td>r<sub>t</sub></td></tr>
+<tr><th scope="row">Running example</th><td>s<sub>0</sub> the question, s<sub>1</sub> the final step</td><td>safe or risky; success or failure</td><td>+1, 0, +6 or −2</td></tr>
+<tr><th scope="row">Language model</th><td>prompt and tokens so far</td><td>the next token</td><td>a score for the whole response, usually at the end</td></tr>
+</tbody></table></div>
+<figcaption>One interaction loop, three readings. The policy only chooses; the environment decides the consequences.</figcaption>
+</figure>
+```
 
 #### What are we optimizing?
 
@@ -491,7 +503,30 @@ At the reference policy, $V(s_1)=2$ and $V(s_0)=1.2$. The safe and risky action 
 
 Condition on taking the risky action at $s_0$. Its return is still $6$ or $-2$, each with probability $.5$. Subtracting $V(s_0)=1.2$ gives sampled advantages $4.8$ and $-3.2$, despite the action's positive true advantage $.8$. Subtracting a constant cannot remove the randomness of the later policy decision.
 
-![Taking the risky action has expected return 2 and advantage 0.8, but its two sampled returns give advantages 4.8 and −3.2.](figures/conceptual/branching-returns.svg){#fig-branching .pg-diagram fig-alt="From s0 with value 1.2, entering s1 leads to returns 6 and minus 2 with equal probability. The risky action has Q 2 and true advantage .8."}
+```{=html}
+<figure class="pg-fig" id="fig-branching">
+<div class="pg-chart"><svg class="pg-mdp" viewBox="0 0 600 250" role="img" aria-label="From s0 with value 1.2, the risky action reaches s1 with value 2. Success returns 6, a sampled advantage of plus 4.8; failure returns minus 2, a sampled advantage of minus 3.2. The true advantage of the risky action is plus 0.8.">
+<path d="M96 118L318 158" stroke="var(--pg-blue)" stroke-width="5" stroke-linecap="round"/>
+<path d="M370 148L470 88" stroke="var(--pg-blue)" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+<path d="M370 168L470 208" stroke="var(--pg-blue)" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+<text class="edge-label" x="207" y="122" text-anchor="middle">risky · reward 0</text>
+<text class="edge-label" x="410" y="104" text-anchor="middle">q = 0.5</text>
+<text class="edge-label" x="424" y="228" text-anchor="middle">1 − q = 0.5</text>
+<circle class="node" cx="70" cy="118" r="26"/><text class="node-label" x="70" y="124" text-anchor="middle">s₀</text>
+<circle class="node" cx="344" cy="158" r="26"/><text class="node-label" x="344" y="164" text-anchor="middle">s₁</text>
+<text class="note" x="70" y="168" text-anchor="middle">V = 1.2</text>
+<text class="note" x="344" y="208" text-anchor="middle">V = 2</text>
+<rect class="leaf" x="472" y="64" width="56" height="36" rx="8"/><text class="leaf-label" x="500" y="88" text-anchor="middle">+6</text>
+<rect class="leaf" x="472" y="190" width="56" height="36" rx="8"/><text class="leaf-label" x="500" y="214" text-anchor="middle">−2</text>
+<text class="note strong" x="536" y="60" text-anchor="end" fill="var(--pg-blue)">6 − 1.2 = +4.8</text>
+<text class="note strong" x="536" y="246" text-anchor="end" fill="var(--pg-red)">−2 − 1.2 = −3.2</text>
+<rect class="pg-callout-box" x="40" y="12" width="250" height="56" rx="10"/>
+<text class="note" x="56" y="36">Q(s₀, risky) = 2</text>
+<text class="note strong" x="56" y="58" fill="var(--pg-green)">true advantage 2 − 1.2 = +0.8</text>
+</svg></div>
+<figcaption>Taking the risky action is worth +0.8 on average, yet a single sample reports either +4.8 or −3.2. Subtracting V(s₀) cannot remove the randomness of the later decision.</figcaption>
+</figure>
+```
 
 #### Give the policy an evaluator
 
@@ -616,7 +651,19 @@ $$ {#eq-ac-update}
 
 The critic moves its prediction toward a reward-plus-bootstrap target; the actor changes the action probabilities according to how surprising that target was relative to the old prediction. The same residual appears in both updates, but their gradients flow through different models.
 
-![The Actor-Critic loop: collect a transition, compute reward plus bootstrapped next value, form the TD error, update the critic toward its target and the actor using a detached advantage.](figures/conceptual/actor-critic-illustrated.webp){#fig-ac-loop .pg-diagram fig-alt="An actor chooses an action in the environment. Reward and next state feed a critic target; the detached TD error trains the actor and the value regression trains the critic."}
+```{=html}
+<figure class="pg-fig" id="fig-ac-loop">
+<div class="pg-ac">
+  <div class="pg-ac-transition"><span class="pg-chip">s₀ · V = 1.2</span><span class="pg-ac-step">risky, reward 0 →</span><span class="pg-chip">s₁ · V = 2</span></div>
+  <div class="pg-ac-td"><span class="pg-node-kicker">TD error</span><strong>δ = r + V(s₁) − V(s₀) = 0 + 2 − 1.2 = +0.8</strong><span>the transition went better than the critic expected at s₀</span></div>
+  <div class="pg-ac-split">
+    <div class="pg-node pg-node-policy"><span class="pg-node-kicker">Actor · learns what to do</span><strong>Make “risky” more likely at s₀</strong><span>step ∝ δ × ∇log π(risky | s₀); δ is treated as a fixed number</span></div>
+    <div class="pg-node pg-node-env"><span class="pg-node-kicker">Critic · learns what to expect</span><strong>Move V(s₀) towards 2</strong><span>regression on the target r + V(s₁); the target is not differentiated</span></div>
+  </div>
+</div>
+<figcaption>One transition of the running example, two updates. With an exact critic the TD error equals the true advantage, +0.8; with an imperfect critic it inherits the critic's errors.</figcaption>
+</figure>
+```
 
 #### Baseline error and bootstrap error are different
 
@@ -767,7 +814,7 @@ for t in reversed(range(T)):
 targets = advantages + values
 ```
 
-Two masks solve two different boundary problems. Termination suppresses the bootstrap. Either termination or truncation suppresses continuation into a reset episode. At a final ordinary rollout boundary, `carry=0` ends the trace but `next_values` still supplies the boundary bootstrap. The complete implementation is [gae.py](implementations/gae.py).
+Two masks solve two different boundary problems. Termination suppresses the bootstrap. Either termination or truncation suppresses continuation into a reset episode. At a final ordinary rollout boundary, `carry=0` ends the trace but `next_values` still supplies the boundary bootstrap.
 
 ::: {.pg-takeaway role="note" aria-label="Takeaway"}
 [Takeaway]{.pg-takeaway-label}
@@ -1180,7 +1227,7 @@ At a fixed state, full common support gives $\mathbb E_{\rm old}[\rho-1]=0$, so 
 
 The **clip fraction** $B^{-1}\sum_i\mathbf1\{|\rho_i-1|>\epsilon\}$ measures ratios outside the interval. It is not the fraction of zero-gradient contributions; that also depends on advantage signs. Log entropy, value loss, episode returns, optimizer steps, and elapsed time. The critic's explained variance is $1-\operatorname{Var}(\hat R-V)/\operatorname{Var}(\hat R)$ when the denominator is nonzero; a constant prediction offset can escape this metric.
 
-Our implementation measures full-buffer KL after each epoch and stops further epochs when it exceeds a target. It does not undo the already completed epoch. Early stopping is an extra safeguard, not a proof that the final policy meets the target.
+A common safeguard measures KL on the whole buffer after each epoch and stops further epochs when it exceeds a target. It does not undo the already completed epoch. Early stopping is an extra safeguard, not a proof that the final policy meets the target.
 
 ::: {.callout-note title="Algorithm: one PPO iteration"}
 1. Collect $B=N_{\rm env}T$ fresh transitions with fixed actor and critic parameters; retain old log probabilities and values.
@@ -1192,10 +1239,20 @@ Our implementation measures full-buffer KL after each epoch and stops further ep
 7. Discard the batch after this iteration and collect the next rollout under the improved policy.
 :::
 
-![PPO alternates fixed-policy collection, backward advantage computation, and several optimization epochs on a frozen buffer before collecting new experience.](figures/conceptual/ppo-flow-illustrated.webp){#fig-ppo-flow .pg-diagram fig-alt="Collect fresh rollout, freeze old probabilities and values, compute GAE and targets, shuffle mini-batches, update actor and critic, check KL, and return to fresh collection."}
+```{=html}
+<figure class="pg-fig" id="fig-ppo-flow">
+<ol class="pg-flow">
+  <li class="pg-flow-step pg-flow-1"><span class="pg-flow-num">1</span><strong>Collect</strong><span>Run the current policy, now called π<sub>old</sub>, for a batch of episodes.</span><span>Store states, actions, rewards, log π<sub>old</sub>(a | s) and V<sub>old</sub>(s).</span></li>
+  <li class="pg-flow-step pg-flow-2"><span class="pg-flow-num">2</span><strong>Estimate</strong><span>Compute TD errors, then GAE advantages backward in time.</span><span>Value targets = advantages + old values. Freeze all of it.</span></li>
+  <li class="pg-flow-step pg-flow-3"><span class="pg-flow-num">3</span><strong>Optimize</strong><span>Several epochs of clipped-ratio updates on the frozen batch.</span><span>Recompute only current probabilities, ratios and values; stop early if KL grows too large.</span></li>
+</ol>
+<p class="pg-flow-return">↺ Discard the batch and collect fresh episodes with the updated policy.</p>
+<figcaption>One PPO iteration. The evidence is frozen once collected; only the current policy's view of it changes during optimization.</figcaption>
+</figure>
+```
 
 
-For $N_{\rm env}=4$, $T=128$, mini-batches of 64 and four epochs, collection yields 512 environment interactions and optimization takes 32 steps. Each transition is used four times, absent early stopping. A partial final mini-batch is retained. The training script uses one environment; the same buffer accounting extends to parallel collection.
+For $N_{\rm env}=4$, $T=128$, mini-batches of 64 and four epochs, collection yields 512 environment interactions and optimization takes 32 steps. Each transition is used four times, absent early stopping.
 
 The same loop runs on the running MDP. Each iteration collects only 8 episodes, computes GAE advantages with a critic learned alongside the actor, and then either takes one gradient step or reuses the batch for several steps, clipped or not.
 
@@ -1217,47 +1274,33 @@ PPO stops rewarding excessive favorable ratio changes while retaining gradients 
 
 ## Test the mechanisms and PPO's limits {#sec-evaluate}
 
-Each section so far checked one mechanism against the exact solution of the running MDP. We now run complete learning loops, first on that MDP and then on CartPole.
+Every section so far checked one mechanism against the exact solution of the running MDP, and [the full-loop demonstration](#sec-pipeline) ran the complete PPO cycle on it. That problem is too easy to separate methods once fresh data keep arriving, so the last test moves to a task with neural-network policies.
 
-### What the experiments show {#sec-experiments}
+### A larger test: CartPole {#sec-cartpole}
 
-#### Five variants, one difference at a time
+In CartPole, a policy pushes a cart left or right to keep a pole upright. Every step the pole stays up earns $+1$, up to 500. Five update rules were trained on it, each adding one idea from the article:
 
-The experiments compare five variants. Their names follow the article's progression, but two of them are not separate algorithms in the usual sense:
-
-| Variant | Actor signal | Update on each batch |
+| Rule | Actor signal | Update on each batch |
 |:--|:--|:--|
-| `reinforce` | Reward-to-go $G_t$ | One gradient step |
-| `baseline` | $G_t-V_\phi(s_t)$ | One gradient step |
-| `td` | One-step residual $\delta_t$ (GAE with $\lambda=0$) | One gradient step |
-| `gae` | GAE advantages, $\lambda=.95$ | One unclipped gradient step |
-| `ppo` | The **same** GAE advantages | Several clipped steps on the frozen batch |
+| REINFORCE | Reward-to-go $G_t$ | One gradient step |
+| Baseline | $G_t-V_\phi(s_t)$ | One gradient step |
+| TD | One-step residual $\delta_t$ | One gradient step |
+| GAE | GAE advantages, $\lambda=.95$ | One gradient step |
+| PPO | The **same** GAE advantages | Several clipped steps on the frozen batch |
 
-GAE is an advantage estimator, and PPO uses it. The `gae` row is therefore an Actor-Critic update with GAE advantages, and comparing `gae` with `ppo` isolates the update rule while keeping the advantage estimator fixed.
+GAE is an advantage estimator and PPO uses it, so the GAE and PPO rows differ only in how each batch is used. Each rule ran for 6,000 interactions with three seeds, the same two-layer networks, Adam at $3\times10^{-4}$ and $\gamma=.99$; PPO used four epochs of mini-batches of 64, $\epsilon=.2$, and stopped early when KL exceeded $.02$.
 
-#### Learning on the running MDP
+{{< include figures/_cartpole.qmd >}}
 
-![Left: exact expected return during training on fresh batches of the running MDP. Right: clipped and unclipped updates on the same small frozen batch with an imperfect critic.](figures/experimental/branching-study.svg){#fig-branching-study fig-alt="Left: exact expected return during tabular training on fresh branching-MDP episodes. Right: clipped and unclipped updates on the same small frozen batch with an imperfect critic."}
+| Rule | Final evaluation return (mean of 3 seeds) | Seed range | Optimizer steps |
+|:--|--:|:--|--:|
+| REINFORCE | 34.4 | 32.0 – 37.6 | 29 |
+| Baseline | 36.7 | 32.0 – 44.4 | 29 |
+| TD | 18.9 | 16.8 – 20.2 | 12 |
+| GAE | 29.1 | 20.8 – 35.4 | 12 |
+| **PPO** | **124.1** | 53.6 – 219.6 | 376 |
 
-With fresh batches, all five variants move from $J=1.2$ towards the optimum $J=6$ (always risky, always successful); after 100 iterations they lie between $5.78$ and $5.96$. On a problem this small, a good signal is easy to obtain and every method succeeds. The right panel shows the case PPO is designed for: the frozen batch with a misleading critic from [the clipping section](#sec-ppo). The unclipped surrogate drives true return to $-1.58$; the clipped one stops at $1.06$.
-
-The displayed return is computed analytically from each policy, so no evaluation noise is involved. Settings: seed 7, 32 episodes per batch, actor learning rate $.15$, critic step $.3$, four clipped steps per PPO batch. They are shared, not tuned per variant.
-
-#### CartPole: a short training run
-
-All five variants were trained on `CartPole-v1` for 6,000 interactions with seeds 0, 1 and 2, using the same networks (two separate 2×64 tanh networks), Adam at $3\times10^{-4}$, $\gamma=.99$ and gradient-norm clipping at $.5$. PPO uses four epochs of mini-batches of 64, $\epsilon=.2$, and stops early when KL exceeds $.02$.
-
-![Top: individual REINFORCE seed curves. Bottom: five-variant comparison with seed means and min–max ranges.](figures/experimental/cartpole-comparison.svg){#fig-cartpole fig-alt="Top: separate evaluation-return curves for three REINFORCE seeds. Bottom: mean and minimum-to-maximum seed bands for five algorithms against training environment interactions."}
-
-{{< include experiments/results/_pilot-summary.md >}}
-
-On the same budget of environment interactions, PPO reaches a mean evaluation return of about 124, against 19 to 37 for the other variants. The comparison between `gae` (29) and `ppo` (124) is the informative one: same advantages, different use of each batch. PPO performs about 30 times more optimizer steps on the same data, and the clipped objective is what makes that reuse tolerable.
-
-Three seeds and 6,000 interactions are a pilot, not a benchmark: the PPO range (54 to 220) is wide, and bands show seed ranges, not confidence intervals. Monte Carlo variants also update on complete episodes rather than fixed 512-transition rollouts, so they are not perfectly matched.
-
-### Limits of what was validated {#sec-validation}
-
-Numerical tests check the identities used in the article: score gradients, baseline expectations and variances, N-step and GAE recursions, termination versus truncation, clipping values and gradients for both advantage signs, KL estimators and local surrogate agreement. Short integration tests run all five training variants. Longer runs, more seeds and per-method tuning are not part of these results.
+With the same number of environment interactions, PPO ends near 124 while the other rules stay between 19 and 37. The informative comparison is GAE against PPO: same advantages, but PPO takes about 30 times more gradient steps from the same data, and clipping is what keeps that reuse from going wrong. Three seeds and 6,000 interactions make this a pilot rather than a benchmark: the PPO range is wide, and the shaded bands are seed ranges, not confidence intervals.
 
 ### What PPO solves and what remains {#sec-limitations}
 
@@ -1293,103 +1336,9 @@ A fixed reference model is not the old rollout policy: the former may remain unc
 
 The same estimation and optimization issues arise in language-model training: a favorable sampled outcome is noisy evidence; the critic and GAE help interpret it; the surrogate permits only approximate data reuse; and PPO controls incentives to move, without making the resulting policy automatically reliable.
 
-## Appendix: code, reproduction and additional experiments {#sec-appendix .unnumbered}
-
-The article's argument does not depend on this appendix. It describes where the code lives and how to reproduce every number and figure.
-
-#### Where the code lives
-
-| File | Role |
-|:--|:--|
-| [branching.mjs](implementations/branching.mjs) | The running MDP: sampling, exact quantities, estimators, frozen-batch and fresh-batch training. The browser demos and the reference experiment both import it. |
-| [walkthrough.mjs](implementations/walkthrough.mjs) | A short script calling `branching.mjs` for each demonstration, in reading order |
-| [gae.py](implementations/gae.py) | The masked GAE computation shown in [the GAE section](#sec-gae) |
-| [train.py](implementations/train.py) | The CartPole trainer for all five variants: rollout storage, masked GAE, PPO update, independent evaluation, seeding, JSON metrics and checkpoints |
-
-#### One implementation detail that matters
-
-The trainer evaluates the next observation **before** resetting a terminated or truncated environment, so the bootstrap value comes from the actual next state rather than the first state of a new episode:
-
-```python
-next_obs, reward, terminated, truncated, info = env.step(action.item())
-with torch.no_grad():
-    _, next_value = model(torch.as_tensor(next_obs, dtype=torch.float32))
-# Store this transition and next_value before any reset.
-if terminated or truncated:
-    obs, info = env.reset()
-else:
-    obs = next_obs
-```
-
-#### CartPole protocol
-
-Each evaluation averages five stochastic episodes in a separate environment, with its own random generator; evaluation interactions do not count towards the training budget. The plot carries the last actual evaluation forward between checkpoints. Monte Carlo variants can slightly exceed the nominal budget because they finish their last episode; exact counts are saved. They also count the CartPole time cap as the end of the episode, whereas bootstrapped variants treat it as a truncation. The trainer weights transitions uniformly, as most implementations do, which omits the $\gamma^t$ factor of the exact discounted objective.
-
-#### Reproduce the tests and experiments
-
-From this article's directory, in an isolated Python environment:
-
-```bash
-python -m pip install -r requirements.txt
-python -m pytest tests -q
-node tests/test_demos.mjs
-node experiments/run_branching.mjs
-python experiments/run_exact.py
-python experiments/run_comparison.py --steps 6000 --seeds 0 1 2
-python experiments/generate_figures.py
-```
-
-A longer single PPO run:
-
-```bash
-python implementations/train.py --algorithm ppo --steps 100000 --seed 0
-```
-
-Runs save their configuration, package versions, interaction counts, evaluation and training returns, update diagnostics and wall time; figures are generated from those saved outputs. The [reproduction guide](README.md) describes the files in detail, and the running-MDP outputs are in [reference.json](experiments/results/branching/reference.json).
-
-#### Additional controlled experiments
-
-<details>
-<summary>Estimator moments, longer chains, and a frozen bandit batch</summary>
-
-**Estimator bias and variance.**
-
-For a separate two-step diagnostic MDP, independent Bernoulli actions share a logit, rewards are $r_0=10+a_0$ and $r_1=2a_1$, and $\gamma=.9$. We enumerated its four trajectories and sampled **20,000 independent batches of 32 trajectories**, seed 2026. At $p=.35$, the exact shared-logit gradient is $.637$. We compare full-return REINFORCE, reward-to-go, a constant baseline $b=5$, exact state values, and the squared-score-optimal per-state baselines. The latter label refers to individual contributions, not a general optimization over complete trajectory covariance.
-
-![Measured and analytical variance of five gradient estimators on the exact two-step MDP, logarithmic vertical axis.](figures/experimental/estimator-variance.svg){#fig-estimator-variance fig-alt="Bars compare exact variance and measured variance over 20000 batches for trajectory return, reward-to-go, constant baseline, value baseline, and score-optimal baseline."}
-
-Exact batch variances are approximately $1.86075$, $.91956$, $.36446$, $.007953$, and $.005240$, respectively. Empirical means differ from the true gradient because the experiment itself is finite; the exact enumerated expectations coincide. Saved summaries report empirical bias, variance, MSE, and signal-to-noise ratio. These numbers support variance reduction **in this MDP**, not a universal ranking for every reward scale, policy, or covariance structure.
-
-**Learning a known value function.**
-
-Three hundred independent tabular learners estimate a five-state chain's values for 120 episodes, with $\gamma=.9$, constant learning rate $.15$, and rewards of mean one. We compare deterministic rewards and independent Gaussian reward noise with standard deviation two. Each Monte Carlo learner updates from full returns; each TD learner updates in forward state order using its current next-state prediction.
-
-![Monte Carlo and TD mean squared value error across episodes for deterministic and noisy rewards.](figures/experimental/critic-learning.svg){#fig-critic-learning fig-alt="Two panels show value-estimation MSE over 120 episodes for Monte Carlo and TD, with reward standard deviations zero and two."}
-
-The raw outputs decompose MSE into squared bias of the ensemble mean and variance across learners. Constant learning rates deliberately retain a noise floor; this is not a decreasing-step-size convergence experiment. The deterministic panel isolates propagation speed, while the stochastic panel adds target variability. A neural critic adds approximation and optimization effects absent from this tabular comparison.
-
-**GAE with exact and imperfect critics.**
-
-We fix the first action to 1 in a five-step chain. The first action's reward mean is the action itself; subsequent reward means are one, with independent unit-standard-deviation Gaussian noise. The policy chooses first action 1 with probability $.35$, so its exact advantage is $.65$. For 20,000 sampled futures, evaluate 21 lambda settings under an exact critic and a fixed error profile $(.4,-.8,.6,-.4,.2,0)$.
-
-![Conditional GAE bias, variance, and MSE as lambda changes, comparing exact and imperfect value predictions.](figures/experimental/gae-tradeoff.svg){#fig-gae-tradeoff fig-alt="Three panels compare conditional bias, variance, and MSE of GAE over lambda for exact and imperfect critics."}
-
-These are **conditional advantage** errors, not actor-gradient bias. In particular, the imperfect critic's current-state error remains at $\lambda=1$ even though that fixed baseline error would vanish after averaging its score-weighted contribution across actions. The chosen error profile can create cancellations at intermediate lambda values; the experiment does not establish a universal monotonic law.
-
-**Update stability on a frozen batch.**
-
-We optimize the exact balanced $(2,6)$ bandit batch for 30 steps at learning rate $.6$, comparing unclipped and clipped surrogates. No new environment interaction occurs within this experiment. Saved arrays include both action ratios, true return, surrogate values, forward KL, and clip fraction.
-
-![Exact fixed-batch optimization comparing true return, forward policy KL, and action probability ratio under unclipped ascent and PPO clipping.](figures/experimental/update-stability.svg){#fig-update-stability fig-alt="Unclipped and PPO bandit update trajectories show true return, KL divergence, and action-one ratio over 30 optimizer steps, including a ratio clipping boundary."}
-
-Here clipping limits the incentive to move farther, and a step can cross the clipping boundary. The unclipped update achieves a better immediate true return because the bandit advantage is exact. The branching MDP in [the surrogate derivation](#sec-surrogate) separately demonstrates the occupancy failure that this bandit cannot exhibit.
-
-
-</details>
-
 ## References and further study {.unnumbered}
 
-For a second pass, use @sutton2018 for the foundational terminology, @williams1992 and @sutton1999 for score-function and value-function policy gradients, @kakade2001 and @kakade2002 for policy geometry and conservative improvement, and @trpo2015, @gae2016, and @ppo2017 for the modern algorithms. Read @engstrom2020 and @huang2022 alongside code: they make implementation choices part of the scientific discussion. Figure sources and attributions are listed in the [figure manifest](figure-attributions.md).
+For a second pass, use @sutton2018 for the foundational terminology, @williams1992 and @sutton1999 for score-function and value-function policy gradients, @kakade2001 and @kakade2002 for policy geometry and conservative improvement, and @trpo2015, @gae2016, and @ppo2017 for the modern algorithms. Read @engstrom2020 and @huang2022 alongside code: they make implementation choices part of the scientific discussion. 
 
 ::: {#refs}
 :::
