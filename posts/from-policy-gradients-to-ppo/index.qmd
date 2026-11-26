@@ -181,7 +181,7 @@ We start every experiment from $p=0.2$, that is $\theta_0=\log(0.2/0.8)\approx-1
 Move θ and watch the corridor, the expected return J(θ) and a sampled episode.
 :::
 
-This small problem already rules out the most familiar recipe. A value-based method that learns action values and acts greedily produces a deterministic policy, and here every deterministic policy never reaches the goal. The policy has to be learned as a distribution, and its quality has to be improved by changing $\theta$.
+This small problem already rules out the most familiar recipe. A value-based method that learns action values and acts greedily produces a deterministic policy, and since the agent sees the same observation in every cell, a deterministic policy takes the same action everywhere and never reaches the goal. The policy has to be learned as a distribution, and its quality has to be improved by changing $\theta$.
 
 #### Why the corridor connects to language models
 
@@ -242,13 +242,13 @@ whose negative gradient equals $\hat g_N$ at the policy that collected the data.
 ::: {.pg-algorithm}
 [Algorithm 1]{.pg-algo-label} [REINFORCE [@williams1992]]{.pg-algo-title}
 
-**Input:** initial parameters $\theta_0$, step size $\alpha$, batch size $N$
+**Input:** initial parameters $\theta_0$, step size $\alpha_\theta$, batch size $N$
 
 1. **for** $k=0,1,2,\ldots$ **do**
     1. Run $\pi_{\theta_k}$ for $N$ complete episodes $\tau^{(1)},\ldots,\tau^{(N)}$
     2. **for** each episode $i$ **do** compute its return $G^{(i)}_0=\sum_t r^{(i)}_t$
     3. $\hat g\leftarrow\frac1N\sum_{i=1}^N G^{(i)}_0\sum_{t}\nabla_\theta\log\pi_{\theta_k}\big(a^{(i)}_t\mid s^{(i)}_t\big)$ [unbiased estimate of $\nabla J(\theta_k)$]{.pg-algo-comment}
-    4. $\theta_{k+1}\leftarrow\theta_k+\alpha\,\hat g$ [gradient *ascent* on the return]{.pg-algo-comment}
+    4. $\theta_{k+1}\leftarrow\theta_k+\alpha_\theta\,\hat g$ [gradient *ascent* on the return]{.pg-algo-comment}
 2. **end for**
 :::
 
@@ -316,7 +316,7 @@ So every past-reward term has expectation zero and can be deleted from @eq-reinf
 
 ::: {.pg-equation}
 $$
-\boxed{\nabla_\theta J=\mathbb E_{\pi}\Big[\sum_t{\color{#976720}{\gamma^t}}\underbrace{\nabla_\theta\log\pi_\theta(a_t\mid s_t)}_{\text{score}}\;\underbrace{G_t}_{\text{reward-to-go}}\Big].}
+\boxed{\nabla_\theta J=\mathbb E_{\pi}\Big[\sum_t{\color{#426B9A}{\gamma^t}}\underbrace{\nabla_\theta\log\pi_\theta(a_t\mid s_t)}_{\text{score}}\;\underbrace{G_t}_{\text{reward-to-go}}\Big].}
 $$ {#eq-rtg}
 :::
 
@@ -375,7 +375,7 @@ Using the average return of the current batch as $b$ is common, but the baseline
 ::: {.pg-algorithm}
 [Algorithm 2]{.pg-algo-label} [REINFORCE with reward-to-go and a learned baseline]{.pg-algo-title}
 
-**Input:** policy parameters $\theta_0$, baseline parameters $\phi_0$, step sizes $\alpha,\beta$, batch size $N$
+**Input:** policy parameters $\theta_0$, baseline parameters $\phi_0$, step sizes $\alpha_\theta,\alpha_\phi$, batch size $N$
 
 1. **for** $k=0,1,2,\ldots$ **do**
     1. Run $\pi_{\theta_k}$ for $N$ complete episodes
@@ -383,8 +383,8 @@ Using the average return of the current batch as $b$ is common, but the baseline
         1. $G^{(i)}_t\leftarrow\sum_{u\geq t}\gamma^{u-t}r^{(i)}_u$ [reward-to-go]{.pg-algo-comment}
         2. $\hat A^{(i)}_t\leftarrow G^{(i)}_t-V_{\phi_k}\big(s^{(i)}_t\big)$ [baseline evaluated before it is updated]{.pg-algo-comment}
     3. **end for**
-    4. $\theta_{k+1}\leftarrow\theta_k+\alpha\,\frac1N\sum_{i,t}\gamma^t\,\hat A^{(i)}_t\,\nabla_\theta\log\pi_{\theta_k}\big(a^{(i)}_t\mid s^{(i)}_t\big)$
-    5. $\phi_{k+1}\leftarrow\phi_k-\beta\,\nabla_\phi\frac1N\sum_{i,t}\big(V_\phi(s^{(i)}_t)-G^{(i)}_t\big)^2$ [fit the baseline to the returns]{.pg-algo-comment}
+    4. $\theta_{k+1}\leftarrow\theta_k+\alpha_\theta\,\frac1N\sum_{i,t}\gamma^t\,\hat A^{(i)}_t\,\nabla_\theta\log\pi_{\theta_k}\big(a^{(i)}_t\mid s^{(i)}_t\big)$
+    5. $\phi_{k+1}\leftarrow\phi_k-\alpha_\phi\,\nabla_\phi\frac1N\sum_{i,t}\big(V_\phi(s^{(i)}_t)-G^{(i)}_t\big)^2$ [fit the baseline to the returns]{.pg-algo-comment}
 2. **end for**
 :::
 
@@ -444,7 +444,7 @@ Per-cell contributions p(1−p)·n(s)·[A(s,right) − A(s,left)] and their sum,
 
 #### Subtracting is not the same as averaging
 
-A baseline subtracts a number; the critic in @eq-pg-values *replaces* a random future by its expectation. These are different operations. Take the first step, risky or not: moving right from $s_1$ has advantage $+4$, but the episode that follows may last 3 steps or 60. Subtracting $V(s_1)=-22.5$ from a return of $-3$ gives $+19.5$; from a return of $-60$ it gives $-37.5$. Subtracting a constant cannot remove the randomness of the later decisions. Only an estimate of $Q$ or $A$, which averages over those futures, can.
+A baseline subtracts a number; the critic in @eq-pg-values *replaces* a random future by its expectation. These are different operations. Take the first decision of an episode: moving right from $s_1$ has advantage $+4$, but the episode that follows may last 3 steps or 60. Subtracting $V(s_1)=-22.5$ from a return of $-3$ gives $+19.5$; from a return of $-60$ it gives $-37.5$. Subtracting a constant cannot remove the randomness of the later decisions. Only an estimate of $Q$ or $A$, which averages over those futures, can.
 
 #### Give the policy an evaluator
 
@@ -481,12 +481,12 @@ $$ {#eq-td}
 The critic is moved towards the target, treating the target as a constant:
 
 $$
-\mathcal L_V(\phi)=\tfrac12\big(V_\phi(s_t)-\operatorname{sg}[y_t]\big)^2,\qquad\phi\leftarrow\phi+\beta\,\delta_t\,\nabla_\phi V_\phi(s_t).
+\mathcal L_V(\phi)=\tfrac12\big(V_\phi(s_t)-\operatorname{sg}[y_t]\big)^2,\qquad\phi\leftarrow\phi+\alpha_\phi\,\delta_t\,\nabla_\phi V_\phi(s_t).
 $$ {#eq-semi-gradient}
 
-This is a **semi-gradient** update: the dependence of the target on $\phi$ is ignored on purpose. For a table of values it reduces to $V(s_t)\leftarrow V(s_t)+\beta\delta_t$.
+This is a **semi-gradient** update: the dependence of the target on $\phi$ is ignored on purpose. For a table of values it reduces to $V(s_t)\leftarrow V(s_t)+\alpha_\phi\delta_t$.
 
-In the corridor, starting from all-zero values, the first useful TD update happens on the step that reaches the goal: $V(s_3)$ moves towards $-1$. Only on a later episode can $V(s_2)$ learn from the improved $V(s_3)$, and later still $V(s_1)$ from $V(s_2)$. Monte Carlo updates all three cells at once from the observed return, but each label carries the full randomness of the episode.
+In the corridor, starting from all-zero values, a TD update learns only one step of cost at a time: it pulls $V(s)$ towards $-1$ plus the *current* estimate of the next cell, so the knowledge that the goal is about twenty steps away builds up gradually, over many updates. Monte Carlo moves each value towards the whole remaining cost at once, but each label carries the full randomness of the episode: a return of $-3$ one time, $-60$ the next.
 
 ::: {.pg-demo data-demo="values"}
 Monte Carlo and TD(0) learning of the three values from the same episodes, under the fixed policy p = 0.2.
@@ -530,8 +530,8 @@ So $\delta_t$ can replace $G_t-b(s_t)$ in the actor's update, after a single tra
   <div class="pg-ac-transition"><span class="pg-chip">s₁ · V = −22.5</span><span class="pg-ac-step">right, reward −1 →</span><span class="pg-chip">s₂ · V = −17.5</span></div>
   <div class="pg-ac-td"><span class="pg-node-kicker">TD error</span><strong>δ = r + V(s₂) − V(s₁) = −1 − 17.5 + 22.5 = +4</strong><span>the step went better than the critic expected from s₁</span></div>
   <div class="pg-ac-split">
-    <div class="pg-node pg-node-policy"><span class="pg-node-kicker">Actor · what to do</span><strong>Make “right” more likely</strong><span>θ ← θ + α · δ · (1 − p); δ is used as a fixed number</span></div>
-    <div class="pg-node pg-node-env"><span class="pg-node-kicker">Critic · what to expect</span><strong>Move V(s₁) towards −18.5</strong><span>V(s₁) ← V(s₁) + β · δ, the target −1 + V(s₂) held fixed</span></div>
+    <div class="pg-node pg-node-policy"><span class="pg-node-kicker">Actor · what to do</span><strong>Make “right” more likely</strong><span>θ ← θ + α<sub>θ</sub> · δ · (1 − p); δ is used as a fixed number</span></div>
+    <div class="pg-node pg-node-env"><span class="pg-node-kicker">Critic · what to expect</span><strong>Move V(s₁) towards −18.5</strong><span>V(s₁) ← V(s₁) + α<sub>φ</sub> · δ, the target −1 + V(s₂) held fixed</span></div>
   </div>
 </div>
 <figcaption>One transition of the corridor, two updates. With exact values the TD error equals the true advantage of moving right from s₁, +4. An imperfect critic passes its errors into δ.</figcaption>
@@ -541,7 +541,7 @@ So $\delta_t$ can replace $G_t-b(s_t)$ in the actor's update, after a single tra
 ::: {.pg-algorithm}
 [Algorithm 3]{.pg-algo-label} [One-step actor-critic]{.pg-algo-title}
 
-**Input:** policy parameters $\theta$, critic parameters $\phi$, step sizes $\alpha,\beta$, discount $\gamma$
+**Input:** policy parameters $\theta$, critic parameters $\phi$, step sizes $\alpha_\theta,\alpha_\phi$, discount $\gamma$
 
 1. **for** each episode **do**
     1. Observe the initial state $s$; $I\leftarrow1$ [running factor $\gamma^t$]{.pg-algo-comment}
@@ -549,8 +549,8 @@ So $\delta_t$ can replace $G_t-b(s_t)$ in the actor's update, after a single tra
         1. Sample $a\sim\pi_\theta(\cdot\mid s)$, take it, observe $r$ and $s'$
         2. $v'\leftarrow0$ **if** $s'$ is terminal **else** $V_\phi(s')$ [a truncation would bootstrap]{.pg-algo-comment}
         3. $\delta\leftarrow r+\gamma v'-V_\phi(s)$
-        4. $\phi\leftarrow\phi+\beta\,\delta\,\nabla_\phi V_\phi(s)$ [semi-gradient critic update]{.pg-algo-comment}
-        5. $\theta\leftarrow\theta+\alpha\,I\,\delta\,\nabla_\theta\log\pi_\theta(a\mid s)$ [$\delta$ is a constant here]{.pg-algo-comment}
+        4. $\phi\leftarrow\phi+\alpha_\phi\,\delta\,\nabla_\phi V_\phi(s)$ [semi-gradient critic update]{.pg-algo-comment}
+        5. $\theta\leftarrow\theta+\alpha_\theta\,I\,\delta\,\nabla_\theta\log\pi_\theta(a\mid s)$ [$\delta$ is a constant here]{.pg-algo-comment}
         6. $I\leftarrow\gamma I$; $s\leftarrow s'$
     3. **end while**
 2. **end for**
@@ -610,7 +610,7 @@ On a finite segment with $L$ transitions left, the last available horizon receiv
 
 #### $\gamma$ and $\lambda$ do different jobs
 
-$\gamma$ belongs to the objective: it says which rewards count. $\lambda$ belongs to the estimator: it says how far to look before trusting the critic. At $\lambda=0$, $\hat A_t=\delta_t$, the one-step estimate: low variance, biased by every critic error. At $\lambda=1$ the TD errors telescope to $G_t-V_\phi(s_t)$ for a terminated episode: the Monte Carlo estimate with a baseline, unbiased for the gradient but noisy. The n-step bias $\gamma^n\mathbb E[e_\phi(S_{t+n})\mid s_t,a_t]-e_\phi(s_t)$ shrinks as $n$ grows, while the number of random rewards included grows; GAE trades one against the other with a single knob.
+$\gamma$ belongs to the objective: it says which rewards count. $\lambda$ belongs to the estimator: it says how far to look before trusting the critic. At $\lambda=0$, $\hat A_t=\delta_t$, the one-step estimate: low variance, biased by every critic error. At $\lambda=1$ the TD errors telescope to $G_t-V_\phi(s_t)$ for a terminated episode: the Monte Carlo estimate with a baseline, unbiased for the gradient but noisy. The n-step estimate is biased by $\gamma^n\mathbb E[e_\phi(S_{t+n})\mid s_t,a_t]-e_\phi(s_t)$. As $n$ grows the critic is consulted later, with weight $\gamma^n$, and not at all once the episode has ended, while more random rewards enter the estimate; GAE trades one effect against the other with a single knob.
 
 #### Compute it backward, once
 
@@ -828,7 +828,7 @@ The direction $F^{-1}g$ is the natural policy gradient [@kakade2001]. It takes l
 ::: {.pg-algorithm}
 [Algorithm 5]{.pg-algo-label} [Trust Region Policy Optimization, practical form [@trpo2015]]{.pg-algo-title}
 
-**Input:** policy parameters $\theta_0$, critic $V_{\phi_0}$, KL budget $\kappa$, backtracking factor $\beta\in(0,1)$, maximum backtracking steps $M$
+**Input:** policy parameters $\theta_0$, critic $V_{\phi_0}$, KL budget $\kappa$, backtracking factor $\nu\in(0,1)$, maximum number of backtracking steps $J_{\rm bt}$
 
 1. **for** $k=0,1,2,\ldots$ **do**
     1. Collect a batch $\mathcal D_k$ of episodes with $\pi_{\theta_k}$
@@ -836,8 +836,8 @@ The direction $F^{-1}g$ is the natural policy gradient [@kakade2001]. It takes l
     3. $g\leftarrow\nabla_\theta\frac1{|\mathcal D_k|}\sum_t\rho_t(\theta)\hat A_t$ at $\theta=\theta_k$ [surrogate gradient]{.pg-algo-comment}
     4. Solve $Fx=g$ approximately by conjugate gradient, using Fisher-vector products $Fv$ [never form $F$]{.pg-algo-comment}
     5. $\Delta\leftarrow\sqrt{2\kappa/(x^\top Fx)}\;x$ [full natural-gradient step]{.pg-algo-comment}
-    6. **for** $j=0,1,\ldots,M$ **do**
-        1. $\theta'\leftarrow\theta_k+\beta^j\Delta$
+    6. **for** $j=0,1,\ldots,J_{\rm bt}$ **do**
+        1. $\theta'\leftarrow\theta_k+\nu^j\Delta$
         2. **if** $\overline D_{\rm KL}(\theta_k,\theta')\leq\kappa$ **and** the surrogate improves **then** $\theta_{k+1}\leftarrow\theta'$; **break**
     7. **end for** [if no step is accepted, keep $\theta_{k+1}=\theta_k$]{.pg-algo-comment}
     8. Update $\phi$ by regression on the targets $\hat R_t$
@@ -925,7 +925,7 @@ Pointwise $\ell(\rho,\hat A)\leq\rho\hat A$, so $L^{\rm CLIP}$ is a lower bound 
 
 #### Many steps on one frozen batch
 
-Collect 8 episodes at $p=0.2$, compute their advantages once with exact values, freeze them, and run 40 gradient steps on the batch objective, with and without clipping.
+Collect 8 episodes at $p=0.2$, compute their advantages once as $\hat A_t=G_t-V(s_t)$ with the exact values $V$, freeze them, and run 40 gradient steps on the batch objective, with and without clipping.
 
 ::: {.pg-demo data-demo="frozen"}
 The policy, true return and KL during 40 gradient steps on one frozen batch of 8 episodes.
@@ -961,7 +961,7 @@ where $\hat{\mathbb E}_t$ is the average over a mini-batch, $\mathcal H(\pi)=-\s
 - **Ratio in log space.** $\rho_t=\exp\big(\log\pi_\theta(a_t\mid s_t)-\log\pi_{\rm old}(a_t\mid s_t)\big)$ avoids dividing small probabilities.
 - **Advantage normalization.** $\tilde A_t=(\hat A_t-\bar A)/(s_A+10^{-8})$ over the batch rescales the actor's gradient. It is a practical heuristic: the statistics depend on the batch, so the fixed-baseline argument of [Part 2](#sec-baselines) does not cover it. Critic targets use the unnormalized $\hat R_t$.
 - **Entropy bonus.** Rewards less concentrated policies and delays premature determinism; it is not an exploration strategy.
-- **Gradient-norm clipping** rescales a parameter gradient whose norm exceeds a threshold. It is unrelated to ratio clipping, and to the optional **value clipping** of the critic loss; the three are not interchangeable.
+- **Gradient-norm clipping** rescales a parameter gradient whose norm exceeds a threshold. It is unrelated to ratio clipping and to the optional **value clipping**, which limits how far the critic's prediction may move from $V_{\rm old}$ within one batch; the three are not interchangeable.
 
 #### Diagnostics on the policy actually produced
 
@@ -980,13 +980,13 @@ Each term of the KL estimator is non-negative and its expectation under the old 
 **Input:** actor $\theta_0$, critic $\phi_0$, clip threshold $\epsilon$, epochs $K$, mini-batch size $M$, rollout length $T$, discount $\gamma$, trace $\lambda$, coefficients $c_V,c_H$, KL target $d_{\rm targ}$
 
 1. **for** $k=0,1,2,\ldots$ **do**
-    1. Run $\pi_{\theta_k}$ for $T$ steps; store $s_t,a_t,r_t$, flags, $\ell^{\rm old}_t=\log\pi_{\theta_k}(a_t\mid s_t)$ and $v_t=V_{\phi_k}(s_t)$ [nothing below changes these]{.pg-algo-comment}
+    1. Run $\pi_{\theta_k}$ for $T$ steps; store $s_t,a_t,r_t$, flags, $\omega_t=\log\pi_{\theta_k}(a_t\mid s_t)$ and $v_t=V_{\phi_k}(s_t)$ [nothing below changes these]{.pg-algo-comment}
     2. Compute $\hat A_t$ and $\hat R_t$ with GAE (Algorithm 4); normalize $\hat A_t$ to $\tilde A_t$
     3. $\theta\leftarrow\theta_k$; $\phi\leftarrow\phi_k$
     4. **for** epoch $=1,\ldots,K$ **do**
         1. Shuffle the $T$ steps and split them into mini-batches of size $M$
         2. **for** each mini-batch $\mathcal B$ **do**
-            1. $\rho_t\leftarrow\exp\big(\log\pi_\theta(a_t\mid s_t)-\ell^{\rm old}_t\big)$ for $t\in\mathcal B$ [same stored actions]{.pg-algo-comment}
+            1. $\rho_t\leftarrow\exp\big(\log\pi_\theta(a_t\mid s_t)-\omega_t\big)$ for $t\in\mathcal B$ [same stored actions]{.pg-algo-comment}
             2. $L\leftarrow\frac1{|\mathcal B|}\sum_{t\in\mathcal B}\Big[\min\big(\rho_t\tilde A_t,\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\tilde A_t\big)-c_V\big(V_\phi(s_t)-\hat R_t\big)^2+c_H\mathcal H_t\Big]$
             3. Take a gradient-ascent step on $L$ for $(\theta,\phi)$ (e.g. Adam), with gradient-norm clipping
         3. **end for**
@@ -1041,46 +1041,48 @@ The corridor isolated each mechanism with exact answers. A last test moves to a 
 </figure>
 ```
 
-Five update rules were trained, each adding one idea from the article:
+Five training configurations were compared. Each is an algorithm from the article, and each row adds one idea to the previous one:
 
-| Rule | Actor signal | Update on each batch |
-|:--|:--|:--|
-| REINFORCE | Reward-to-go $G_t$ | One gradient step |
-| Baseline | $G_t-V_\phi(s_t)$ | One gradient step |
-| TD | One-step TD error $\delta_t$ | One gradient step |
-| GAE | GAE advantages, $\lambda=0.95$ | One gradient step |
-| PPO | The **same** GAE advantages | Several clipped steps on the frozen batch |
+| Configuration | Algorithm | Advantage estimate | Update on each batch |
+|:--|:--|:--|:--|
+| REINFORCE | REINFORCE with reward-to-go | $G_t$ | One gradient step |
+| REINFORCE + baseline | REINFORCE with a learned baseline (Algorithm 2) | $G_t-V_\phi(s_t)$ | One gradient step |
+| Actor-critic, TD | Actor-critic (Algorithm 3) | $\delta_t$, i.e. GAE with $\lambda=0$ | One gradient step |
+| Actor-critic, GAE | Actor-critic, advantages from GAE (Algorithm 4) | GAE, $\lambda=0.95$ | One gradient step |
+| PPO | PPO-Clip (Algorithm 6) | The **same** GAE, $\lambda=0.95$ | Several clipped steps on the frozen batch |
 
-GAE is an advantage estimator and PPO uses it, so the GAE and PPO rows differ only in how each batch is used. Each rule ran for 6,000 interactions with three seeds, the same two-layer networks, Adam with step size $3\times10^{-4}$ and $\gamma=0.99$; PPO used four epochs of mini-batches of 64, $\epsilon=0.2$, and stopped early when the KL estimate exceeded $0.02$.
+GAE is an advantage estimator, not an algorithm, and PPO uses it too: the last two configurations differ only in how each batch is used. Each configuration ran for 6,000 interactions with three seeds, the same two-layer networks, Adam with step size $3\times10^{-4}$ and $\gamma=0.99$; PPO used four epochs of mini-batches of 64, $\epsilon=0.2$, and stopped early when the KL estimate exceeded $0.02$.
 
 {{< include figures/_cartpole.qmd >}}
 
-| Rule | Final evaluation return (mean of 3 seeds) | Seed range | Gradient steps |
+| Configuration | Final evaluation return (mean of 3 seeds) | Seed range | Gradient steps |
 |:--|--:|:--|--:|
 | REINFORCE | 34.4 | 32.0 – 37.6 | 29 |
-| Baseline | 36.7 | 32.0 – 44.4 | 29 |
-| TD | 18.9 | 16.8 – 20.2 | 12 |
-| GAE | 29.1 | 20.8 – 35.4 | 12 |
+| REINFORCE + baseline | 36.7 | 32.0 – 44.4 | 29 |
+| Actor-critic, TD | 18.9 | 16.8 – 20.2 | 12 |
+| Actor-critic, GAE | 29.1 | 20.8 – 35.4 | 12 |
 | **PPO** | **124.1** | 53.6 – 219.6 | 376 |
 
-With the same number of environment interactions, PPO ends near 124 while the other rules stay between 19 and 37. The informative comparison is GAE against PPO: same advantages, but PPO takes about 30 times more gradient steps from the same data, and clipping keeps that reuse from going wrong, as in the corridor. Three seeds and 6,000 interactions make this a pilot rather than a benchmark: the PPO range is wide, and the shaded band is a seed range, not a confidence interval.
+With the same number of environment interactions, PPO ends near 124 while the other configurations stay between 19 and 37. The informative comparison is actor-critic with GAE against PPO: same advantages, but PPO takes about 30 times more gradient steps from the same data, and clipping keeps that reuse from going wrong, as in the corridor. Three seeds and 6,000 interactions make this a pilot rather than a benchmark: the PPO range is wide, and the shaded band is a seed range, not a confidence interval.
 
 ### What PPO solves and what remains {#sec-limitations}
 
-PPO combines a lower-variance advantage estimator, limited reuse of recent data, and a first-order objective that removes the incentive for large favourable moves. Each part answers a specific failure seen in the corridor. None removes the need for informative experience.
+PPO combines an advantage estimator with lower variance (GAE), limited reuse of recent data, and a first-order objective that removes the incentive for large favourable moves. Each part answers a specific failure seen in the corridor. None removes the need for informative experience.
 
 Sparse rewards can leave both actor and critic without a signal. Entropy keeps the policy random but is not an exploration strategy. An inaccurate critic biases bootstrapped advantages. Large step sizes, many epochs, badly scaled rewards or small batches can still cause instability. PPO-Clip has no general monotonic-improvement guarantee.
 
-| Method | Main change | Problem addressed | Limitation carried forward | Seen in the corridor |
+The ideas of the article are of four kinds: **algorithms** (complete training procedures), **variance-reduction techniques** that any of them can use, an **advantage estimator**, and an **objective** for reusing data.
+
+| Idea | Kind | Problem addressed | Limitation carried forward | Seen in the corridor |
 |:--|:--|:--|:--|:--|
-| REINFORCE | Return-weighted score | Differentiate sampled behaviour | High variance | About half the one-episode estimates have the wrong sign |
-| Reward-to-go | Drop past rewards | Causal credit | Noisy future returns | Variance divided by 2.7 |
-| Baseline | Subtract an action-independent level | Common reward level | Future randomness remains | Variance divided by 2.3 more |
-| Actor-critic | Bootstrap from a critic | Delay and target variance | Bias from next-state errors | An error on V(s₂) shifts two advantages by ±6 |
-| GAE | Mix horizons with λ | Bias–variance trade-off | Depends on the critic | Best λ moves with the critic's error |
-| Surrogate | Freeze visits; correct actions | Reuse old data | Wrong away from the old policy | Predicts +14.9 where the truth is −11.7 |
-| TRPO | KL-constrained natural step | Size of behavioural change | Second-order solver | κ decides whether the step overshoots |
-| PPO-Clip | Asymmetric clipped surrogate | Remove favourable incentives beyond 1 ± ε | No hard constraint | Reuse without collapse |
+| REINFORCE | Algorithm | Estimate the gradient from sampled episodes | High variance | About half the one-episode estimates have the wrong sign |
+| Reward-to-go | Variance reduction | Past rewards add noise | Future randomness remains | Variance divided by 2.7 |
+| Baseline | Variance reduction | Common reward level | Future randomness remains | Variance divided by a further 2.3 |
+| One-step actor-critic | Algorithm | Learn from single transitions | Bias from the critic's next-state errors | An error on V(s₂) shifts two advantages by ±6 |
+| GAE | Advantage estimator | Choose between bias and variance | Best λ depends on the critic | Best λ moves with the critic's error |
+| Frozen-visit surrogate | Objective | Reuse data from the old policy | Wrong far from the old policy | Predicts +14.9 where the truth is −11.7 |
+| TRPO | Algorithm | Limit the change of behaviour (KL) | Second-order solver | κ decides whether the step overshoots |
+| PPO-Clip | Algorithm | Reuse a batch for several epochs without large moves | No hard constraint on the policy | Reuse without collapse |
 
 #### Five objects to keep apart in language-model training
 

@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RULES = [('reinforce', 'REINFORCE', 'var(--pg-muted)', '6 4'), ('baseline', 'Baseline', 'var(--pg-ochre)', '6 4'),
-         ('td', 'TD', 'var(--pg-purple)', '2 4'), ('gae', 'GAE', 'var(--pg-teal)', ''), ('ppo', 'PPO', 'var(--pg-blue)', '')]
+RULES = [('reinforce', 'REINFORCE', 'var(--pg-muted)', '7 4'), ('baseline', 'REINFORCE + baseline', 'var(--pg-muted)', '2 4'),
+         ('td', 'Actor-critic, TD', 'var(--pg-muted)', '12 4 2 4'), ('gae', 'Actor-critic, GAE', 'var(--pg-ink)', ''), ('ppo', 'PPO', 'var(--pg-blue)', '')]
 W, H, L, R, T, B = 600, 340, 64, 566, 44, 282
 XMAX, YMAX = 6000, 250
 X = lambda x: L + x / XMAX * (R - L)
@@ -23,7 +23,7 @@ def carried(run):
     return [max((e for e in ev if e['interactions'] <= g), key=lambda e: e['interactions'])['mean_return'] for g in grid]
 
 
-svg = [f'<svg class="pg-plot" viewBox="0 0 {W} {H}" role="img" aria-label="Mean evaluation return against training interactions on CartPole for five update rules; PPO ends near 124, the others between 19 and 37.">']
+svg = [f'<svg class="pg-plot" viewBox="0 0 {W} {H}" role="img" aria-label="Mean evaluation return against training interactions on CartPole for five training configurations; PPO ends near 124, the others between 19 and 37.">']
 for y in range(0, YMAX + 1, 50):
     svg.append(f'<path class="grid{" zero" if y == 0 else ""}" d="M{L} {Y(y):.1f}H{R}"/><text class="tick" x="{L-8}" y="{Y(y)+5:.1f}" text-anchor="end">{y}</text>')
 for x in range(0, XMAX + 1, 1000):
@@ -47,6 +47,6 @@ svg.append(f'<text class="axis-label" x="{L}" y="{T-22}">Mean evaluation return<
 items = ''.join(f'<span><svg width="26" height="12" aria-hidden="true"><path d="M2 6H24" stroke="{c}" stroke-width="3" {f"stroke-dasharray=\"{d}\"" if d else ""}/></svg>{n}</span>' for n, c, d, _ in legend)
 html = ('```{=html}\n<figure class="pg-fig" id="fig-cartpole">\n<div class="pg-chart">' + ''.join(svg) + '</div>\n'
         f'<div class="pg-legend">{items}</div>\n'
-        '<figcaption>CartPole pilot: mean evaluation return of five update rules over three seeds, each on 6,000 training interactions.</figcaption>\n</figure>\n```\n')
+        '<figcaption>CartPole pilot: mean evaluation return of the five training configurations over three seeds, each on 6,000 training interactions.</figcaption>\n</figure>\n```\n')
 (ROOT / 'figures/_cartpole.qmd').write_text(html, encoding='utf-8')
 print('wrote figures/_cartpole.qmd')

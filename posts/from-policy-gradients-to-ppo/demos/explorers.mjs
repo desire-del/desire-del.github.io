@@ -2,8 +2,9 @@
 import {mean, random} from './math.mjs';
 import {P0, THETA0, P_STAR, STATES, sigmoid, logit, exact, sampleBatch, sampleEpisode, reinforceSample, reinforceBatch, gae, learnValues, logWeight, surrogate, trustStep, frozenOptimize, train} from '../implementations/corridor.mjs';
 
-// Colour roles shared by every demonstration: exact answer, naive rule, corrected rule, reference rule.
-const C = {exact: 'var(--pg-green)', naive: 'var(--pg-red)', fixed: 'var(--pg-blue)', ref: 'var(--pg-ochre)', muted: 'var(--pg-muted)', right: 'var(--pg-blue)', left: 'var(--pg-ochre)'};
+// Colour roles: one accent (blue) for the method being explained, red for naive or failing rules,
+// dark ink for exact answers, grey for references.
+const C = {exact: 'var(--pg-ink)', naive: 'var(--pg-red)', fixed: 'var(--pg-blue)', ref: 'var(--pg-muted)', muted: 'var(--pg-muted)', right: 'var(--pg-blue)', left: 'var(--pg-muted)'};
 const fmt = x => Number.isFinite(x) ? Number(x.toFixed(3)).toString() : 'not defined';
 const f1 = x => Number.isFinite(x) ? x.toFixed(1) : 'not defined';
 const range = (name, label, min, max, step, value) => ({name, label, min, max, step, value});
@@ -68,7 +69,7 @@ function corridor(p, {values, visits = true, trace} = {}) {
   svg += `<defs><marker id="pg-head-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="${C.right}"/></marker><marker id="pg-head-l" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="${C.left}"/></marker></defs>`;
   for (const [s, x] of cells) {
     const goal = s === 'G', n = goal ? 0 : e.visits[s];
-    const fill = goal ? 'color-mix(in srgb,var(--pg-green) 20%,var(--bs-body-bg))' : visits ? `color-mix(in srgb,var(--pg-purple) ${Math.round(5 + 35 * n / maxN)}%,var(--bs-body-bg))` : 'var(--bs-body-bg)';
+    const fill = goal ? 'color-mix(in srgb,var(--pg-ink) 10%,var(--bs-body-bg))' : visits ? `color-mix(in srgb,var(--pg-blue) ${Math.round(4 + 30 * n / maxN)}%,var(--bs-body-bg))` : 'var(--bs-body-bg)';
     svg += `<rect class="cell" x="${x}" y="62" width="110" height="86" rx="12" fill="${fill}"/>`;
     svg += `<text class="cell-label" x="${x + 55}" y="100" text-anchor="middle">${goal ? 'Goal' : `s<tspan font-size="70%" dy="5">${s[1]}</tspan>`}</text>`;
     if (!goal) svg += `<text class="cell-note" x="${x + 55}" y="130" text-anchor="middle">${values ? `V = ${f1(values[s])}` : visits ? `${f1(n)} visits` : ''}</text>`;
@@ -151,7 +152,7 @@ export const demonstrations = {
   values: {
     title: 'Learn the values of the three cells', try: 'Press “Next episode” a few times, then jump to 200 episodes and change α.',
     controls: [range('episodes', 'Episodes observed', 0, 200, 1, 10), range('alpha', 'Step size α', 0.02, 0.3, 0.02, 0.1)], next: 'episodes',
-    notice: 'Monte Carlo moves each value towards the return actually observed. TD moves it towards −1 plus the current estimate of the next cell, so information spreads backward from the goal one step at a time. A large α keeps both estimates jittering.',
+    notice: 'Monte Carlo moves each value towards the return actually observed. TD moves it towards −1 plus the current estimate of the next cell, so the remaining cost builds up one step at a time: TD is slower to get going but much less jumpy. A large α keeps both estimates jittering.',
     render(c) {
       const h = learnValues(P0, c.episodes, 7, c.alpha), last = h.at(-1), V = exact(P0).V;
       return corridor(P0, {values: last.td, visits: false}) + plot([line('Monte Carlo V(s₁)', h.map(x => [x.episode, x.mc.s1]), C.naive, true), line('TD(0) V(s₁)', h.map(x => [x.episode, x.td.s1]), C.fixed)], 'Episodes observed', 'Estimate of V(s₁)', {yscale: niceScale(-35, 0, 7), xscale: niceScale(0, Math.max(10, c.episodes), 5),
