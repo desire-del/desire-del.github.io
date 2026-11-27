@@ -4,8 +4,27 @@
     {
       "name": "cs336-page",
       "runtimeExecutable": "quarto",
-      "runtimeArgs": ["preview", "projects/cs336-assignment-1/index.qmd", "--no-browser", "--port", "4317", "-M", "draft:false"],
+      "runtimeArgs": [
+        "preview",
+        "projects/cs336-assignment-1/index.qmd",
+        "--no-browser",
+        "--port",
+        "4317",
+        "-M",
+        "draft:false"
+      ],
       "port": 4317
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "quarto",
+      "runtimeArgs": [
+        "preview",
+        "--no-browser",
+        "--port",
+        "4318"
+      ],
+      "port": 4318
     }
   ]
 }

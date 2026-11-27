@@ -1,21 +1,21 @@
 /*-- scss:defaults --*/
-// Near-white paper, dark ink, one blue accent (the logo's blue).
-$body-bg: #fbfbfa;
-$body-color: #26282c;
-$link-color: #2f5f98;
-$link-hover-color: #1e4473;
-$border-color: #e5e4e0;
-$navbar-bg: #fbfbfa;
-$navbar-fg: #3c3f45;
-$navbar-hl: #2f5f98;
-$footer-bg: #fbfbfa;
-$footer-fg: #6b6e75;
-$input-bg: #ffffff;
-$input-color: #26282c;
-$input-border-color: #dcdbd6;
-$input-placeholder-color: #85878d;
-$input-focus-border-color: #2f5f98;
+// Warm paper, deep ink, one blue accent (the logo's blue).
+$body-bg: #f7f5f0;
+$body-color: #24221f;
+$link-color: #2a56a0;
+$link-hover-color: #1b3d78;
+$border-color: #e3dfd5;
+$navbar-bg: #f7f5f0;
+$navbar-fg: #3a3733;
+$navbar-hl: #2a56a0;
+$footer-bg: #f7f5f0;
+$footer-fg: #6f6a62;
+$input-bg: #fffdf8;
+$input-color: #24221f;
+$input-border-color: #dcd7cb;
+$input-placeholder-color: #8a857b;
+$input-focus-border-color: #2a56a0;
 $font-family-sans-serif: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 $font-family-monospace: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-$headings-font-weight: 650;
-$code-color: #3d5a80;
+$headings-font-weight: 600;
+$code-color: #34507a;
