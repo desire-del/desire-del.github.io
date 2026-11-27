@@ -129,6 +129,7 @@ body.quarto-dark #quarto-header .quarto-color-scheme-toggle .bi::before { conten
 .topic-links a:hover, .topics-page .category:is(:hover, [aria-pressed="true"]) { color: var(--accent); border-color: var(--accent); background: var(--accent-wash); }
 .topics-page #topic-controls { margin-bottom: 1.5rem; }
 .topics-empty { font-size: .9rem; color: var(--muted); }
+.projects-page .article-preview .listing-categories { display: none; }
 
 /* Hidden helpers used by the home page and topics page. */
 .editorial-page #quarto-margin-sidebar[hidden],

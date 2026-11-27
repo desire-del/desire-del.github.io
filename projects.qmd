@@ -1,21 +1,26 @@
 ---
 title: "Projects"
 description: "Systems, prototypes, and experiments: what I set out to build and what I learn along the way."
+listing:
+  id: projects
+  # Each project lives in projects/<slug>/index.qmd; drafts stay out of the list.
+  contents: "projects/*/index.qmd"
+  exclude:
+    draft: true
+  sort: "date desc"
+  template: article-preview.ejs
+  fields: [title, description, date, reading-time]
+  date-format: "MMM D, YYYY"
+  categories: false
+  sort-ui: false
+  filter-ui: false
 page-layout: article
 title-block-banner: false
-body-classes: editorial-page
+# projects-page hides category links: the Topics page only indexes posts, so they would come up empty.
+body-classes: "editorial-page projects-page"
 ---
 
-No project write-ups have been published here yet.
+Each write-up brings together the problem, the approach, the experiments and what I learned, with links to the code and related articles.
 
-As projects are documented, each entry will bring together the problem, technologies, approach, experiments, and results where available, with links to the code and related articles.
-
-In the meantime, [explore my writing](writing.qmd).
-
-<!-- Add verified project entries below as concise sections:
-## Actual project title
-Short technical description and technologies.
-Problem, approach, experiments, and observed results.
-Repository link and related writing.
-Do not publish this scaffold as a placeholder entry.
--->
+::: {#projects}
+:::
