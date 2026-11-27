@@ -4,7 +4,7 @@ subtitle: "My work on Assignment 1 of Stanford CS336: a byte-level BPE tokenizer
 description: "A living project write-up of CS336 Assignment 1. Part 1 explains byte-level BPE: the algorithm, pre-tokenization, parallel counting on gigabyte files, and how my implementation works."
 author: "SOUSSOU Koffi Désiré"
 date: 2026-11-27
-draft: true
+draft: false
 categories: [Language models, Tokenization, From scratch]
 toc: true
 toc-depth: 3
