@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Systems, prototypes, and experiments: what I set out to build and what I learn along the way.">
+<meta name="description" content="Systems I build to understand how they work. Each write-up covers the problem, the approach, the experiments and what I learned, with a link to the code.">
 
 <title>Projects – soussou.</title>
 <style>
@@ -91,9 +91,9 @@ ul.task-list li input[type="checkbox"] {
     }
 
     const options = {
-      valueNames: ['listing-title','listing-description','listing-date','listing-reading-time',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-date-sort'] },{ data: ['listing-date-modified-sort'] },{ data: ['listing-file-modified-sort'] },{ data: ['listing-reading-time-sort'] },{ data: ['listing-word-count-sort'] }],
+      valueNames: ['listing-title','listing-description','listing-date','listing-reading-time','listing-status','listing-code',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-date-sort'] },{ data: ['listing-date-modified-sort'] },{ data: ['listing-file-modified-sort'] },{ data: ['listing-reading-time-sort'] },{ data: ['listing-word-count-sort'] }],
       
-      searchColumns: ["listing-project","listing-website","listing-format","listing-engines","listing-language","listing-draft-mode","listing-title","listing-subtitle","listing-description","listing-author","listing-date","listing-draft","listing-categories","listing-toc","listing-toc-depth","listing-number-sections","listing-title-block-banner","listing-body-classes","listing-resources","listing-path","listing-outputHref","listing-date-modified","listing-filename","listing-file-modified","listing-reading-time","listing-word-count"],
+      searchColumns: ["listing-project","listing-website","listing-format","listing-engines","listing-language","listing-draft-mode","listing-title","listing-subtitle","listing-description","listing-author","listing-date","listing-draft","listing-status","listing-code","listing-categories","listing-image","listing-image-alt","listing-toc","listing-toc-depth","listing-number-sections","listing-title-block-banner","listing-body-classes","listing-resources","listing-path","listing-outputHref","listing-date-modified","listing-filename","listing-file-modified","listing-reading-time","listing-word-count"],
     };
 
     window['quarto-listings'] = window['quarto-listings'] || {};
@@ -142,6 +142,20 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
+<meta property="og:title" content="Projects – soussou.">
+<meta property="og:description" content="Systems I build to understand how they work. Each write-up covers the problem, the approach, the experiments and what I learned, with a link to the code.">
+<meta property="og:image" content="https://desire-del.github.io/assets/social-card.png">
+<meta property="og:site_name" content="soussou.">
+<meta property="og:image:alt" content="soussou.: Ideas, experiments, and things I'm learning.">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Projects – soussou.">
+<meta name="twitter:description" content="Systems I build to understand how they work. Each write-up covers the problem, the approach, the experiments and what I learned, with a link to the code.">
+<meta name="twitter:image" content="https://desire-del.github.io/assets/social-card.png">
+<meta name="twitter:image:alt" content="soussou.: Ideas, experiments, and things I'm learning.">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-fixed editorial-page projects-page fullcontent quarto-light"><script id="quarto-html-before-body" type="application/javascript">
@@ -367,7 +381,7 @@ window.Quarto = {
 
 <div>
   <div class="description">
-    Systems, prototypes, and experiments: what I set out to build and what I learn along the way.
+    Systems I build to understand how they work. Each write-up covers the problem, the approach, the experiments and what I learned, with a link to the code.
   </div>
 </div>
 
@@ -384,10 +398,9 @@ window.Quarto = {
 </header>
 
 
-<p>Each write-up brings together the problem, the approach, the experiments and what I learned, with links to the code and related articles.</p>
 <div id="listing-projects" class="quarto-listing quarto-listing-container-custom">
 <div class="list article-previews">
-<div class="article-preview" data-index="0" data-categories="TGFuZ3VhZ2UlMjBtb2RlbHMlMkNUb2tlbml6YXRpb24lMkNGcm9tJTIwc2NyYXRjaA==" data-listing-date-sort="1795734000000" data-listing-file-modified-sort="1796541268054" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="15" data-listing-word-count-sort="2998">
+<div class="article-preview" data-index="0" data-categories="TGFuZ3VhZ2UlMjBtb2RlbHMlMkNUb2tlbml6YXRpb24lMkNGcm9tJTIwc2NyYXRjaA==" data-listing-date-sort="1795734000000" data-listing-file-modified-sort="1796572847451" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="15" data-listing-word-count-sort="2998">
 <div class="preview-top">
 <span class="listing-date">Nov 27, 2026</span>
 <span class="listing-reading-time">15 min read</span>
@@ -396,6 +409,10 @@ window.Quarto = {
 <h3 class="listing-title no-anchor" data-anchor-id="building-a-language-model-from-scratch"><a href="./projects/cs336-assignment-1/index.html">Building a Language Model from Scratch</a></h3>
 <div class="listing-description">
 <p>A living project write-up of CS336 Assignment 1. Part 1 explains byte-level BPE: the algorithm, pre-tokenization, parallel counting on gigabyte files, and how my implementation works.</p>
+</div>
+<div class="listing-project">
+<span class="listing-status">In progress · Part 1 of 4 done</span>
+<a class="listing-code" href="https://github.com/desire-del/llm-from-scratch">Code <span aria-hidden="true">→</span></a>
 </div>
 <div class="listing-categories">
 <a class="listing-category" href="topics.html#category=Language%20models">Language models</a><a class="listing-category" href="topics.html#category=Tokenization">Tokenization</a><a class="listing-category" href="topics.html#category=From%20scratch">From scratch</a>
@@ -412,7 +429,7 @@ window.Quarto = {
 </main> <!-- /main -->
 <script>
 
-// Table of contents: short labels and full-title tooltips.
+// Table of contents: short labels, full-title tooltips, and a folding copy for narrow screens.
 
 // A heading written as  ## A long title {toc-label="Short"}  shows "Short" in the TOC.
 
@@ -431,6 +448,56 @@ document.addEventListener("DOMContentLoaded", () => {
     if (label) link.textContent = label;
 
   });
+
+
+
+  // Quarto hides the margin rail below 992px. Under the title, a "Contents" box lists the
+
+  // top-level sections instead (and their sub-sections when there are fewer than three);
+
+  // styles.css shows it on narrow screens only.
+
+  const header = document.querySelector("main.content #title-block-header");
+
+  const top = document.querySelectorAll("#TOC > ul > li > a.nav-link");
+
+  const sections = top.length >= 3 ? top : document.querySelectorAll("#TOC a.nav-link");
+
+  if (!header || sections.length < 3) return;
+
+  const box = document.createElement("details");
+
+  box.className = "toc-mobile";
+
+  const summary = document.createElement("summary");
+
+  summary.textContent = "Contents";
+
+  const list = document.createElement("ol");
+
+  sections.forEach((section) => {
+
+    const item = document.createElement("li");
+
+    const link = document.createElement("a");
+
+    link.href = section.getAttribute("href");
+
+    link.textContent = section.textContent.trim();
+
+    link.addEventListener("click", () => { box.open = false; });
+
+    if (section.closest("ul ul")) item.className = "toc-sub";
+
+    item.append(link);
+
+    list.append(item);
+
+  });
+
+  box.append(summary, list);
+
+  header.after(box);
 
 });
 
@@ -499,6 +566,122 @@ document.addEventListener("DOMContentLoaded", () => {
   const observer = new ResizeObserver(update);
 
   boxes.forEach((box) => { observer.observe(box); observer.observe(box.firstElementChild); });
+
+});
+
+</script>
+
+<script>
+
+// End of an article: the newer and older articles, the archive and the RSS feed.
+
+// The order, titles and descriptions come from the Writing page, which lists every published
+
+// article newest first, so nothing has to be kept up to date by hand.
+
+document.addEventListener("DOMContentLoaded", async () => {
+
+  const main = document.querySelector("main.content");
+
+  if (!main || !document.body.classList.contains("journal-post") || !location.pathname.includes("/posts/")) return;
+
+  const root = new URL(document.querySelector('meta[name="quarto:offset"]')?.content || "../../", location.href);
+
+  const page = (path) => new URL(path, root).href;
+
+  const clean = (url) => new URL(url, location.href).pathname.replace(/index\.html$/, "");
+
+
+
+  const nav = document.createElement("nav");
+
+  nav.className = "read-next";
+
+  nav.setAttribute("aria-label", "More articles");
+
+  const follow = document.createElement("p");
+
+  follow.className = "read-next-follow";
+
+  const archive = Object.assign(document.createElement("a"), { href: page("writing.html"), textContent: "All articles" });
+
+  const feed = Object.assign(document.createElement("a"), { href: page("index.xml"), textContent: "RSS" });
+
+  follow.append(archive, " · New articles by ", feed, ".");
+
+
+
+  try {
+
+    const response = await fetch(page("writing.html"));
+
+    if (response.ok) {
+
+      const writing = new DOMParser().parseFromString(await response.text(), "text/html");
+
+      const posts = [...writing.querySelectorAll(".article-preview")].map((row) => {
+
+        const link = row.querySelector(".listing-title a");
+
+        return link && {
+
+          href: new URL(link.getAttribute("href"), page("writing.html")).href,
+
+          title: link.textContent.trim(),
+
+          description: row.querySelector(".listing-description")?.textContent.trim() || "",
+
+        };
+
+      }).filter(Boolean);
+
+      const here = posts.findIndex((post) => clean(post.href) === clean(location.href));
+
+      if (here !== -1) {
+
+        const links = document.createElement("div");
+
+        links.className = "read-next-links";
+
+        [[posts[here - 1], "Newer", "newer"], [posts[here + 1], "Older", "older"]].forEach(([post, label, kind]) => {
+
+          if (!post) return;
+
+          const card = Object.assign(document.createElement("a"), { href: post.href, className: "read-next-card " + kind });
+
+          const parts = [["read-next-dir", label], ["read-next-title", post.title], ["read-next-desc", post.description]];
+
+          parts.forEach(([className, text]) => {
+
+            if (text) card.append(Object.assign(document.createElement("span"), { className, textContent: text }));
+
+          });
+
+          links.append(card);
+
+        });
+
+        if (links.children.length) {
+
+          const heading = Object.assign(document.createElement("p"), { className: "read-next-label", textContent: "Keep reading" });
+
+          nav.append(heading, links);
+
+        }
+
+      }
+
+    }
+
+  } catch (error) {
+
+    // Offline or blocked: the archive and RSS links below still work.
+
+  }
+
+  nav.append(follow);
+
+  main.append(nav);
 
 });
 
@@ -928,28 +1111,25 @@ document.addEventListener("DOMContentLoaded", () => {
     </div>
     <div class="nav-footer-right">
       <ul class="footer-items list-unstyled">
-    <li class="nav-item compact">
+    <li class="nav-item">
     <a class="nav-link" href="https://github.com/desire-del">
-      <i class="bi bi-github" role="img" aria-label="GitHub">
-</i> 
-    </a>
+<p>GitHub</p>
+</a>
   </li>  
-    <li class="nav-item compact">
+    <li class="nav-item">
     <a class="nav-link" href="https://www.linkedin.com/in/desiresoussou">
-      <i class="bi bi-linkedin" role="img" aria-label="LinkedIn">
-</i> 
-    </a>
+<p>LinkedIn</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="https://huggingface.co/autodidacte228">
 <p>Hugging Face</p>
 </a>
   </li>  
-    <li class="nav-item compact">
+    <li class="nav-item">
     <a class="nav-link" href="./index.xml">
-      <i class="bi bi-rss" role="img" aria-label="RSS feed">
-</i> 
-    </a>
+<p>RSS</p>
+</a>
   </li>  
 </ul>
     </div>

@@ -8,7 +8,14 @@
 <title>soussou.</title>
 <link>https://desire-del.github.io/</link>
 <atom:link href="https://desire-del.github.io/index.xml" rel="self" type="application/rss+xml"/>
-<description>I write about concepts I&#39;m exploring, systems I&#39;m building, and questions I find interesting. Much of my work revolves around artificial intelligence, mathematics, and computing, but my curiosity extends beyond any single field.</description>
+<description>I explain machine learning methods from scratch. Each article follows one small problem from start to finish: the derivation step by step, an experiment to test it, and code you can run.</description>
+<image>
+<url>https://desire-del.github.io/assets/social-card.png</url>
+<title>soussou.</title>
+<link>https://desire-del.github.io/</link>
+<height>76</height>
+<width>144</width>
+</image>
 <generator>quarto-1.10.19</generator>
 <lastBuildDate>Mon, 30 Nov 2026 23:00:00 GMT</lastBuildDate>
 <item>
@@ -1271,8 +1278,8 @@ font-style: inherit;">in</span> calib_loader:</span>
 <h3 class="anchored" data-anchor-id="cheat-sheet">Cheat sheet</h3>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 50%">
-<col style="width: 50%">
+<col style="width: 25%">
+<col style="width: 75%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -1334,6 +1341,7 @@ Qualcomm Innovation Center. 2026. <em><span>AIMET</span>: <span>AI</span> Model 
 <p>Changelog</p>
 <ul>
 <li><span class="date">2026-12-01</span> First version.</li>
+<li><span class="date">2026-12-06</span> The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. Each cheat-sheet formula fits on one line. The article ends with links to the other articles and the RSS feed.</li>
 </ul>
 </div>
 
@@ -1346,6 +1354,7 @@ Qualcomm Innovation Center. 2026. <em><span>AIMET</span>: <span>AI</span> Model 
   <category>PyTorch</category>
   <guid>https://desire-del.github.io/posts/adaround-quantization/</guid>
   <pubDate>Mon, 30 Nov 2026 23:00:00 GMT</pubDate>
+  <media:content url="https://desire-del.github.io/posts/adaround-quantization/social-card.png" medium="image" type="image/png" height="76" width="144"/>
 </item>
 <item>
   <title>From Policy Gradients to PPO</title>
@@ -2635,6 +2644,7 @@ Technical conditions for general state spaces
 <li><span class="date">2026-11-26</span> Rebuilt the article around Sutton and Barto’s short corridor.</li>
 <li><span class="date">2026-11-27</span> Tightened the terminology and reduced the colour palette; showed the corridor problem and matched it to Sutton and Barto’s Example 13.1.</li>
 <li><span class="date">2026-12-01</span> The table of contents now stays beside the article while reading, as a minimal rail with one line per section.</li>
+<li><span class="date">2026-12-06</span> The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed.</li>
 </ul>
 </div>
 
@@ -2647,6 +2657,7 @@ Technical conditions for general state spaces
   <category>Post-training</category>
   <guid>https://desire-del.github.io/posts/from-policy-gradients-to-ppo/</guid>
   <pubDate>Tue, 24 Nov 2026 23:00:00 GMT</pubDate>
+  <media:content url="https://desire-del.github.io/posts/from-policy-gradients-to-ppo/social-card.png" medium="image" type="image/png" height="76" width="144"/>
 </item>
 <item>
   <title>Instruction Fine-Tuning, Step by Step with Qwen</title>
@@ -3151,6 +3162,7 @@ Zhou, Jeffrey, Tianjian Lu, Swaroop Mishra, et al. 2023. <em><span class="nocase
 <li><span class="date">2026-11-08</span> Revised (details not recorded).</li>
 <li><span class="date">2026-12-01</span> Code blocks now use a monospace font and the site-wide syntax theme, in light and dark modes.</li>
 <li><span class="date">2026-12-01</span> The table of contents now stays beside the article while reading, as a minimal rail with one line per section.</li>
+<li><span class="date">2026-12-06</span> Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed.</li>
 </ul>
 </div>
 
@@ -3163,6 +3175,7 @@ Zhou, Jeffrey, Tianjian Lu, Swaroop Mishra, et al. 2023. <em><span class="nocase
   <category>Instruction tuning</category>
   <guid>https://desire-del.github.io/posts/instruction-fine-tuning/</guid>
   <pubDate>Fri, 06 Nov 2026 23:00:00 GMT</pubDate>
+  <media:content url="https://desire-del.github.io/posts/instruction-fine-tuning/social-card.png" medium="image" type="image/png" height="76" width="144"/>
 </item>
 </channel>
 </rss>

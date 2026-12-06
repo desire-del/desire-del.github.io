@@ -93,7 +93,7 @@ ul.task-list li input[type="checkbox"] {
     const options = {
       valueNames: ['listing-title','listing-description','listing-date','listing-reading-time','listing-categories',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-date-sort'] },{ data: ['listing-date-modified-sort'] },{ data: ['listing-file-modified-sort'] },{ data: ['listing-reading-time-sort'] },{ data: ['listing-word-count-sort'] }],
       
-      searchColumns: ["listing-project","listing-website","listing-format","listing-engines","listing-language","listing-draft-mode","listing-freeze","listing-title-block-banner","listing-title-block-style","listing-date-format","listing-body-classes","listing-title","listing-subtitle","listing-description","listing-author","listing-date","listing-draft","listing-categories","listing-toc","listing-toc-depth","listing-bibliography","listing-link-citations","listing-execute","listing-path","listing-outputHref","listing-date-modified","listing-filename","listing-file-modified","listing-reading-time","listing-word-count","listing-number-sections","listing-csl","listing-citations-hover","listing-resources"],
+      searchColumns: ["listing-project","listing-website","listing-format","listing-engines","listing-language","listing-draft-mode","listing-freeze","listing-title-block-banner","listing-title-block-style","listing-date-format","listing-body-classes","listing-title","listing-subtitle","listing-description","listing-author","listing-date","listing-draft","listing-featured","listing-categories","listing-image","listing-image-alt","listing-toc","listing-toc-depth","listing-bibliography","listing-link-citations","listing-execute","listing-path","listing-outputHref","listing-date-modified","listing-filename","listing-file-modified","listing-reading-time","listing-word-count","listing-number-sections","listing-csl","listing-citations-hover","listing-resources"],
     };
 
     window['quarto-listings'] = window['quarto-listings'] || {};
@@ -142,6 +142,20 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
+<meta property="og:title" content="Topics – soussou.">
+<meta property="og:description" content="Explore published writing by subject.">
+<meta property="og:image" content="https://desire-del.github.io/assets/social-card.png">
+<meta property="og:site_name" content="soussou.">
+<meta property="og:image:alt" content="soussou.: Ideas, experiments, and things I'm learning.">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Topics – soussou.">
+<meta name="twitter:description" content="Explore published writing by subject.">
+<meta name="twitter:image" content="https://desire-del.github.io/assets/social-card.png">
+<meta name="twitter:image:alt" content="soussou.: Ideas, experiments, and things I'm learning.">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-fixed editorial-page topics-page quarto-light"><script id="quarto-html-before-body" type="application/javascript">
@@ -357,7 +371,7 @@ window.Quarto = {
 <!-- margin-sidebar -->
     <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
         
-    <h5 class="quarto-listing-category-title">Categories</h5><div class="quarto-listing-category category-unnumbered"><div class="category" data-category="SW5zdHJ1Y3Rpb24lMjB0dW5pbmc=">Instruction tuning</div><div class="category" data-category="TExNcw==">LLMs</div><div class="category" data-category="TW9kZWwlMjBjb21wcmVzc2lvbg==">Model compression</div><div class="category" data-category="T3B0aW1pemF0aW9u">Optimization</div><div class="category" data-category="UG9zdC10cmFpbmluZw==">Post-training</div><div class="category" data-category="UHlUb3JjaA==">PyTorch</div><div class="category" data-category="UXVhbnRpemF0aW9u">Quantization</div><div class="category" data-category="UmVpbmZvcmNlbWVudCUyMGxlYXJuaW5n">Reinforcement learning</div></div></div>
+    <h5 class="quarto-listing-category-title">Categories</h5><div class="quarto-listing-category category-default"><div class="category" data-category="">All <span class="quarto-category-count">(3)</span></div><div class="category" data-category="SW5zdHJ1Y3Rpb24lMjB0dW5pbmc=">Instruction tuning <span class="quarto-category-count">(1)</span></div><div class="category" data-category="TExNcw==">LLMs <span class="quarto-category-count">(1)</span></div><div class="category" data-category="TW9kZWwlMjBjb21wcmVzc2lvbg==">Model compression <span class="quarto-category-count">(1)</span></div><div class="category" data-category="T3B0aW1pemF0aW9u">Optimization <span class="quarto-category-count">(1)</span></div><div class="category" data-category="UG9zdC10cmFpbmluZw==">Post-training <span class="quarto-category-count">(2)</span></div><div class="category" data-category="UHlUb3JjaA==">PyTorch <span class="quarto-category-count">(1)</span></div><div class="category" data-category="UXVhbnRpemF0aW9u">Quantization <span class="quarto-category-count">(1)</span></div><div class="category" data-category="UmVpbmZvcmNlbWVudCUyMGxlYXJuaW5n">Reinforcement learning <span class="quarto-category-count">(1)</span></div></div></div>
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
@@ -390,17 +404,11 @@ window.Quarto = {
 <nav id="topic-controls" aria-label="Filter writing by topic" hidden=""></nav>
 <p class="topics-empty">No editorial topics have been added yet. Published writing is listed below; categories will appear as articles are tagged.</p>
 <div id="listing-topics" class="quarto-listing quarto-listing-container-custom">
-<div class="listing-actions-group">
-    <div class="input-group input-group-sm quarto-listing-filter">
-      <span class="input-group-text"><i class="bi bi-search"></i></span>
-      <input type="text" class="search form-control" placeholder="Filter">
-    </div>
-</div>
 <div class="list article-previews">
-<div class="article-preview" data-index="0" data-categories="UXVhbnRpemF0aW9uJTJDTW9kZWwlMjBjb21wcmVzc2lvbiUyQ1B5VG9yY2g=" data-listing-date-sort="1796079600000" data-listing-file-modified-sort="1796541268022" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="34" data-listing-word-count-sort="6763">
+<div class="article-preview" data-index="0" data-categories="UXVhbnRpemF0aW9uJTJDTW9kZWwlMjBjb21wcmVzc2lvbiUyQ1B5VG9yY2g=" data-listing-date-sort="1796079600000" data-listing-file-modified-sort="1796572847434" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="35" data-listing-word-count-sort="6816">
 <div class="preview-top">
 <span class="listing-date">Dec 1, 2026</span>
-<span class="listing-reading-time">34 min read</span>
+<span class="listing-reading-time">35 min read</span>
 </div>
 <section id="beyond-round-to-nearest-understanding-adaround-quantization-from-scratch" class="level3 listing-title no-anchor">
 <h3 class="listing-title no-anchor" data-anchor-id="beyond-round-to-nearest-understanding-adaround-quantization-from-scratch"><a href="./posts/adaround-quantization/index.html">Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch</a></h3>
@@ -412,7 +420,7 @@ window.Quarto = {
 </div>
 </section>
 </div>
-<div class="article-preview" data-index="1" data-categories="UmVpbmZvcmNlbWVudCUyMGxlYXJuaW5nJTJDT3B0aW1pemF0aW9uJTJDUG9zdC10cmFpbmluZw==" data-listing-date-sort="1795561200000" data-listing-file-modified-sort="1796541268035" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="51" data-listing-word-count-sort="10133">
+<div class="article-preview" data-index="1" data-categories="UmVpbmZvcmNlbWVudCUyMGxlYXJuaW5nJTJDT3B0aW1pemF0aW9uJTJDUG9zdC10cmFpbmluZw==" data-listing-date-sort="1795561200000" data-listing-file-modified-sort="1796572847438" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="51" data-listing-word-count-sort="10179">
 <div class="preview-top">
 <span class="listing-date">Nov 25, 2026</span>
 <span class="listing-reading-time">51 min read</span>
@@ -427,7 +435,7 @@ window.Quarto = {
 </div>
 </section>
 </div>
-<div class="article-preview" data-index="2" data-categories="TExNcyUyQ1Bvc3QtdHJhaW5pbmclMkNJbnN0cnVjdGlvbiUyMHR1bmluZw==" data-listing-date-sort="1794006000000" data-listing-file-modified-sort="1796541268047" data-listing-date-modified-sort="1794092400000" data-listing-reading-time-sort="11" data-listing-word-count-sort="2083">
+<div class="article-preview" data-index="2" data-categories="TExNcyUyQ1Bvc3QtdHJhaW5pbmclMkNJbnN0cnVjdGlvbiUyMHR1bmluZw==" data-listing-date-sort="1794006000000" data-listing-file-modified-sort="1796572847446" data-listing-date-modified-sort="1794092400000" data-listing-reading-time-sort="11" data-listing-word-count-sort="2119">
 <div class="preview-top">
 <span class="listing-date">Nov 7, 2026</span>
 <span class="listing-reading-time">11 min read</span>
@@ -459,6 +467,10 @@ document.addEventListener("DOMContentLoaded", () => {
   target.hidden = false;
   sidebar.hidden = true;
   const controls = categories.querySelectorAll(".category");
+  // Article counts read "3", like the topic links on the home page, not Quarto's "(3)".
+  categories.querySelectorAll(".quarto-category-count").forEach(count => {
+    count.textContent = count.textContent.replace(/[()]/g, "");
+  });
   const updateSelection = () => {
     // Only an explicitly selected topic is marked; with no selection every article is listed.
     const active = categories.querySelector('.category.active:not([data-category=""])');
@@ -487,7 +499,7 @@ document.addEventListener("DOMContentLoaded", () => {
 </main> <!-- /main -->
 <script>
 
-// Table of contents: short labels and full-title tooltips.
+// Table of contents: short labels, full-title tooltips, and a folding copy for narrow screens.
 
 // A heading written as  ## A long title {toc-label="Short"}  shows "Short" in the TOC.
 
@@ -506,6 +518,56 @@ document.addEventListener("DOMContentLoaded", () => {
     if (label) link.textContent = label;
 
   });
+
+
+
+  // Quarto hides the margin rail below 992px. Under the title, a "Contents" box lists the
+
+  // top-level sections instead (and their sub-sections when there are fewer than three);
+
+  // styles.css shows it on narrow screens only.
+
+  const header = document.querySelector("main.content #title-block-header");
+
+  const top = document.querySelectorAll("#TOC > ul > li > a.nav-link");
+
+  const sections = top.length >= 3 ? top : document.querySelectorAll("#TOC a.nav-link");
+
+  if (!header || sections.length < 3) return;
+
+  const box = document.createElement("details");
+
+  box.className = "toc-mobile";
+
+  const summary = document.createElement("summary");
+
+  summary.textContent = "Contents";
+
+  const list = document.createElement("ol");
+
+  sections.forEach((section) => {
+
+    const item = document.createElement("li");
+
+    const link = document.createElement("a");
+
+    link.href = section.getAttribute("href");
+
+    link.textContent = section.textContent.trim();
+
+    link.addEventListener("click", () => { box.open = false; });
+
+    if (section.closest("ul ul")) item.className = "toc-sub";
+
+    item.append(link);
+
+    list.append(item);
+
+  });
+
+  box.append(summary, list);
+
+  header.after(box);
 
 });
 
@@ -574,6 +636,122 @@ document.addEventListener("DOMContentLoaded", () => {
   const observer = new ResizeObserver(update);
 
   boxes.forEach((box) => { observer.observe(box); observer.observe(box.firstElementChild); });
+
+});
+
+</script>
+
+<script>
+
+// End of an article: the newer and older articles, the archive and the RSS feed.
+
+// The order, titles and descriptions come from the Writing page, which lists every published
+
+// article newest first, so nothing has to be kept up to date by hand.
+
+document.addEventListener("DOMContentLoaded", async () => {
+
+  const main = document.querySelector("main.content");
+
+  if (!main || !document.body.classList.contains("journal-post") || !location.pathname.includes("/posts/")) return;
+
+  const root = new URL(document.querySelector('meta[name="quarto:offset"]')?.content || "../../", location.href);
+
+  const page = (path) => new URL(path, root).href;
+
+  const clean = (url) => new URL(url, location.href).pathname.replace(/index\.html$/, "");
+
+
+
+  const nav = document.createElement("nav");
+
+  nav.className = "read-next";
+
+  nav.setAttribute("aria-label", "More articles");
+
+  const follow = document.createElement("p");
+
+  follow.className = "read-next-follow";
+
+  const archive = Object.assign(document.createElement("a"), { href: page("writing.html"), textContent: "All articles" });
+
+  const feed = Object.assign(document.createElement("a"), { href: page("index.xml"), textContent: "RSS" });
+
+  follow.append(archive, " · New articles by ", feed, ".");
+
+
+
+  try {
+
+    const response = await fetch(page("writing.html"));
+
+    if (response.ok) {
+
+      const writing = new DOMParser().parseFromString(await response.text(), "text/html");
+
+      const posts = [...writing.querySelectorAll(".article-preview")].map((row) => {
+
+        const link = row.querySelector(".listing-title a");
+
+        return link && {
+
+          href: new URL(link.getAttribute("href"), page("writing.html")).href,
+
+          title: link.textContent.trim(),
+
+          description: row.querySelector(".listing-description")?.textContent.trim() || "",
+
+        };
+
+      }).filter(Boolean);
+
+      const here = posts.findIndex((post) => clean(post.href) === clean(location.href));
+
+      if (here !== -1) {
+
+        const links = document.createElement("div");
+
+        links.className = "read-next-links";
+
+        [[posts[here - 1], "Newer", "newer"], [posts[here + 1], "Older", "older"]].forEach(([post, label, kind]) => {
+
+          if (!post) return;
+
+          const card = Object.assign(document.createElement("a"), { href: post.href, className: "read-next-card " + kind });
+
+          const parts = [["read-next-dir", label], ["read-next-title", post.title], ["read-next-desc", post.description]];
+
+          parts.forEach(([className, text]) => {
+
+            if (text) card.append(Object.assign(document.createElement("span"), { className, textContent: text }));
+
+          });
+
+          links.append(card);
+
+        });
+
+        if (links.children.length) {
+
+          const heading = Object.assign(document.createElement("p"), { className: "read-next-label", textContent: "Keep reading" });
+
+          nav.append(heading, links);
+
+        }
+
+      }
+
+    }
+
+  } catch (error) {
+
+    // Offline or blocked: the archive and RSS links below still work.
+
+  }
+
+  nav.append(follow);
+
+  main.append(nav);
 
 });
 
@@ -1003,28 +1181,25 @@ document.addEventListener("DOMContentLoaded", () => {
     </div>
     <div class="nav-footer-right">
       <ul class="footer-items list-unstyled">
-    <li class="nav-item compact">
+    <li class="nav-item">
     <a class="nav-link" href="https://github.com/desire-del">
-      <i class="bi bi-github" role="img" aria-label="GitHub">
-</i> 
-    </a>
+<p>GitHub</p>
+</a>
   </li>  
-    <li class="nav-item compact">
+    <li class="nav-item">
     <a class="nav-link" href="https://www.linkedin.com/in/desiresoussou">
-      <i class="bi bi-linkedin" role="img" aria-label="LinkedIn">
-</i> 
-    </a>
+<p>LinkedIn</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="https://huggingface.co/autodidacte228">
 <p>Hugging Face</p>
 </a>
   </li>  
-    <li class="nav-item compact">
+    <li class="nav-item">
     <a class="nav-link" href="./index.xml">
-      <i class="bi bi-rss" role="img" aria-label="RSS feed">
-</i> 
-    </a>
+<p>RSS</p>
+</a>
   </li>  
 </ul>
     </div>

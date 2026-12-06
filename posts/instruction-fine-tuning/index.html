@@ -166,6 +166,20 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="../../styles.css">
+<meta property="og:title" content="Instruction Fine-Tuning, Step by Step with Qwen – soussou.">
+<meta property="og:description" content="From demonstrations to assistant responses: Qwen’s chat format, assistant-only loss, LoRA, and how to evaluate instruction following.">
+<meta property="og:image" content="https://desire-del.github.io/posts/instruction-fine-tuning/social-card.png">
+<meta property="og:site_name" content="soussou.">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:alt" content="soussou. title card: Instruction Fine-Tuning, Step by Step with Qwen">
+<meta name="twitter:title" content="Instruction Fine-Tuning, Step by Step with Qwen – soussou.">
+<meta name="twitter:description" content="From demonstrations to assistant responses: Qwen’s chat format, assistant-only loss, LoRA, and how to evaluate instruction following.">
+<meta name="twitter:image" content="https://desire-del.github.io/posts/instruction-fine-tuning/social-card.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:image:alt" content="soussou. title card: Instruction Fine-Tuning, Step by Step with Qwen">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-fixed journal-post quarto-light"><script id="quarto-html-before-body" type="application/javascript">
@@ -774,6 +788,7 @@ Zhou, Jeffrey, Tianjian Lu, Swaroop Mishra, et al. 2023. <em><span class="nocase
 <li><span class="date">2026-11-08</span> Revised (details not recorded).</li>
 <li><span class="date">2026-12-01</span> Code blocks now use a monospace font and the site-wide syntax theme, in light and dark modes.</li>
 <li><span class="date">2026-12-01</span> The table of contents now stays beside the article while reading, as a minimal rail with one line per section.</li>
+<li><span class="date">2026-12-06</span> Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed.</li>
 </ul>
 </div>
 
@@ -783,7 +798,7 @@ Zhou, Jeffrey, Tianjian Lu, Swaroop Mishra, et al. 2023. <em><span class="nocase
 </main> <!-- /main -->
 <script>
 
-// Table of contents: short labels and full-title tooltips.
+// Table of contents: short labels, full-title tooltips, and a folding copy for narrow screens.
 
 // A heading written as  ## A long title {toc-label="Short"}  shows "Short" in the TOC.
 
@@ -802,6 +817,56 @@ document.addEventListener("DOMContentLoaded", () => {
     if (label) link.textContent = label;
 
   });
+
+
+
+  // Quarto hides the margin rail below 992px. Under the title, a "Contents" box lists the
+
+  // top-level sections instead (and their sub-sections when there are fewer than three);
+
+  // styles.css shows it on narrow screens only.
+
+  const header = document.querySelector("main.content #title-block-header");
+
+  const top = document.querySelectorAll("#TOC > ul > li > a.nav-link");
+
+  const sections = top.length >= 3 ? top : document.querySelectorAll("#TOC a.nav-link");
+
+  if (!header || sections.length < 3) return;
+
+  const box = document.createElement("details");
+
+  box.className = "toc-mobile";
+
+  const summary = document.createElement("summary");
+
+  summary.textContent = "Contents";
+
+  const list = document.createElement("ol");
+
+  sections.forEach((section) => {
+
+    const item = document.createElement("li");
+
+    const link = document.createElement("a");
+
+    link.href = section.getAttribute("href");
+
+    link.textContent = section.textContent.trim();
+
+    link.addEventListener("click", () => { box.open = false; });
+
+    if (section.closest("ul ul")) item.className = "toc-sub";
+
+    item.append(link);
+
+    list.append(item);
+
+  });
+
+  box.append(summary, list);
+
+  header.after(box);
 
 });
 
@@ -870,6 +935,122 @@ document.addEventListener("DOMContentLoaded", () => {
   const observer = new ResizeObserver(update);
 
   boxes.forEach((box) => { observer.observe(box); observer.observe(box.firstElementChild); });
+
+});
+
+</script>
+
+<script>
+
+// End of an article: the newer and older articles, the archive and the RSS feed.
+
+// The order, titles and descriptions come from the Writing page, which lists every published
+
+// article newest first, so nothing has to be kept up to date by hand.
+
+document.addEventListener("DOMContentLoaded", async () => {
+
+  const main = document.querySelector("main.content");
+
+  if (!main || !document.body.classList.contains("journal-post") || !location.pathname.includes("/posts/")) return;
+
+  const root = new URL(document.querySelector('meta[name="quarto:offset"]')?.content || "../../", location.href);
+
+  const page = (path) => new URL(path, root).href;
+
+  const clean = (url) => new URL(url, location.href).pathname.replace(/index\.html$/, "");
+
+
+
+  const nav = document.createElement("nav");
+
+  nav.className = "read-next";
+
+  nav.setAttribute("aria-label", "More articles");
+
+  const follow = document.createElement("p");
+
+  follow.className = "read-next-follow";
+
+  const archive = Object.assign(document.createElement("a"), { href: page("writing.html"), textContent: "All articles" });
+
+  const feed = Object.assign(document.createElement("a"), { href: page("index.xml"), textContent: "RSS" });
+
+  follow.append(archive, " · New articles by ", feed, ".");
+
+
+
+  try {
+
+    const response = await fetch(page("writing.html"));
+
+    if (response.ok) {
+
+      const writing = new DOMParser().parseFromString(await response.text(), "text/html");
+
+      const posts = [...writing.querySelectorAll(".article-preview")].map((row) => {
+
+        const link = row.querySelector(".listing-title a");
+
+        return link && {
+
+          href: new URL(link.getAttribute("href"), page("writing.html")).href,
+
+          title: link.textContent.trim(),
+
+          description: row.querySelector(".listing-description")?.textContent.trim() || "",
+
+        };
+
+      }).filter(Boolean);
+
+      const here = posts.findIndex((post) => clean(post.href) === clean(location.href));
+
+      if (here !== -1) {
+
+        const links = document.createElement("div");
+
+        links.className = "read-next-links";
+
+        [[posts[here - 1], "Newer", "newer"], [posts[here + 1], "Older", "older"]].forEach(([post, label, kind]) => {
+
+          if (!post) return;
+
+          const card = Object.assign(document.createElement("a"), { href: post.href, className: "read-next-card " + kind });
+
+          const parts = [["read-next-dir", label], ["read-next-title", post.title], ["read-next-desc", post.description]];
+
+          parts.forEach(([className, text]) => {
+
+            if (text) card.append(Object.assign(document.createElement("span"), { className, textContent: text }));
+
+          });
+
+          links.append(card);
+
+        });
+
+        if (links.children.length) {
+
+          const heading = Object.assign(document.createElement("p"), { className: "read-next-label", textContent: "Keep reading" });
+
+          nav.append(heading, links);
+
+        }
+
+      }
+
+    }
+
+  } catch (error) {
+
+    // Offline or blocked: the archive and RSS links below still work.
+
+  }
+
+  nav.append(follow);
+
+  main.append(nav);
 
 });
 
@@ -1299,28 +1480,25 @@ document.addEventListener("DOMContentLoaded", () => {
     </div>
     <div class="nav-footer-right">
       <ul class="footer-items list-unstyled">
-    <li class="nav-item compact">
+    <li class="nav-item">
     <a class="nav-link" href="https://github.com/desire-del">
-      <i class="bi bi-github" role="img" aria-label="GitHub">
-</i> 
-    </a>
+<p>GitHub</p>
+</a>
   </li>  
-    <li class="nav-item compact">
+    <li class="nav-item">
     <a class="nav-link" href="https://www.linkedin.com/in/desiresoussou">
-      <i class="bi bi-linkedin" role="img" aria-label="LinkedIn">
-</i> 
-    </a>
+<p>LinkedIn</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="https://huggingface.co/autodidacte228">
 <p>Hugging Face</p>
 </a>
   </li>  
-    <li class="nav-item compact">
+    <li class="nav-item">
     <a class="nav-link" href="../../index.xml">
-      <i class="bi bi-rss" role="img" aria-label="RSS feed">
-</i> 
-    </a>
+<p>RSS</p>
+</a>
   </li>  
 </ul>
     </div>

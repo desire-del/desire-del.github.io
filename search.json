@@ -4,7 +4,7 @@
     "href": "writing.html",
     "title": "Writing",
     "section": "",
-    "text": "Browse by topic →\n\n\n    \n      \n      \n    \n\n\n\n\nDec 1, 2026\n34 min read\n\n\nBeyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch\n\nBuild AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET.\n\n\nQuantizationModel compressionPyTorch\n\n\n\n\n\nNov 25, 2026\n51 min read\n\n\nFrom Policy Gradients to PPO\n\nDerive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO on Sutton and Barto’s short corridor, with exact answers, interactive experiments and paper-style algorithms.\n\n\nReinforcement learningOptimizationPost-training\n\n\n\n\n\nNov 7, 2026\n11 min read\n\n\nInstruction Fine-Tuning, Step by Step with Qwen\n\nFrom demonstrations to assistant responses: Qwen’s chat format, assistant-only loss, LoRA, and how to evaluate instruction following.\n\n\nLLMsPost-trainingInstruction tuning\n\n\n\n\nNo matching items"
+    "text": "Browse by topic →\n\n\n\n\nDec 1, 2026\n35 min read\n\n\nBeyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch\n\nBuild AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET.\n\n\nQuantizationModel compressionPyTorch\n\n\n\n\n\nNov 25, 2026\n51 min read\n\n\nFrom Policy Gradients to PPO\n\nDerive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO on Sutton and Barto’s short corridor, with exact answers, interactive experiments and paper-style algorithms.\n\n\nReinforcement learningOptimizationPost-training\n\n\n\n\n\nNov 7, 2026\n11 min read\n\n\nInstruction Fine-Tuning, Step by Step with Qwen\n\nFrom demonstrations to assistant responses: Qwen’s chat format, assistant-only loss, LoRA, and how to evaluate instruction following.\n\n\nLLMsPost-trainingInstruction tuning\n\n\n\n\nNo matching items"
   },
   {
     "objectID": "projects/cs336-assignment-1/index.html",
@@ -67,7 +67,7 @@
     "href": "posts/instruction-fine-tuning/index.html#references",
     "title": "Instruction Fine-Tuning, Step by Step with Qwen",
     "section": "References",
-    "text": "References\n\n\nHu, Edward J., Yelong Shen, Phillip Wallis, et al. 2021. LoRA: Low-Rank Adaptation of Large Language Models. https://arxiv.org/abs/2106.09685.\n\n\nLambert, Nathan, Jacob Morrison, Valentina Pyatkin, et al. 2024. Tülu 3: Pushing Frontiers in Open Language Model Post-Training. https://arxiv.org/html/2411.15124v4.\n\n\nZhou, Jeffrey, Tianjian Lu, Swaroop Mishra, et al. 2023. Instruction-Following Evaluation for Large Language Models. https://arxiv.org/html/2311.07911v1.\n\n\n\nChangelog\n\n2026-11-07 First version.\n2026-11-08 Revised (details not recorded).\n2026-12-01 Code blocks now use a monospace font and the site-wide syntax theme, in light and dark modes.\n2026-12-01 The table of contents now stays beside the article while reading, as a minimal rail with one line per section."
+    "text": "References\n\n\nHu, Edward J., Yelong Shen, Phillip Wallis, et al. 2021. LoRA: Low-Rank Adaptation of Large Language Models. https://arxiv.org/abs/2106.09685.\n\n\nLambert, Nathan, Jacob Morrison, Valentina Pyatkin, et al. 2024. Tülu 3: Pushing Frontiers in Open Language Model Post-Training. https://arxiv.org/html/2411.15124v4.\n\n\nZhou, Jeffrey, Tianjian Lu, Swaroop Mishra, et al. 2023. Instruction-Following Evaluation for Large Language Models. https://arxiv.org/html/2311.07911v1.\n\n\n\nChangelog\n\n2026-11-07 First version.\n2026-11-08 Revised (details not recorded).\n2026-12-01 Code blocks now use a monospace font and the site-wide syntax theme, in light and dark modes.\n2026-12-01 The table of contents now stays beside the article while reading, as a minimal rail with one line per section.\n2026-12-06 Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed."
   },
   {
     "objectID": "posts/adaround-quantization/index.html",
@@ -165,7 +165,7 @@
     "href": "posts/adaround-quantization/index.html#references",
     "title": "Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch",
     "section": "References",
-    "text": "References\n\n\nLi, Yuhang, Ruihao Gong, Xu Tan, et al. 2021. “BRECQ: Pushing the Limit of Post-Training Quantization by Block Reconstruction.” International Conference on Learning Representations (ICLR). https://arxiv.org/abs/2102.05426.\n\n\nNagel, Markus, Rana Ali Amjad, Mart van Baalen, Christos Louizos, and Tijmen Blankevoort. 2020. “Up or down? Adaptive Rounding for Post-Training Quantization.” Proceedings of the 37th International Conference on Machine Learning (ICML). https://arxiv.org/abs/2004.10568.\n\n\nQualcomm Innovation Center. 2026. AIMET: AI Model Efficiency Toolkit. https://github.com/quic/aimet.\n\n\n\nChangelog\n\n2026-12-01 First version."
+    "text": "References\n\n\nLi, Yuhang, Ruihao Gong, Xu Tan, et al. 2021. “BRECQ: Pushing the Limit of Post-Training Quantization by Block Reconstruction.” International Conference on Learning Representations (ICLR). https://arxiv.org/abs/2102.05426.\n\n\nNagel, Markus, Rana Ali Amjad, Mart van Baalen, Christos Louizos, and Tijmen Blankevoort. 2020. “Up or down? Adaptive Rounding for Post-Training Quantization.” Proceedings of the 37th International Conference on Machine Learning (ICML). https://arxiv.org/abs/2004.10568.\n\n\nQualcomm Innovation Center. 2026. AIMET: AI Model Efficiency Toolkit. https://github.com/quic/aimet.\n\n\n\nChangelog\n\n2026-12-01 First version.\n2026-12-06 The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. Each cheat-sheet formula fits on one line. The article ends with links to the other articles and the RSS feed."
   },
   {
     "objectID": "about.html",
@@ -175,11 +175,18 @@
     "text": "Hi, I’m Désiré.\nI’m a Data Science engineering student at Télécom Paris, pursuing a double degree with INPT.\nI’m curious about how things work, especially where mathematics, research, and engineering come together. I enjoy digging into ideas, understanding the theory behind them, and experimenting to see how they hold up in practice.\nMuch of my work revolves around artificial intelligence, but my interests aren’t limited to it. I like learning new things, building projects, and exploring questions that catch my attention.\nThis blog is my space to share what I learn, document my experiments, and write about ideas I find worth exploring."
   },
   {
-    "objectID": "about.html#elsewhere",
-    "href": "about.html#elsewhere",
+    "objectID": "about.html#now",
+    "href": "about.html#now",
     "title": "About",
-    "section": "Elsewhere",
-    "text": "Elsewhere"
+    "section": "Now",
+    "text": "Now\nI’m building a small language model from scratch for Stanford’s CS336 course and writing it up part by part on its project page. On the blog, I’ve been working through post-training and model compression: policy gradients and PPO, instruction fine-tuning, and AdaRound quantization."
+  },
+  {
+    "objectID": "about.html#contact",
+    "href": "about.html#contact",
+    "title": "About",
+    "section": "Contact",
+    "text": "Contact\nThe easiest way to reach me is a message on LinkedIn. To follow new articles, subscribe to the RSS feed."
   },
   {
     "objectID": "index.html",
@@ -193,7 +200,7 @@
     "href": "index.html#featured",
     "title": "Ideas, experiments, and things I’m learning.",
     "section": "Featured",
-    "text": "Featured\n\n\nNo matching items"
+    "text": "Featured\n\n\n\n\nDec 1, 2026\n35 min read\n\n\nBeyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch\n\nBuild AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET.\n\n\nQuantizationModel compressionPyTorch\n\n\n\n\nNo matching items"
   },
   {
     "objectID": "posts/from-policy-gradients-to-ppo/index.html",
@@ -263,20 +270,20 @@
     "href": "posts/from-policy-gradients-to-ppo/index.html#image-credits",
     "title": "From Policy Gradients to PPO",
     "section": "Image credits",
-    "text": "Image credits\n\nReinforcement-learning loop: “Reinforcement learning diagram” by Megajuice, Wikimedia Commons, released under CC0 1.0 (public domain dedication).\nCartPole animation: Gymnasium documentation, Farama Foundation; Gymnasium is released under the MIT License (© 2016 OpenAI, © 2022 Farama Foundation).\nExample 13.1 figure: R. S. Sutton and A. G. Barto, Reinforcement Learning: An Introduction, 2nd ed., MIT Press, p. 323, © 2018, 2020 Richard S. Sutton and Andrew G. Barto, CC BY-NC-ND 2.0, reproduced without modification from the authors’ PDF.\nThe corridor diagram that opens the running example is redrawn after the same Example 13.1.\nAll other figures, charts and interactive demonstrations were made for this article.\n\n\nChangelog\n\n2026-11-25 First version.\n2026-11-26 Redesigned the interactive demos and grounded the running example; reworked the figures, removed the appendix and restyled the page.\n2026-11-26 Rebuilt the article around Sutton and Barto’s short corridor.\n2026-11-27 Tightened the terminology and reduced the colour palette; showed the corridor problem and matched it to Sutton and Barto’s Example 13.1.\n2026-12-01 The table of contents now stays beside the article while reading, as a minimal rail with one line per section."
+    "text": "Image credits\n\nReinforcement-learning loop: “Reinforcement learning diagram” by Megajuice, Wikimedia Commons, released under CC0 1.0 (public domain dedication).\nCartPole animation: Gymnasium documentation, Farama Foundation; Gymnasium is released under the MIT License (© 2016 OpenAI, © 2022 Farama Foundation).\nExample 13.1 figure: R. S. Sutton and A. G. Barto, Reinforcement Learning: An Introduction, 2nd ed., MIT Press, p. 323, © 2018, 2020 Richard S. Sutton and Andrew G. Barto, CC BY-NC-ND 2.0, reproduced without modification from the authors’ PDF.\nThe corridor diagram that opens the running example is redrawn after the same Example 13.1.\nAll other figures, charts and interactive demonstrations were made for this article.\n\n\nChangelog\n\n2026-11-25 First version.\n2026-11-26 Redesigned the interactive demos and grounded the running example; reworked the figures, removed the appendix and restyled the page.\n2026-11-26 Rebuilt the article around Sutton and Barto’s short corridor.\n2026-11-27 Tightened the terminology and reduced the colour palette; showed the corridor problem and matched it to Sutton and Barto’s Example 13.1.\n2026-12-01 The table of contents now stays beside the article while reading, as a minimal rail with one line per section.\n2026-12-06 The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed."
   },
   {
     "objectID": "projects.html",
     "href": "projects.html",
     "title": "Projects",
     "section": "",
-    "text": "Each write-up brings together the problem, the approach, the experiments and what I learned, with links to the code and related articles.\n\n\n\n\nNov 27, 2026\n15 min read\n\n\nBuilding a Language Model from Scratch\n\nA living project write-up of CS336 Assignment 1. Part 1 explains byte-level BPE: the algorithm, pre-tokenization, parallel counting on gigabyte files, and how my implementation works.\n\n\nLanguage modelsTokenizationFrom scratch\n\n\n\n\nNo matching items"
+    "text": "Nov 27, 2026\n15 min read\n\n\nBuilding a Language Model from Scratch\n\nA living project write-up of CS336 Assignment 1. Part 1 explains byte-level BPE: the algorithm, pre-tokenization, parallel counting on gigabyte files, and how my implementation works.\n\n\nIn progress · Part 1 of 4 done\nCode →\n\n\nLanguage modelsTokenizationFrom scratch\n\n\n\n\nNo matching items"
   },
   {
     "objectID": "topics.html",
     "href": "topics.html",
     "title": "Topics",
     "section": "",
-    "text": "All articles →\n\nNo editorial topics have been added yet. Published writing is listed below; categories will appear as articles are tagged.\n\n\n    \n      \n      \n    \n\n\n\n\nDec 1, 2026\n34 min read\n\n\nBeyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch\n\nBuild AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET.\n\n\nQuantizationModel compressionPyTorch\n\n\n\n\n\nNov 25, 2026\n51 min read\n\n\nFrom Policy Gradients to PPO\n\nDerive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO on Sutton and Barto’s short corridor, with exact answers, interactive experiments and paper-style algorithms.\n\n\nReinforcement learningOptimizationPost-training\n\n\n\n\n\nNov 7, 2026\n11 min read\n\n\nInstruction Fine-Tuning, Step by Step with Qwen\n\nFrom demonstrations to assistant responses: Qwen’s chat format, assistant-only loss, LoRA, and how to evaluate instruction following.\n\n\nLLMsPost-trainingInstruction tuning\n\n\n\n\nNo matching items"
+    "text": "All articles →\n\nNo editorial topics have been added yet. Published writing is listed below; categories will appear as articles are tagged.\n\n\n\n\nDec 1, 2026\n35 min read\n\n\nBeyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch\n\nBuild AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET.\n\n\nQuantizationModel compressionPyTorch\n\n\n\n\n\nNov 25, 2026\n51 min read\n\n\nFrom Policy Gradients to PPO\n\nDerive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO on Sutton and Barto’s short corridor, with exact answers, interactive experiments and paper-style algorithms.\n\n\nReinforcement learningOptimizationPost-training\n\n\n\n\n\nNov 7, 2026\n11 min read\n\n\nInstruction Fine-Tuning, Step by Step with Qwen\n\nFrom demonstrations to assistant responses: Qwen’s chat format, assistant-only loss, LoRA, and how to evaluate instruction following.\n\n\nLLMsPost-trainingInstruction tuning\n\n\n\n\nNo matching items"
   }
 ]
