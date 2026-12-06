@@ -1176,3 +1176,13 @@ For a second reading: Sutton and Barto [@sutton2018] for foundations and the cor
 - Example 13.1 figure: R. S. Sutton and A. G. Barto, *Reinforcement Learning: An Introduction*, 2nd ed., MIT Press, p. 323, © 2018, 2020 Richard S. Sutton and Andrew G. Barto, [CC BY-NC-ND 2.0](https://creativecommons.org/licenses/by-nc-nd/2.0/), reproduced without modification from the [authors' PDF](http://incompleteideas.net/book/the-book-2nd.html).
 - The corridor diagram that opens the running example is redrawn after the same Example 13.1.
 - All other figures, charts and interactive demonstrations were made for this article.
+
+::: {.changelog}
+Changelog
+
+- [2026-11-25]{.date} First version.
+- [2026-11-26]{.date} Redesigned the interactive demos and grounded the running example; reworked the figures, removed the appendix and restyled the page.
+- [2026-11-26]{.date} Rebuilt the article around Sutton and Barto's short corridor.
+- [2026-11-27]{.date} Tightened the terminology and reduced the colour palette; showed the corridor problem and matched it to Sutton and Barto's Example 13.1.
+- [2026-12-01]{.date} The table of contents now stays beside the article while reading, as a minimal rail with one line per section.
+:::

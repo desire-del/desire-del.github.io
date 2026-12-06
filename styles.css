@@ -9,7 +9,7 @@
   --ink: #24221f;            /* body text */
   --ink-strong: #12110f;     /* headings */
   --ink-soft: #57534c;       /* standfirsts, descriptions */
-  --muted: #827c72;          /* metadata */
+  --muted: #6f6a62;          /* metadata; 4.9:1 on paper, the minimum for small text is 4.5:1 */
   --line: #e3dfd5;           /* hairlines */
   --surface: #fffdf8;        /* raised surfaces */
   --wash: #efece4;           /* quiet fills */
@@ -50,10 +50,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 a { text-underline-offset: .2em; text-decoration-thickness: 1px; }
-:is(a, button, [role="button"], input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+:is(a, button, [role="button"], input, select, .table-scroll[tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
 main.content :is(h1, h2, h3, h4) { color: var(--ink-strong); }
 main.content code:not(pre code) { font-family: var(--mono); font-size: .84em; color: var(--ink-strong); background: var(--wash); padding: .1em .35em; border-radius: 4px; }
 main.content .math.display { display: block; max-width: 100%; overflow-x: auto; padding-block: .25rem; }
+/* Wide tables scroll inside their own box (assets/table-scroll.html adds it) instead of widening the page. */
+main.content .table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+main.content .csl-entry { overflow-wrap: anywhere; }   /* long URLs in the references break instead of widening the page */
 
 /* Small mono label, used for section headings and metadata across the site. */
 .editorial-page .section-heading h2,
@@ -198,7 +201,7 @@ main.content .article-previews .article-preview h3.listing-title {
 
 /* ---------- Articles ---------- */
 .journal-post main.content { font-family: var(--serif); font-size: 1.2rem; line-height: 1.7; color: var(--ink); }
-.journal-post main.content :is(figcaption, table, .callout, summary, .quarto-title-meta, .sourceCode) { font-family: var(--sans); }
+.journal-post main.content :is(figcaption, table, .callout, summary, .quarto-title-meta) { font-family: var(--sans); }
 .journal-post main.content :is(p, li) { hyphens: auto; }
 .journal-post #title-block-header { margin-block: 3rem 2.5rem; padding-bottom: 2rem; border-bottom: 1px solid var(--line); }
 .journal-post #title-block-header .quarto-categories { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin-bottom: 1.1rem; }
@@ -224,22 +227,83 @@ main.content .article-previews .article-preview h3.listing-title {
 .journal-post .quarto-float-caption, .journal-post figcaption { font-size: .88rem; line-height: 1.5; color: var(--ink-soft); }
 .journal-post .callout { border-radius: 10px; font-size: 1rem; }
 
-/* Table of contents: quiet, readable, one active marker. */
+/* ---------- Table of contents ----------
+   A minimal rail that stays beside the article while reading (Quarto keeps the margin column
+   sticky): one line per section, long titles end with an ellipsis (full title on hover), and the
+   current section is marked in ink with an accent tick. Sub-sections only open for the current
+   section (Quarto's default toc-expand). A heading can set a shorter label with
+   {toc-label="..."}; see assets/toc-labels.html. */
 #TOC, #quarto-margin-sidebar { font-family: var(--sans); }
-#TOC #toc-title { margin-bottom: .7rem; }
-#TOC a.nav-link { font-size: .8rem; line-height: 1.4; color: var(--ink-soft); padding-block: .24rem; }
+#TOC #toc-title { margin-bottom: .75rem; }
+#TOC ul { padding-left: 0; margin: 0; }
+#TOC > ul { border-left: 1px solid var(--line); }
+#TOC ul ul { margin: .05rem 0 .25rem; }
+#TOC a.nav-link { display: block; font-size: .8rem; line-height: 1.35; font-weight: 400; color: var(--muted); padding: .3rem 0 .3rem .85rem !important; margin-left: -1px; border-left: 2px solid transparent !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .15s ease, border-color .15s ease; }
+#TOC > ul > li > a.nav-link { color: var(--ink-soft); }
+#TOC ul ul a.nav-link { padding-left: 1.6rem !important; font-size: .76rem; }
 #TOC a.nav-link:hover { color: var(--ink-strong); }
-#TOC a.nav-link.active { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
-#TOC > ul > li > a.nav-link { font-weight: 550; color: var(--ink); }
+#TOC a.nav-link.active { color: var(--ink-strong); font-weight: 500; border-left-color: var(--accent) !important; }
+@media (min-width: 992px) {
+  #quarto-margin-sidebar:has(#TOC) { padding-top: 2.25rem; }
+  #quarto-margin-sidebar #TOC { max-height: calc(100vh - 6rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  #quarto-margin-sidebar #TOC::-webkit-scrollbar { display: none; }
+}
 
-/* Dark-mode code colours: restrained, readable. */
-body.quarto-dark pre.sourceCode :is(.co, .do, .cv, .an) { color: #918c84; }
-body.quarto-dark pre.sourceCode :is(.kw, .cf, .dt, .pp) { color: #b9c4f0; }
-body.quarto-dark pre.sourceCode :is(.st, .ch, .sc, .ss, .vs, .im) { color: #a8cfb5; }
-body.quarto-dark pre.sourceCode :is(.dv, .bn, .fl, .cn, .in) { color: #e0c08f; }
-body.quarto-dark pre.sourceCode :is(.fu, .bu, .ex) { color: #9fc5ec; }
-body.quarto-dark pre.sourceCode :is(.at, .va, .ot, .re, .op) { color: #cdc9c1; }
-body.quarto-dark pre.sourceCode :is(.al, .er, .wa) { color: #eba3a8; }
+/* ---------- Code ----------
+   One syntax theme for every article, derived from the site palette: ink for plain code,
+   the accent for keywords, warm tones for literals. Light and dark use the same roles. */
+:root {
+  --code-ink: #2b2925; --code-kw: #2a56a0; --code-fn: #6a4c93; --code-str: #8a5a1c;
+  --code-num: #a3452e; --code-com: #736d63; --code-err: #b3261e;
+}
+body.quarto-dark {
+  --code-ink: #dedad3; --code-kw: #93b4ec; --code-fn: #c6b3ea; --code-str: #dcb77f;
+  --code-num: #e8a48c; --code-com: #8f8a81; --code-err: #eba3a8;
+}
+main.content :is(pre, pre code, .sourceCode code) { font-family: var(--mono); font-variant-ligatures: none; }
+main.content :is(div.sourceCode, pre.sourceCode, code.sourceCode > span, pre code span) { color: var(--code-ink); }
+main.content pre code span:is(.kw, .cf, .im) { color: var(--code-kw); font-weight: 500; font-style: normal; }
+main.content pre code span:is(.fu, .bu, .ex) { color: var(--code-fn); font-weight: 400; }
+main.content pre code span:is(.st, .ch, .sc, .ss, .vs) { color: var(--code-str); }
+main.content pre code span:is(.dv, .bn, .fl, .cn) { color: var(--code-num); }
+main.content pre code span:is(.co, .do, .cv, .an, .in, .wa) { color: var(--code-com); font-style: italic; }
+main.content pre code span:is(.op, .ot, .va, .at, .dt, .pp, .re) { color: var(--code-ink); font-weight: 400; }
+main.content pre code span:is(.al, .er) { color: var(--code-err); }
+
+/* ---------- Paper-style algorithms (shared by all articles) ----------
+   Markup: ::: {.algorithm}  [Algorithm 1]{.algo-label} [Title]{.algo-title}  then nested ordered lists. */
+.journal-post .algorithm { counter-reset: algo; font-family: var(--sans); font-size: .93rem; line-height: 1.55; margin: 2.2rem 0; border-top: 2px solid var(--ink-strong); border-bottom: 2px solid var(--ink-strong); padding: 0 .9rem .6rem; overflow-x: auto; }
+.journal-post .algorithm > p:first-child { margin: 0 -.9rem .55rem; padding: .55rem .9rem; border-bottom: 1px solid var(--ink-strong); }
+.journal-post .algorithm > p { margin: .25rem 0; }
+.journal-post .algo-label { font-weight: 700; color: var(--accent); margin-right: .45rem; }
+.journal-post .algo-title { font-weight: 600; color: var(--ink-strong); }
+.journal-post .algorithm ol { list-style: none; margin: 0; padding-left: 0; }
+.journal-post .algorithm ol ol { padding-left: 1.35rem; margin-left: .35rem; border-left: 1px solid var(--line); counter-reset: none; }
+.journal-post .algorithm li { counter-increment: algo; position: relative; padding-left: 2.1rem; margin: .12rem 0; }
+.journal-post .algorithm li::before { content: counter(algo) ':'; position: absolute; left: 0; width: 1.6rem; text-align: right; font-size: .78rem; font-variant-numeric: tabular-nums; color: var(--muted); top: .12rem; }
+.journal-post .algorithm ol ol li::before { left: -1.7rem; }
+.journal-post .algorithm li > p { margin: 0; }
+.journal-post .algorithm strong { color: var(--ink-strong); font-weight: 650; }
+.journal-post .algo-comment { color: var(--muted); font-size: .86em; font-style: italic; margin-left: .5rem; }
+.journal-post .algo-comment::before { content: '\25B7  '; font-style: normal; }
+
+/* ---------- Figures in dark mode ----------
+   Diagrams and data figures are drawn once, on white. Dark mode inverts them with Excalidraw's own
+   dark-theme filter, which turns white into the page's charcoal and keeps every hue:
+   - Excalidraw diagram: wrap it in  ::: {#fig-name .excalidraw}
+   - matplotlib figure:  ![Caption](figures/x.png){#fig-x .plot fig-alt="..."}
+   Photos and third-party images are never inverted; dark mode only dims them a little. */
+body.quarto-dark :is(.excalidraw img, .plot img, img.plot) { filter: invert(92%) hue-rotate(180deg); }
+body.quarto-dark main.content .quarto-figure img:is([src$=".png"], [src$=".jpg"], [src$=".jpeg"], [src$=".webp"]):not(.plot img, img.plot) {
+  filter: brightness(.86); border-radius: 6px;
+}
+
+/* ---------- Changelog (end of every article) ---------- */
+.journal-post .changelog { font-family: var(--sans); font-size: .88rem; line-height: 1.5; color: var(--ink-soft); margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.journal-post .changelog > p:first-child { font-family: var(--mono); font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: .5rem; }
+.journal-post .changelog ul { list-style: none; padding-left: 0; margin: 0; }
+.journal-post .changelog li { margin: .3rem 0; padding-left: 0; }
+.journal-post .changelog time, .journal-post .changelog .date { font-family: var(--mono); font-size: .8rem; color: var(--muted); margin-right: .6rem; }
 
 /* ---------- Small screens ---------- */
 @media (max-width: 767.98px) {

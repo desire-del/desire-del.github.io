@@ -5,7 +5,7 @@
    One accent (blue) for structure and emphasis, red only for errors and naive estimates,
    neutrals for everything else. The older colour names are aliases of these roles. */
 body.pg-article {
-  --pg-blue:#2f5f98; --pg-red:#b23a3a; --pg-ink:#2f2d29; --pg-muted:#7a756d;
+  --pg-blue:#2f5f98; --pg-red:#b23a3a; --pg-ink:#2f2d29; --pg-muted:#6f6a62;
   --pg-green:var(--pg-ink); --pg-teal:var(--pg-blue); --pg-purple:var(--pg-blue); --pg-rose:var(--pg-blue); --pg-ochre:var(--pg-muted);
   --pg-sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
   --pg-serif:'Source Serif 4',Georgia,'Times New Roman',serif;
@@ -39,8 +39,6 @@ body.pg-article main.content { counter-reset:pgpart; }
 .pg-article main.content strong { color:var(--bs-heading-color); }
 
 /* Table of contents follows the part colours. */
-body.pg-article #TOC { font-family:var(--pg-sans); }
-body.pg-article #TOC > ul > li > a { font-weight:600; }
 
 /* ---------- Roadmap ---------- */
 .pg-article .pg-roadmap { background:color-mix(in srgb,var(--pg-blue) 4%,var(--bs-body-bg)); border:1px solid var(--bs-border-color); border-radius:14px; padding:1.3rem 1.5rem; margin-block:2rem 2.8rem; font-family:var(--pg-sans); }

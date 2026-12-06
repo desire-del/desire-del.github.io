@@ -1,0 +1,34 @@
+<script>
+// Wide tables scroll sideways inside their own box instead of widening the whole page on phones.
+// Tables already inside a scrolling container (.pg-table, .a1-table) are left alone.
+document.addEventListener("DOMContentLoaded", () => {
+  const boxes = [];
+  document.querySelectorAll("main.content table").forEach((table) => {
+    const parent = table.parentElement;
+    if (["auto", "scroll"].includes(getComputedStyle(parent).overflowX)) return;
+    const box = document.createElement("div");
+    box.className = "table-scroll";
+    box.dataset.label = table.querySelector("caption")?.textContent.trim() || "Table";
+    parent.insertBefore(box, table);
+    box.append(table);
+    boxes.push(box);
+  });
+  if (!boxes.length) return;
+  // A box joins the tab order only while it actually scrolls, so keyboard users can scroll it.
+  const update = () => boxes.forEach((box) => {
+    if (box.scrollWidth > box.clientWidth + 1) {
+      box.tabIndex = 0;
+      box.setAttribute("role", "region");
+      box.setAttribute("aria-label", box.dataset.label + " (scrolls sideways)");
+    } else {
+      box.removeAttribute("tabindex");
+      box.removeAttribute("role");
+      box.removeAttribute("aria-label");
+    }
+  });
+  update();
+  // Widths change with the window and when MathJax typesets the formulas inside a table.
+  const observer = new ResizeObserver(update);
+  boxes.forEach((box) => { observer.observe(box); observer.observe(box.firstElementChild); });
+});
+</script>

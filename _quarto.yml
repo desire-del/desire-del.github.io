@@ -49,6 +49,9 @@ format:
       light: [cosmo, brand, theme-light.scss]
       dark: [cosmo, brand, theme-dark.scss]
     css: styles.css
+    include-after-body:
+      - assets/toc-labels.html
+      - assets/table-scroll.html
 
 
 

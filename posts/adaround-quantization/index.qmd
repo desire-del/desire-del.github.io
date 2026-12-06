@@ -1,0 +1,522 @@
+---
+title: "Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch"
+subtitle: "Why rounding every weight to its nearest grid point is not optimal, and how to learn better rounding decisions."
+description: "Build AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET."
+author: "SOUSSOU Koffi Désiré"
+date: 2026-12-01
+draft: false
+categories: [Quantization, Model compression, PyTorch]
+toc: true
+toc-depth: 2
+bibliography: references.bib
+link-citations: true
+format:
+  html:
+    code-copy: true
+    code-overflow: scroll
+    lightbox: true
+execute:
+  enabled: false
+---
+
+A neural network trained in 32-bit floating point rarely needs all that precision to make good predictions. Storing its weights with 4 bits instead of 32 makes the model eight times smaller. Every weight then has to be moved onto a coarse grid of allowed values, and the natural way to do it is to round each one to its nearest grid point.
+
+**AdaRound** [@nagel2020] starts from a surprising observation: rounding to nearest is not the best choice. Sometimes rounding a weight in the *other* direction gives a more accurate network. This article explains why, and turns the observation into an algorithm. We follow a single neuron with two weights from the first question to the final method:
+
+| Section | What the neuron shows |
+|:--|:--|
+| 1–3. The problem | Rounding errors of different weights interact, so the nearest grid point can be the wrong choice |
+| 4. The objective | Why preserving each layer's *outputs* is the right target |
+| 5–7. The method | How to optimize binary up/down decisions by gradient descent |
+| 8. The full algorithm | How a layer compensates for errors made by the layers before it |
+| 9–11. Evidence | A small ablation study, a hands-on guide with AIMET, and the paper's results |
+
+## 1. Is rounding to the nearest value always optimal? {toc-label="1. Is nearest rounding best?"}
+
+There are two ways to quantize a network. **Quantization-aware training (QAT)** simulates quantization while training or fine-tuning, so the network learns to tolerate it. It is accurate, but it needs the training pipeline, labeled data and a lot of compute. **Post-training quantization (PTQ)** quantizes an already trained network, using at most a small set of unlabeled *calibration* samples and no end-to-end training. AdaRound is a PTQ method.
+
+Our running example is the smallest network that shows the problem: one linear neuron $y = w_1 x_1 + w_2 x_2$, with weights $w_1 = 0.24$ and $w_2 = 0.245$ (@fig-neuron). We quantize it on a grid with step $s = 0.1$, so each weight has to become either $0.2$ or $0.3$. To judge the result, we have four calibration inputs, and they are correlated: the pattern $(1, 1)$ appears three times as often as $(1, -1)$.
+
+::: {#fig-neuron .excalidraw}
+![](figures/fig-neuron.svg){fig-alt="A box lists the four calibration inputs (1, 1), (1, 1), (1, 1) and (1, -1); arrows feed them into two input nodes x1 and x2, connected to a summation node by edges labeled w1 = 0.24 and w2 = 0.245, producing the output y. A note says that with grid step 0.1 each weight becomes 0.2 or 0.3."}
+
+The reference neuron used throughout the article. Both weights lie between the grid points 0.2 and 0.3, closer to 0.2, and the calibration inputs are correlated.
+:::
+
+Both weights are closer to $0.2$, so round-to-nearest (RTN) maps both of them to $0.2$. Let us compare this with a less obvious choice: round the first weight down to $0.2$ and the second one *up* to $0.3$.
+
+| input $x$ | FP32 output $Wx$ | RTN, $\hat W = (0.2, 0.2)$ | adaptive, $\hat W = (0.2, 0.3)$ |
+|:---:|:---:|:---:|:---:|
+| $(1, 1)$, three times | $+0.485$ | $+0.400$ | $+0.500$ |
+| $(1, -1)$, once | $-0.005$ | $\phantom{+}0.000$ | $-0.100$ |
+| **weight error** $\lVert W - \hat W\rVert^2$ | | $0.003625$ | $0.004625$ |
+| **mean squared output error** | | $0.005425$ | $0.002425$ |
+
+The adaptive choice moves the second weight *further* from its original value, so its weight error is larger. Yet its outputs are more than twice as accurate. @fig-intro shows why. With RTN, both weights are rounded down, and on the frequent input $(1, 1)$ their two errors add up. With the adaptive choice, one error is negative and the other positive, and they largely cancel.
+
+![Left: RTN rounds both weights down, while the adaptive choice rounds the second one up. Right: signed output error per input pattern. On the frequent pattern (1, 1), the RTN errors add up while the adaptive errors cancel.](figures/fig1_intro.png){#fig-intro .plot fig-alt="Left: number line between 0.2 and 0.3 with the two weights; RTN arrows send both to 0.2, adaptive arrows send the first to 0.2 and the second to 0.3. Right: bar chart of signed output errors; on (1, 1) RTN gives -0.085 and adaptive +0.015; on (1, -1) RTN gives +0.005 and adaptive -0.095."}
+
+A worse approximation of each weight produced a better approximation of the function, because rounding errors **interact through the inputs**. The rest of the article turns this observation into an algorithm.
+
+## 2. Understanding uniform quantization {toc-label="2. Uniform quantization"}
+
+Before choosing between floor and ceil, we need to know what the grid is. **Symmetric uniform integer quantization** represents a floating-point tensor $W$ with integers $Q$ and a single floating-point **scale** $s > 0$:
+
+$$
+Q = \operatorname{clip}\!\left(\operatorname{round}(W/s),\, q_{\min},\, q_{\max}\right),
+\qquad
+\hat W = sQ.
+$$
+
+- $Q$ are the integer codes that a low-bit model stores. For $b$-bit signed integers, $q_{\min} = -2^{b-1}$ and $q_{\max} = 2^{b-1}-1$, i.e. $[-8, 7]$ for INT4.
+- The **grid** is the set of values $s\,q$ for every integer $q$ in that range: evenly spaced points with step $s$.
+- **Clipping** maps weights outside $[s\,q_{\min}, s\,q_{\max}]$ to the nearest end of the grid.
+- **Quantization** maps $W$ to $Q$; **dequantization** maps $Q$ back to $\hat W = sQ$.
+
+Four bits do not determine the grid. **INT4** has 16 evenly spaced levels, while **FP4** (E2M1) spaces its 16 codes like a floating-point number, $\{0, \pm0.5, \pm1, \pm1.5, \pm2, \pm3, \pm4, \pm6\}$ times a scale (@fig-grid). AdaRound, and this article, use uniform integer quantization. For our neuron, $W/s = (2.4, 2.45)$, so both weights get the integer code $2$.
+
+![Top: the INT4 grid with s = 0.1 has 16 evenly spaced levels between -0.8 and 0.7; values outside are clipped, and both reference weights round to the integer code 2. Bottom: an FP4 (E2M1) grid with the same maximum magnitude uses its 16 codes very differently.](figures/fig2_grid.png){#fig-grid .plot fig-alt="Two number lines from -1 to 1. The INT4 line has 16 evenly spaced ticks from -0.8 to 0.7 labeled with codes -8 to 7, clipped regions shaded on both sides, and both weights marked near code 2. The FP4 line has ticks dense near zero and sparse towards the ends."}
+
+In PyTorch, the quantizer is a few lines:
+
+```python
+def int_bounds(bits):
+    return -(2 ** (bits - 1)), 2 ** (bits - 1) - 1
+
+
+def quantize(W, s, bits=4):
+    q_min, q_max = int_bounds(bits)
+    return torch.clamp(torch.round(W / s), q_min, q_max).to(torch.int64)
+
+
+def dequantize(Q, s, dtype=torch.float32):
+    return s * Q.to(dtype)
+```
+
+### Choosing the quantization scale
+
+The scale is fixed before any rounding decision. The simplest choice, **AbsMax**, sets $s = \max|W| / q_{\max}$: nothing is clipped, but a single outlier makes the grid coarse for every other weight. A better choice minimizes the error of the rounded weights:
+
+$$
+s^* = \arg\min_{s>0}\, \bigl\|W - \hat W_{\mathrm{RTN}}(s)\bigr\|_F^2 .
+$$
+
+A smaller scale means less rounding error but more clipping, and a grid search finds the balance:
+
+```python
+def mse_scale(W, bits=4, n_grid=200):
+    _, q_max = int_bounds(bits)
+    s_absmax = W.abs().max().item() / q_max
+    candidates = (s_absmax * torch.linspace(0.02, 1.0, n_grid)).tolist()
+    errors = [((W - dequantize(quantize(W, c, bits), c, W.dtype)) ** 2).sum() for c in candidates]
+    return candidates[int(torch.stack(errors).argmin())]
+```
+
+Two weights are too few to show this trade-off, so for @fig-scale imagine that our neuron belongs to a layer of 4,096 heavy-tailed weights, which is typical of trained networks.
+
+![A synthetic layer of 4,096 Laplace-distributed weights, quantized to INT4. Rounding error grows with the scale while clipping error shrinks; the MSE-optimal scale clips a few outliers to obtain a much finer grid. Total error: 1.30 with the AbsMax scale, 0.55 with the MSE-optimal scale.](figures/fig3_scale.png){#fig-scale .plot fig-alt="Log-scale plot against the scale s: rounding error rises with s, clipping error falls, and their sum is minimal at the MSE-optimal scale 0.0342, well below the AbsMax scale 0.0625."}
+
+The paper fixes each layer's scale with this weight-MSE criterion *before* optimizing the rounding (Section 5), and AdaRound never changes it. For our neuron we keep the **pedagogical scale $s = 0.1$**. It is not optimal for these two weights (AbsMax would give $0.245/7 = 0.035$ and almost no error); it is deliberately coarse so that every rounding decision has a visible effect.
+
+## 3. Why round-to-nearest fails {toc-label="3. Why round-to-nearest fails"}
+
+With the scale fixed, each weight goes either to the grid point below it (floor) or above it (ceil). Two weights give only four configurations, so we can try them all and find the exact optimum. We write $B_i = 0$ for floor and $B_i = 1$ for ceil, and measure two errors: the **weight error** $\|W - \hat W\|_F^2$ and the **output error** $\mathbb{E}_x\bigl[\|Wx - \hat Wx\|_2^2\bigr]$, averaged over the calibration inputs.
+
+| rounding $(B_1, B_2)$ | $\hat W$ | weight error | output error | |
+|:---:|:---:|:---:|:---:|:---:|
+| $(0, 0)$ | $(0.2, 0.2)$ | **0.003625** | 0.005425 | RTN |
+| $(0, 1)$ | $(0.2, 0.3)$ | 0.004625 | **0.002425** | best outputs |
+| $(1, 0)$ | $(0.3, 0.2)$ | 0.005625 | 0.002925 | |
+| $(1, 1)$ | $(0.3, 0.3)$ | 0.006625 | 0.009925 | |
+
+RTN is, by construction, the best configuration for the weight error. For the output error it is only third out of four (@fig-errors).
+
+![The four floor/ceil configurations of the reference neuron. The configuration with the smallest weight error (RTN) is not the one with the smallest output error.](figures/fig4_weight_vs_output_error.png){#fig-errors .plot fig-alt="Scatter plot of output error against weight error for the four configurations. RTN (0, 0) has the smallest weight error but an output error of about 0.0054; configuration (0, 1) has a larger weight error and the smallest output error, about 0.0024."}
+
+Why? Write the weight perturbation as $\Delta w = \hat W - W$. For a linear neuron, the output error is a quadratic form in $\Delta w$:
+
+$$
+\mathbb{E}_x\bigl[(\Delta w\, x)^2\bigr] = \Delta w\, \mathbb{E}\bigl[x x^\top\bigr]\, \Delta w^\top,
+\qquad
+\mathbb{E}\bigl[x x^\top\bigr] = \begin{bmatrix} 1 & 0.5 \\ 0.5 & 1 \end{bmatrix}.
+$$
+
+The off-diagonal $0.5$ comes from the correlation between the two inputs. It adds the cross term $2 \cdot 0.5\, \Delta w_1 \Delta w_2$, which *penalizes* errors of the same sign and *rewards* errors of opposite signs. RTN rounds both weights down, so both errors are negative and the cross term hurts. The weight error has no such term, so it cannot see this. This formula reproduces the four output errors of the table exactly.
+
+This is the central observation of the paper: rounding each weight independently ignores how errors combine. The paper shows the same effect at scale (Section 2, Table 1). With only ResNet-18's first layer quantized to 4 bits, nearest rounding reaches 52.29% ImageNet accuracy, while the best of 100 *random* stochastic roundings reaches 63.06%. In a real network, though, we cannot try $2^N$ configurations, and we first need to know which quantity to preserve.
+
+## 4. The mathematical motivation behind AdaRound {toc-label="4. Mathematical motivation"}
+
+What we really want is the rounding perturbation $\Delta w$ that increases the task loss $\mathcal{L}$ the least:
+
+$$
+\min_{\Delta w}\;
+\mathbb{E}_{x,y}\bigl[\mathcal{L}(x, y, w + \Delta w) - \mathcal{L}(x, y, w)\bigr].
+$$
+
+A second-order Taylor expansion around the pretrained weights gives
+
+$$
+\Delta\mathcal{L} \approx g^\top \Delta w + \tfrac{1}{2}\, \Delta w^\top H\, \Delta w,
+$$
+
+with $g$ the expected gradient and $H$ the expected Hessian of the loss. For a network trained to convergence, $g \approx 0$, and the objective becomes $\Delta w^\top H\, \Delta w$.
+
+This is the general version of Section 3. The **off-diagonal terms of $H$ couple the errors of different weights**, whereas RTN minimizes $\sum_i \Delta w_i^2$, as if $H$ were the identity. For our neuron with a squared-error loss, $H$ is proportional to exactly the matrix $\mathbb{E}[xx^\top]$ above.
+
+The full Hessian of a network is far too large to compute, so the paper simplifies it in three steps (@fig-approximations; Sections 3.1 and 3.2 of the paper). It ignores interactions between layers, so each layer can be optimized on its own. It approximates the Hessian of the loss with respect to each layer's pre-activations as diagonal. And it assumes that this diagonal does not depend on the data sample and is positive, so it only rescales each output and does not change the minimizer. What remains is a **local output reconstruction** problem:
+
+$$
+\min_{\hat W}\; \mathbb{E}_x\bigl[\|Wx - \hat Wx\|_2^2\bigr].
+$$
+
+::: {#fig-approximations .excalidraw}
+![](figures/fig-approximations.svg){fig-alt="Four stacked boxes linked by downward arrows: task loss, the whole-network quadratic form, the per-layer quadratic form, and the local output MSE. The arrows are labeled: second-order Taylor expansion with gradient near zero; ignore interactions between layers; pre-activation Hessian diagonal, sample-independent and positive. Side notes say that off-diagonal entries of H couple the errors of different weights, and that the last box is what AdaRound minimizes."}
+
+From the task loss to the objective that AdaRound optimizes: each arrow is one approximation made by the paper.
+:::
+
+These are **approximations**, not properties of arbitrary networks, and they are justified by experiments. On ResNet-18's first layer, the local objective even slightly outperforms the Hessian-based one (Table 2 of the paper). The Hessian also only **motivates** the method: it is never computed. The algorithm needs nothing but each layer's inputs and outputs on unlabeled data. The full derivation is in Sections 2, 3.1, 3.2 and Appendix B of the paper.
+
+## 5. From binary decisions to differentiable rounding {toc-label="5. Differentiable rounding"}
+
+With the scale fixed, the only freedom is to round each weight down or up. Let $B_{ij} \in \{0, 1\}$ be that decision:
+
+$$
+\hat W = s \cdot \operatorname{clip}\!\left(\left\lfloor W/s \right\rfloor + B,\; q_{\min},\, q_{\max}\right).
+$$
+
+Choosing all the $B_{ij}$ jointly is a **combinatorial** problem: a layer with $N$ weights has $2^N$ configurations. Written out, it is a *quadratic unconstrained binary optimization* (QUBO) problem, which is NP-hard in general, and generic solvers could only handle small layers in the paper's experiments (Appendix A). Gradient descent does not apply either, because $B$ is discrete and rounding has zero derivative almost everywhere.
+
+AdaRound's idea is to let each decision become **continuous** for a while. Instead of jumping between floor and ceil, each weight can slide between them (@fig-soft-rounding). Every weight gets its own auxiliary parameter $V_{ij} \in \mathbb{R}$, and the decision becomes the continuous value $h(V_{ij}) \in [0, 1]$:
+
+$$
+h(V) = \operatorname{clip}\!\left(1.2\,\sigma(V) - 0.1,\; 0,\; 1\right),
+\qquad
+\tilde W(V) = s \cdot \operatorname{clip}\!\left(\left\lfloor W/s \right\rfloor + h(V),\; q_{\min},\, q_{\max}\right).
+$$ {#eq-soft}
+
+::: {#fig-soft-rounding .excalidraw}
+![](figures/fig-soft-rounding.svg){fig-alt="A number line with the floor 0.2 and the ceil 0.3 marked, and the weight w2 = 0.245 between them, where h(V) starts at 0.45. An arrow to the left reads h(V) to 0: round down; an arrow to the right reads h(V) to 1: round up. Below: soft weight w-tilde equals s times floor of w over s plus h(V), with h(V) between 0 and 1."}
+
+Soft rounding of one weight: $h(V)$ is the fraction of a grid step added to the floor. Optimization pushes it to 0 (round down) or 1 (round up).
+:::
+
+- The original weights $W$, their floor and the scale $s$ stay **frozen**. AdaRound does not learn new weights; it only learns in which direction to round them, so gradients flow into $V$ only.
+- During optimization, $h$ may take **intermediate values**, so $\tilde W$ is not yet on the grid. This is what makes the problem differentiable, and it lets the optimizer feel how several decisions interact before committing to any of them.
+- The **rectified sigmoid** $h$ is a sigmoid stretched to $[-0.1, 1.1]$ and clipped to $[0, 1]$ (stretch parameters $\zeta = 1.1$ and $\gamma = -0.1$ in the paper). Unlike a plain sigmoid, it reaches exactly $0$ and $1$ for finite $V$, and its gradient is still large when it gets there (@fig-rect-sigmoid). The paper finds it slightly better than a plain sigmoid (Table 3).
+
+![Left: the rectified sigmoid reaches exactly 0 and 1 at V ≈ ±2.4, while the ordinary sigmoid only approaches them asymptotically. Right: near the endpoints, the rectified sigmoid's gradient stays large until the clip, whereas the sigmoid's gradient decays to zero.](figures/fig6_rect_sigmoid.png){#fig-rect-sigmoid .plot fig-alt="Left: the sigmoid and the rectified sigmoid against V; the rectified one reaches 0 and 1 at about V = ±2.4. Right: their derivatives; the rectified sigmoid's stays near 0.09 until it drops to zero at the clip points, while the sigmoid's decays smoothly."}
+
+**Initialization.** $V$ starts where the soft weights equal the original weights exactly. If $r = W/s - \lfloor W/s \rfloor$ is the position of a weight between its two grid points, solving $h(V) = r$ gives
+
+$$
+V_{\mathrm{init}} = \log\!\left(\frac{r + 0.1}{1.1 - r}\right).
+$$
+
+For our neuron, $r = (0.4, 0.45)$, and $\tilde W(V_{\mathrm{init}}) = (0.24, 0.245)$ is exactly $W$.
+
+```python
+ZETA, GAMMA = 1.1, -0.1
+
+
+def rect_sigmoid(V):
+    return torch.clamp(torch.sigmoid(V) * (ZETA - GAMMA) + GAMMA, 0, 1)
+
+
+def soft_quantize(W_floor, V, s, bits=4):
+    q_min, q_max = int_bounds(bits)
+    return s * torch.clamp(W_floor + rect_sigmoid(V), q_min, q_max)
+
+
+def init_V(W, s):
+    r = W / s - torch.floor(W / s)
+    return torch.log((r - GAMMA) / (ZETA - r))  # h(V_init) = r
+```
+
+The reconstruction error therefore starts at zero. That is a good starting point, but it also reveals a problem.
+
+## 6. Rounding regularization and annealing {toc-label="6. Annealed regularization"}
+
+If we only minimized the reconstruction error $\mathbb{E}_x\|Wx - \tilde W(V)x\|^2$, the optimizer would have nothing to do: $V_{\mathrm{init}}$ already reaches its global minimum, zero, by reproducing the floating-point weights. The relaxed problem allows continuous weights, so its best solution is not to quantize at all. A second term has to push every $h(V_{ij})$ to $0$ or $1$:
+
+$$
+f_{\mathrm{reg}}(V) = \sum_{i,j} \left(1 - \left|2h(V_{ij}) - 1\right|^{\beta}\right).
+$$ {#eq-reg}
+
+Each term is $0$ when $h \in \{0, 1\}$ and maximal at $h = 0.5$, so the regularizer is minimized exactly by binary decisions. The loss becomes
+
+$$
+\mathcal{L}(V) = \mathbb{E}_x\|Wx - \tilde W(V)x\|_2^2 + \lambda\, f_{\mathrm{reg}}(V),
+$$
+
+with two hyperparameters. **$\lambda$** sets how strongly binarization competes with reconstruction, and a suitable value depends on the scale of the reconstruction loss. **$\beta$** sets the *shape* of each term: with a large $\beta$, the term is nearly flat at $1$ and drops sharply near $0$ and $1$ (@fig-regularizer).
+
+What matters is the regularizer's **gradient**, not its **value**. With a large $\beta$, the value is large, but its gradient is almost zero in the interior: only weights that are already near $0$ or $1$ are pulled to the end, and all the others remain free to follow the reconstruction loss. As $\beta$ decreases, the gradient reaches into the interior and eventually pushes every $h$ to its nearer endpoint. This is why $\beta$ is **annealed from a large to a small value**: first let reconstruction choose the direction of each weight, then force a commitment.
+
+![Left: one term of the rounding regularizer as a function of h. Right: magnitude of its gradient. Large β (start of annealing) only acts near 0 and 1; small β (end of annealing) pulls every value towards its nearest endpoint.](figures/fig7_regularizer.png){#fig-regularizer .plot fig-alt="Left: the regularizer term against h for β = 20, 8, 4 and 2; all are zero at h = 0 and 1 and equal to 1 at h = 0.5, larger β giving a flatter top. Right: gradient magnitude on a log scale; for large β it is negligible in the middle of the interval and large only near the ends."}
+
+The paper illustrates annealing (its Figure 2) but does not list the schedule. We use the defaults of AIMET's implementation [@aimet], which Section 10 also uses: $\lambda = 0.01$, $\beta$ decayed from 20 to 2 with a cosine schedule, and no regularization during a warm-up over the first 20% of the iterations.
+
+```python
+def rounding_reg(V, beta):
+    return (1 - (2 * rect_sigmoid(V) - 1).abs().pow(beta)).sum()
+
+
+def beta_schedule(t, n_iters, beta_range=(20.0, 2.0), warm_start=0.2):
+    if t < warm_start * n_iters:
+        return None  # warm-up: no regularization
+    start, end = beta_range
+    progress = (t - warm_start * n_iters) / ((1 - warm_start) * n_iters)
+    return end + 0.5 * (start - end) * (1 + math.cos(math.pi * progress))
+```
+
+## 7. Implementing AdaRound from scratch {toc-label="7. AdaRound from scratch"}
+
+We now have every component. The function below assembles them into AdaRound for one linear layer. It keeps four objects apart: the original weights $W$ (frozen), the rounding parameters $V$ (the only trainable tensor), the soft weights $\tilde W(V)$ (used during optimization), and the integer weights $Q$ (the result). Its two optional arguments, `X_hat` and `act`, are explained in Section 8; without them, the loss is exactly the one of Section 6.
+
+```python
+def adaround(W, s, X, bits=4, *, b=None, X_hat=None, act=None,
+             lam=0.01, n_iters=2000, lr=1e-2):
+    q_min, q_max = int_bounds(bits)
+    W_floor = torch.floor(W / s)
+    V = init_V(W, s).requires_grad_(True)
+    optimizer = torch.optim.Adam([V], lr=lr)
+
+    X_hat = X if X_hat is None else X_hat
+    act = act or (lambda z: z)
+    with torch.no_grad():
+        target = act(F.linear(X, W, b))
+
+    for t in range(n_iters):
+        W_soft = soft_quantize(W_floor, V, s, bits)
+        recon = ((act(F.linear(X_hat, W_soft, b)) - target) ** 2).sum(dim=1).mean()
+        beta = beta_schedule(t, n_iters)
+        loss = recon if beta is None else recon + lam * rounding_reg(V, beta)
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+
+    B = (rect_sigmoid(V) >= 0.5).to(W.dtype)  # hard decision: floor or ceil
+    return torch.clamp(W_floor + B, q_min, q_max).to(torch.int64)
+```
+
+We run it on the reference neuron, with 2,000 Adam iterations, a learning rate of $10^{-2}$ and $\lambda = 0.01$:
+
+| method | integer weights $Q$ | $\hat W$ | weight error | output error |
+|:---|:---:|:---:|:---:|:---:|
+| RTN | $(2, 2)$ | $(0.2, 0.2)$ | 0.003625 | 0.005425 |
+| AdaRound | $(2, 3)$ | $(0.2, 0.3)$ | 0.004625 | **0.002425** |
+| optimum, by trying all four | $(2, 3)$ | $(0.2, 0.3)$ | 0.004625 | **0.002425** |
+
+AdaRound finds the optimum. @fig-trajectories shows how it gets there.
+
+![The optimization of the reference neuron. Left: h(V) of both weights, starting at their fractional parts 0.40 and 0.45. Middle: reconstruction loss and weighted regularization λ·f_reg (log scale). Right: β schedule. The shaded area is the warm-up without regularization.](figures/fig8_trajectories.png){#fig-trajectories .plot fig-alt="Three panels over 2,000 iterations. Left: h(V1) stays at 0.40 and h(V2) at 0.45 until about iteration 1,550, then h(V1) drops to 0 and h(V2) rises to 1. Middle: the weighted regularizer is about 0.02 until it collapses near iteration 1,640, while the reconstruction loss rises to about 0.0024. Right: β decays from 20 to 2 after the warm-up."}
+
+During the warm-up, reconstruction is perfect and nothing moves. Once $\beta$ is small enough for the regularizer to act, $h(V_1)$ heads to its nearer endpoint, $0$. This makes the first weight's error negative, and the reconstruction loss, through the input correlation, pushes the second weight *up* to compensate. Because it started closer to the midpoint ($r = 0.45$), $h(V_2)$ crosses $0.5$ and ends at $1$. Gradient descent has found the configuration $(0, 1)$ that we found by trying all four. Both values end exactly binary, so the soft and hard weights coincide and $\lambda f_{\mathrm{reg}}$ drops to zero.
+
+A relaxation is not guaranteed to find the global optimum, so we varied $\lambda$:
+
+| $\lambda$ | final $h(V)$ | binary? | hard decision $B$ | output error |
+|:---:|:---:|:---:|:---:|:---:|
+| $0$ | $(0.400, 0.450)$ | no | $(0, 0)$, RTN | 0.005425 |
+| $10^{-4}$ | $(0.396, 0.450)$ | no | $(0, 0)$, RTN | 0.005425 |
+| $10^{-3}$ | $(0.273, 0.523)$ | no | $(0, 1)$ | 0.002425 |
+| $10^{-2}$, $10^{-1}$, $1$ | $(0, 1)$ | yes | $(0, 1)$ | 0.002425 |
+
+With $\lambda \ge 10^{-2}$, the optimization converges to binary decisions and to the optimum. A learning rate of $10^{-3}$ with 10,000 iterations gives the same results. With $\lambda \le 10^{-4}$, the regularizer is too weak: $h$ stays near its initial value, and the final threshold at $0.5$ falls back to RTN. At $\lambda = 10^{-3}$, the hard decision is optimal but $h$ is not binary, so the soft loss would be a misleading estimate of the final error.
+
+The initialization matters too. Starting from 50 random values of $V$ instead of $V_{\mathrm{init}}$, 40 runs find the optimum, 9 end in $(1, 0)$, the second-best configuration, and one ends in $(1, 1)$, the worst. $(1, 0)$ is a local minimum: once $w_1$ has been rounded up, rounding $w_2$ down is the best response. Starting from the exact FP32 weights avoids these failures here; on real layers, it is a good default rather than a guarantee.
+
+## 8. Asymmetric reconstruction and the complete algorithm {toc-label="8. Asymmetric reconstruction"}
+
+So far our neuron was a network of its own. In a real network, AdaRound quantizes the layers one after another, and **once the earlier layers are quantized, the inputs of the current layer change**. We write $x$ for the inputs of a layer in the original FP32 network, $\hat x$ for its inputs in the network whose previous layers are already quantized, and $f_a$ for the activation function that follows it. The paper's final objective compares the two networks after the activation:
+
+$$
+\mathcal{L}(V) = \bigl\|f_a(Wx) - f_a\bigl(\tilde W(V)\hat x\bigr)\bigr\|_F^2 + \lambda\, f_{\mathrm{reg}}(V).
+$$ {#eq-final}
+
+It is called **asymmetric** because the two sides receive different inputs. The quantized layer is no longer asked to imitate the FP32 layer on FP32 inputs, a situation that never happens at inference. It is asked to produce the FP32 *outputs* from the inputs it will actually receive, so it can compensate for the errors of the layers before it. Comparing **after the activation** focuses the effort on errors that propagate: with a ReLU, an output that is negative in both networks is $0$ in both, and its error does not matter.
+
+To see this on our neuron, we give it a preceding layer that multiplies each raw input $u$ by a gain of $1.15$, and a ReLU after it (@fig-asymmetric). Quantized with a step of $0.25$, the gain becomes $1.25$: in the partially quantized network, every input of our neuron arrives about 8.7% too large.
+
+::: {#fig-asymmetric .excalidraw}
+![](figures/fig-asymmetric.svg){fig-alt="Two parallel chains. Top, FP32 network: previous layer with gain 1.15, producing x, then the neuron W = (0.24, 0.245), then ReLU, giving the target f(Wx). Bottom, partially quantized network: quantized previous layer with gain 1.25, producing x-hat, about 1.087 x and 8.7 percent too large, then the soft-quantized weights W-tilde(V) being optimized, then ReLU, giving f(W-tilde x-hat). A double arrow between the two outputs reads: minimize the squared norm over V."}
+
+Asymmetric reconstruction on the extended example. The optimized layer receives the inputs $\hat x$ produced by the already quantized previous layer, and must reproduce the outputs of the FP32 network.
+:::
+
+Each column below is what one version of the objective would minimize. The last one is also the true error of this small network, since it compares its final outputs with those of the FP32 network.
+
+| $B$ | symmetric $\mathbb{E}\lVert Wx-\hat Wx\rVert^2$ | asymmetric $\mathbb{E}\lVert Wx-\hat W\hat x\rVert^2$ | asymmetric + ReLU (@eq-final) |
+|:---:|:---:|:---:|:---:|
+| $(0, 0)$ | 0.005425 | **0.001898** | **0.001891** |
+| $(0, 1)$ | **0.002425** | 0.005253 | 0.002565 |
+| $(1, 0)$ | 0.002925 | 0.005796 | 0.005518 |
+| $(1, 1)$ | 0.009925 | 0.020967 | 0.020960 |
+
+The symmetric objective still selects $(0, 1)$, the optimum of Section 3. But the inputs now arrive too large, and the best response is to round **both** weights down, which shrinks the output back towards its FP32 value. Both asymmetric objectives see this and select $(0, 0)$: the best rounding of a layer depends on what happens before it. The ReLU column differs from the pre-activation one, too. On the input $(1, -1)$, the FP32 output $-0.005$ becomes $0$, so a configuration whose quantized output is also negative there pays nothing for that input, and the error of $(0, 1)$ drops. Here this does not change the winner. Called with `X_hat` and `act=torch.relu`, our `adaround` function finds $(0, 0)$, with a true error of 0.001891 against 0.002565 for the symmetric choice.
+
+The paper describes the complete procedure in prose (Sections 3.3 and 5) without an algorithm box; Algorithm 1 summarizes it.
+
+::: {.algorithm}
+[Algorithm 1]{.algo-label} [Layer-wise AdaRound, following @nagel2020]{.algo-title}
+
+**Input:** pretrained weights $W_1, \ldots, W_L$; unlabeled calibration set $\mathcal{D}$; bit width $b$; iterations $T$; regularization weight $\lambda$; decreasing schedule $\beta_1, \ldots, \beta_T$
+
+**Output:** integer weights $Q_1, \ldots, Q_L$ and scales $s_1, \ldots, s_L$
+
+1. **for** $\ell = 1, \ldots, L$ **do** [layers in forward order]{.algo-comment}
+    1. $s_\ell \leftarrow \arg\min_{s}\, \lVert W_\ell - s\,\operatorname{clip}(\operatorname{round}(W_\ell/s), q_{\min}, q_{\max}) \rVert_F^2$ [fixed from now on]{.algo-comment}
+    2. On $\mathcal{D}$, collect the inputs $x$ of layer $\ell$ in the FP32 network and its inputs $\hat x$ when layers $1, \ldots, \ell-1$ are quantized
+    3. $r \leftarrow W_\ell/s_\ell - \lfloor W_\ell/s_\ell \rfloor$, $\;V \leftarrow \log\frac{r + 0.1}{1.1 - r}$ [so that $\tilde W(V) = W_\ell$]{.algo-comment}
+    4. **for** $t = 1, \ldots, T$ **do**
+        1. Sample a mini-batch of pairs $(x, \hat x)$
+        2. $\tilde W \leftarrow s_\ell\, \operatorname{clip}(\lfloor W_\ell/s_\ell \rfloor + h(V), q_{\min}, q_{\max})$ [@eq-soft]{.algo-comment}
+        3. $\mathcal{L} \leftarrow \lVert f_a(W_\ell x) - f_a(\tilde W \hat x) \rVert_F^2 + \lambda\, f_{\mathrm{reg}}(V; \beta_t)$ [@eq-final]{.algo-comment}
+        4. $V \leftarrow \operatorname{Adam}(V, \nabla_V \mathcal{L})$ [$W_\ell$ and $s_\ell$ stay frozen]{.algo-comment}
+    5. **end for**
+    6. $Q_\ell \leftarrow \operatorname{clip}(\lfloor W_\ell/s_\ell \rfloor + \mathbb{1}[h(V) \ge 0.5], q_{\min}, q_{\max})$ [$h(V)$ has converged to 0 or 1]{.algo-comment}
+    7. Replace $W_\ell$ by $s_\ell Q_\ell$ and discard $V$ [nothing is added at inference]{.algo-comment}
+2. **end for**
+:::
+
+The paper only states that $h(V)$ converges to $0$ or $1$; the explicit threshold in line 11 follows AIMET's implementation and makes the final step well defined when a few values have not fully converged. The paper uses 1,024 unlabeled images, a batch size of 32 and 10,000 Adam iterations per layer (Section 5).
+
+## 9. A small experimental study {toc-label="9. Experimental study"}
+
+Four configurations are too few to compare design choices, so we scale the same setting up while keeping its key property, correlated inputs. The network is a two-layer MLP ($16 \to 64 \to \text{ReLU} \to 8$), pretrained on a synthetic regression task whose 16 input features are generated from only 4 latent factors. Its weights are quantized to INT4, with one MSE-optimal scale per layer, using 256 unlabeled calibration inputs and the settings of Section 7.
+
+We measure the error of the final *hard-quantized* network on 4,096 held-out inputs, relative to the FP32 network: $\mathbb{E}\|f(x) - \hat f(x)\|^2 / \sum_k \operatorname{Var}[f_k(x)]$. A value of $0.01$ means that quantization changes 1% of the output variance. The full method uses asymmetric reconstruction with the ReLU and an annealed $\beta$; each other row changes one component of it. Every experiment is repeated with 5 seeds, each with a new pretrained network and new data.
+
+| variant | relative output error | vs. RTN | decisions ≠ RTN | $h(V)$ not binary at the end |
+|:---|:---:|:---:|:---:|:---:|
+| RTN | 0.0252 ± 0.0033 | — | 0% | — |
+| **AdaRound, full** | **0.0021 ± 0.0006** | 11.8× lower | 17.4% | 0% |
+| no regularization ($\lambda = 0$) | 0.0085 ± 0.0022 | 3.0× lower | 12.6% | 84.8% |
+| fixed $\beta = 2$ | 0.0128 ± 0.0029 | 2.0× lower | 10.1% | 0% |
+| symmetric objective | 0.0043 ± 0.0012 | 5.8× lower | 14.9% | 0% |
+| asymmetric, no ReLU | 0.0020 ± 0.0005 | 12.5× lower | 17.0% | 0% |
+
+![Relative output error of the hard-quantized INT4 MLP on held-out inputs (lower is better, log scale). Dots are individual seeds; bars span their mean ± one standard deviation.](figures/fig10_ablation.png){#fig-ablation .plot fig-alt="Dot plot of relative output error on a log scale for six variants over five seeds. RTN is around 0.025; full AdaRound and the asymmetric variant without ReLU are around 0.002; the symmetric variant around 0.004; no regularization around 0.0085; fixed β = 2 around 0.013."}
+
+**Adaptive vs. nearest rounding.** With the same scales and the same integer range, changing the rounding direction of 17.4% of the weights reduces the output error of the INT4 network about 12 times, consistently across seeds.
+
+**Regularization.** Without $f_{\mathrm{reg}}$, nothing forces a decision: 84.8% of the $h(V)$ values are still fractional at the end, so the final threshold at $0.5$ is a step the optimizer never evaluated. This variant still beats RTN, because the reconstruction loss moves some $h$ across $0.5$ in useful directions, but its error is about four times that of the full method.
+
+**Annealing.** A fixed $\beta = 2$ is the worst AdaRound variant. Its gradient is strong everywhere (@fig-regularizer), so as soon as the warm-up ends, every $h$ is pushed to its *nearest* endpoint before the reconstruction loss can steer it. It changes only 10.1% of the decisions relative to RTN, against 17.4% with annealing.
+
+**Asymmetric reconstruction.** Feeding the second layer the inputs it will actually receive halves the error compared with the symmetric objective, because it compensates for the first layer. **Comparing after the ReLU** makes no measurable difference here (within one standard deviation); in the paper, its gain on ResNet-18 is also small (68.37% → 68.60%, Table 4).
+
+These measurements come from a small synthetic network, so their magnitudes do not transfer to real models; their directions agree with the paper's ablations on ResNet-18.
+
+## 10. Hands-on: AdaRound with AIMET {toc-label="10. Hands-on with AIMET"}
+
+Our function handles one linear layer whose inputs we already have. A real network needs more: collecting every layer's inputs in both the FP32 and the partially quantized network, handling convolutions, folding batch normalization into the weights, matching the quantizer settings to the target hardware, and exporting the result. **AIMET** (AI Model Efficiency Toolkit, from Qualcomm, where AdaRound was developed) does all of this [@aimet]. Its AdaRound defaults are the choices of Section 6: $\lambda = 0.01$, $\beta$ from 20 to 2, a 20% warm-up, and asymmetric reconstruction with each layer's activation.
+
+The workflow has four steps, shown below for a pretrained ResNet-18 with 4-bit weights and 8-bit activations (API of `aimet-torch` 2.44):
+
+1. **Prepare the model** for AIMET and **fold batch normalization** into the convolutions, as in the paper.
+2. **Run AdaRound.** `Adaround.apply_adaround` optimizes the rounding of every convolutional and linear layer on unlabeled calibration images, writes the result into the weights and saves the weight encodings (scales and offsets) to a JSON file.
+3. **Build a quantization simulation** of the rounded model and **freeze the AdaRound encodings** before calibrating. Otherwise, calibration would recompute the weight scales and lose the learned rounding.
+4. **Calibrate the activations** on the same images; the simulated model can then be evaluated or exported.
+
+```python
+import torch
+from aimet_torch.adaround.adaround_weight import Adaround, AdaroundParameters
+from aimet_torch.batch_norm_fold import fold_all_batch_norms
+from aimet_torch.common.defs import QuantScheme
+from aimet_torch.model_preparer import prepare_model
+from aimet_torch.quantsim import QuantizationSimModel
+from torchvision.models import ResNet18_Weights, resnet18
+
+model = prepare_model(resnet18(weights=ResNet18_Weights.IMAGENET1K_V1).eval())
+fold_all_batch_norms(model, input_shapes=(1, 3, 224, 224))
+dummy_input = torch.rand(1, 3, 224, 224)
+scheme = QuantScheme.post_training_tf_enhanced
+
+# calib_loader yields batches of unlabeled, preprocessed images
+params = AdaroundParameters(data_loader=calib_loader, num_batches=len(calib_loader),
+                            default_num_iterations=10_000)
+ada_model = Adaround.apply_adaround(model, dummy_input, params, path="out",
+                                    filename_prefix="adaround", default_param_bw=4,
+                                    default_quant_scheme=scheme)
+
+sim = QuantizationSimModel(ada_model, dummy_input, quant_scheme=scheme,
+                           default_param_bw=4, default_output_bw=8)
+sim.set_and_freeze_param_encodings(encoding_path="out/adaround.encodings")
+
+
+def calibrate(sim_model):
+    with torch.no_grad():
+        for images in calib_loader:
+            sim_model(images)
+
+
+sim.compute_encodings(calibrate)
+```
+
+Three details matter when using it:
+
+- **A fair baseline.** An RTN baseline is the same `QuantizationSimModel` built on the original model. With the same quantization scheme (`post_training_tf_enhanced`, a search for the weight range that minimizes quantization noise, in the spirit of Section 2), it uses exactly the same scales as AdaRound, so only the rounding differs.
+- **Per-channel scales.** Unlike the paper, AIMET's default configuration gives each output channel its own scale. This makes RTN much stronger than with one scale per layer, so expect a smaller gap than the paper reports.
+- **Simulation is not deployment.** `QuantizationSimModel` computes in floating point with weights rounded to the values a 4-bit model would use. It measures accuracy, not size or speed. Real memory savings and speedups come from exporting the model and its encodings (`sim.export`) to a runtime with low-bit integer kernels.
+
+## 11. What the original paper demonstrated {toc-label="11. Results of the paper"}
+
+The numbers below are **published results** from @nagel2020, not results of this article. They are ImageNet top-1 accuracies (%), with 4-bit weights and one scale per layer, activations in FP32 unless stated otherwise, and AdaRound results given as mean ± standard deviation over 5 seeds.
+
+**AdaRound recovers most of the FP32 accuracy** (Table 7, with 2,048 unlabeled images):
+
+| Model | FP32 | Nearest, W4A32 | AdaRound, W4A32 | AdaRound, W4A8 |
+|---|:---:|:---:|:---:|:---:|
+| ResNet-18 | 69.68 | 23.99 | 68.71 ± 0.06 | 68.55 ± 0.01 |
+| ResNet-50 | 76.07 | 35.60 | 75.23 ± 0.04 | 75.01 ± 0.05 |
+
+The same table shows similarly large recoveries for InceptionV3 (1.67 → 75.76) and MobileNetV2 (8.09 → 69.78, with cross-layer equalization as preprocessing), and Table 9 extends the method to semantic segmentation with DeepLabV3+.
+
+**Each component contributes** (ResNet-18, Tables 2 to 6):
+
+| Experiment | Result |
+|---|---|
+| Local MSE vs. task-loss Hessian objective, first layer only (Table 2) | 69.39 ± 0.04 vs. 68.62 ± 0.17 |
+| Layer-wise → asymmetric → asymmetric + ReLU reconstruction (Table 4) | 66.56 → 68.37 → 68.60 |
+| Straight-through estimator on the same objective, without $f_{\mathrm{reg}}$ (Table 5) | 66.63 ± 0.06 vs. 68.60 ± 0.09 for AdaRound |
+| Scale from Min-Max / weight MSE / output MSE, nearest rounding (Table 6) | 0.23 / 23.99 / 42.89 |
+| The same three scales with AdaRound (Table 6) | 61.96 / 68.60 / 68.62 |
+
+Asymmetric reconstruction is the largest gain after the relaxation itself, and the ReLU adds a little more, consistent with our ablation. The scale matters for both methods: on a poor Min-Max grid, AdaRound loses more than 6 points, while it barely depends on which MSE-based grid is used. AdaRound optimizes the rounding *given* a grid; it does not fix a bad one.
+
+**Calibration data** (Section 5.1 and Figure 4 of the paper). With only 256 images, AdaRound is within 2% of FP32 accuracy, and images from other datasets (Pascal VOC, MS COCO) cost less than 0.2% on average. The method needs representative inputs, but neither labels nor exactly the training distribution.
+
+## 12. Conclusion
+
+Ordinary PTQ rounds each weight to its nearest grid point. AdaRound starts from the fact that weights act **together**: their rounding errors interact through correlated inputs, so the rounding decisions should be chosen jointly, to preserve each layer's *outputs*. A second-order view of the task loss justifies this objective, a rectified-sigmoid relaxation makes it differentiable, and an annealed regularizer turns the relaxed solution back into binary decisions.
+
+**Strengths.** The rounding is *data-aware*, driven by each layer's input statistics. It needs *no labels*: a few hundred to a few thousand unlabeled samples are enough. There is *no end-to-end retraining* and *no explicit Hessian*. And there is *no inference overhead*: $V$ is discarded, and the result is an ordinary quantized model.
+
+**Limitations.** The *scale is fixed*: only the two nearest grid points are considered, so the scale must be chosen well beforehand. The optimization is *local*, one layer at a time with a reconstruction proxy instead of the task loss; asymmetric reconstruction compensates for earlier layers, but not for later ones, and follow-up work such as BRECQ [@li2021brecq] reconstructs whole blocks instead. Calibration *costs more* than RTN, with thousands of iterations per layer, though far less than QAT. And the relaxation has *no global guarantee*: it can end in a local minimum.
+
+### Cheat sheet
+
+| Step | Formula |
+|---|---|
+| Scale selection (fixed) | $s^* = \arg\min_{s>0} \lVert W - s\,\operatorname{clip}(\operatorname{round}(W/s), q_{\min}, q_{\max})\rVert_F^2$ |
+| Initialization | $r = W/s - \lfloor W/s\rfloor, \quad V_{\mathrm{init}} = \log\frac{r + 0.1}{1.1 - r}$ |
+| Rectified sigmoid | $h(V) = \operatorname{clip}(1.2\,\sigma(V) - 0.1,\, 0,\, 1)$ |
+| Soft quantization | $\tilde W(V) = s\,\operatorname{clip}(\lfloor W/s\rfloor + h(V),\, q_{\min},\, q_{\max})$ |
+| Reconstruction loss | $\lVert Wx - \tilde W(V)\,x\rVert_F^2$ |
+| Rounding regularization | $f_{\mathrm{reg}}(V) = \sum_{i,j} 1 - \lvert 2h(V_{ij}) - 1\rvert^{\beta}$, with $\beta$ annealed from 20 to 2 |
+| Asymmetric objective | $\lVert f_a(Wx) - f_a(\tilde W(V)\,\hat x)\rVert_F^2 + \lambda\, f_{\mathrm{reg}}(V)$ |
+| Hard quantization | $Q = \operatorname{clip}(\lfloor W/s\rfloor + \mathbb{1}[h(V) \ge 0.5],\, q_{\min},\, q_{\max}), \quad \hat W = sQ$ |
+
+## References
+
+::: {#refs}
+:::
+
+::: {.changelog}
+Changelog
+
+- [2026-12-01]{.date} First version.
+:::
