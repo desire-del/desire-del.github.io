@@ -1,67 +1,33 @@
-/* From Policy Gradients to PPO — article stylesheet. Everything is scoped to body.pg-article. */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap');
+/* From Policy Gradients to PPO — article stylesheet. Everything is scoped to body.pg-article.
+   Type, colours, headings, the reading guide (.pg-roadmap) and the takeaways (.pg-takeaway) come from the
+   site's styles.css, like every other article. This file only styles the components that exist here:
+   demos, charts, equations, algorithms and the HTML figures. */
 
 /* ---------- Palette ----------
-   One accent (blue) for structure and emphasis, red only for errors and naive estimates,
-   neutrals for everything else. The older colour names are aliases of these roles. */
+   The site's accent for structure and emphasis, red only for errors and naive estimates,
+   neutrals for everything else. The older colour names are aliases of these roles.
+   The site tokens switch for dark mode by themselves, so only red needs a dark value. */
 body.pg-article {
-  --pg-blue:#2f5f98; --pg-red:#b23a3a; --pg-ink:#2f2d29; --pg-muted:#6f6a62;
+  --pg-blue:var(--accent); --pg-red:#b23a3a; --pg-ink:var(--ink); --pg-muted:var(--muted);
   --pg-green:var(--pg-ink); --pg-teal:var(--pg-blue); --pg-purple:var(--pg-blue); --pg-rose:var(--pg-blue); --pg-ochre:var(--pg-muted);
-  --pg-sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --pg-serif:'Source Serif 4',Georgia,'Times New Roman',serif;
-  --pg-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;
+  --pg-sans:var(--sans); --pg-serif:var(--serif); --pg-mono:var(--mono);
   --part:var(--pg-blue);
 }
-body.pg-article.quarto-dark {
-  --pg-blue:#8fb6ea; --pg-red:#f19a9a; --pg-ink:#ece8e1; --pg-muted:#a39d94;
-  --pg-green:var(--pg-ink); --pg-teal:var(--pg-blue); --pg-purple:var(--pg-blue); --pg-rose:var(--pg-blue); --pg-ochre:var(--pg-muted);
-}
+body.pg-article.quarto-dark { --pg-red:#f19a9a; }
 
-/* ---------- Typography ---------- */
-body.pg-article main.content { font-family:var(--pg-serif); font-size:1.12rem; line-height:1.72; font-optical-sizing:auto; }
+/* ---------- Typography: the site's, plus interface type for the interactive parts ---------- */
 body.pg-article main.content :is(p,li) { hyphens:auto; }
-body.pg-article main.content :is(h1,h2,h3,h4,h5,.title,.subtitle,figcaption,table,.pg-demo,.pg-fig,.callout,summary,.pg-roadmap,.pg-takeaway-label) { font-family:var(--pg-sans); }
-body.pg-article main.content code, body.pg-article main.content pre { font-family:var(--pg-mono); font-size:.86em; }
-body.pg-article #title-block-header .title { font-size:clamp(2rem,4.2vw,2.8rem); font-weight:800; line-height:1.12; letter-spacing:-.025em; }
-body.pg-article #title-block-header .subtitle { font-family:var(--pg-serif); font-style:italic; font-size:1.25rem; line-height:1.5; color:var(--blog-editorial); margin-top:.6rem; }
-body.pg-article #title-block-header .quarto-category { background:color-mix(in srgb,var(--pg-blue) 10%,transparent); color:var(--pg-blue); border:none; border-radius:999px; padding:.15rem .6rem; font-family:var(--pg-sans); font-size:.75rem; font-weight:600; }
-body.pg-article main.content > p:first-of-type { font-size:1.28rem; line-height:1.55; color:var(--bs-heading-color); }
+body.pg-article main.content :is(.pg-demo,.pg-fig) { font-family:var(--pg-sans); }
 
-/* Parts: a coloured label above each numbered h2. */
+/* Parts: a small label above each of the six numbered h2. */
 body.pg-article main.content { counter-reset:pgpart; }
 .pg-article :is(#sec-derive,#sec-reduce-noise,#sec-estimate-advantages,#sec-control-updates,#sec-build-ppo,#sec-evaluate) { counter-increment:pgpart; }
-.pg-article section.level2 > h2 { font-size:1.85rem; font-weight:750; letter-spacing:-.02em; line-height:1.2; margin-block:4rem 1.1rem; padding-top:1.4rem; border-top:3px solid var(--part); color:var(--bs-heading-color); }
-.pg-article :is(#sec-derive,#sec-reduce-noise,#sec-estimate-advantages,#sec-control-updates,#sec-build-ppo,#sec-evaluate) > h2::before { content:'Part ' counter(pgpart); display:block; font-size:.78rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--part); margin-bottom:.4rem; }
-.pg-article section.level2 > h2 + p { font-size:1.17rem; color:var(--blog-editorial); }
-.pg-article section.level3 > h3 { font-size:1.38rem; font-weight:700; letter-spacing:-.01em; margin-block:2.8rem .8rem; color:var(--part); }
-.pg-article section.level4 > h4 { font-size:1.1rem; font-weight:650; line-height:1.4; margin-block:2rem .6rem; color:var(--bs-heading-color); }
-.pg-article section.level4 > h4::before { content:''; display:inline-block; width:.55rem; height:.55rem; border-radius:2px; background:var(--part); margin-right:.55rem; transform:translateY(-.08rem); }
-.pg-article main.content strong { color:var(--bs-heading-color); }
+.pg-article :is(#sec-derive,#sec-reduce-noise,#sec-estimate-advantages,#sec-control-updates,#sec-build-ppo,#sec-evaluate) > h2::before { content:'Part ' counter(pgpart); display:block; font-family:var(--mono); font-size:.72rem; font-weight:500; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin-bottom:.5rem; }
 
-/* Table of contents follows the part colours. */
-
-/* ---------- Roadmap ---------- */
-.pg-article .pg-roadmap { background:color-mix(in srgb,var(--pg-blue) 4%,var(--bs-body-bg)); border:1px solid var(--bs-border-color); border-radius:14px; padding:1.3rem 1.5rem; margin-block:2rem 2.8rem; font-family:var(--pg-sans); }
-.pg-article .pg-roadmap > p:first-child { margin-bottom:.6rem; font-size:.78rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--pg-muted); }
-.pg-article .pg-roadmap ol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem 1.4rem; padding:0; margin:0; list-style:none; counter-reset:road; }
-.pg-article .pg-roadmap li { counter-increment:road; display:flex; align-items:center; gap:.7rem; font-size:.98rem; line-height:1.35; }
-.pg-article .pg-roadmap li::before { content:counter(road); flex:none; display:grid; place-items:center; width:1.75rem; height:1.75rem; border-radius:50%; color:#fff; font-weight:700; font-size:.85rem; background:var(--c); }
-.pg-article .pg-roadmap li { --c:var(--pg-blue); }
-body.pg-article.quarto-dark .pg-roadmap li::before { color:#1c1c1f; }
-.pg-article .pg-roadmap a { color:var(--bs-heading-color); text-decoration:none; font-weight:600; }
-.pg-article .pg-roadmap a:hover { color:var(--c); }
-.pg-article .pg-roadmap a:focus-visible { outline:2px solid var(--c); outline-offset:3px; border-radius:2px; }
-
-/* ---------- Equations, recaps, callouts, details ---------- */
+/* ---------- Equations, callouts, details ---------- */
 .pg-article .pg-equation { padding:.7rem 1rem; border-left:4px solid var(--part); background:color-mix(in srgb,var(--part) 5%,transparent); border-radius:0 10px 10px 0; margin-block:1.6rem; }
 .pg-article .math.display { overflow-x:auto; max-width:100%; }
 .pg-article mjx-container[display="true"] { margin-block:1.1rem!important; }
-.pg-article .pg-takeaway { border:1px solid color-mix(in srgb,var(--part) 30%,var(--bs-border-color)); border-left:5px solid var(--part); border-radius:0 14px 14px 0; background:color-mix(in srgb,var(--part) 7%,var(--bs-body-bg)); padding:1.3rem 1.5rem; margin-block:2.4rem 3rem; break-inside:avoid; }
-.pg-article .pg-takeaway > p { margin:0; }
-.pg-article .pg-takeaway > p + p { margin-top:.6rem; }
-.pg-article .pg-takeaway .pg-takeaway-label { display:block; color:var(--part); font-size:.75rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
-.pg-article .pg-takeaway > p:nth-child(2) { font-family:var(--pg-sans); color:var(--bs-heading-color); font-size:1.2rem; font-weight:650; line-height:1.35; }
-.pg-article .pg-takeaway > p:last-child { line-height:1.65; }
 .pg-article .callout { border-radius:12px; border-left-width:5px!important; font-size:1rem; }
 .pg-article details { border:1px solid var(--bs-border-color); border-radius:12px; padding:.2rem 1.1rem; margin-block:1.6rem; background:color-mix(in srgb,var(--part) 3%,var(--bs-body-bg)); }
 .pg-article details > summary { cursor:pointer; padding:.7rem 0; font-size:.98rem; font-weight:600; color:var(--part); list-style-position:outside; }
@@ -73,10 +39,6 @@ body.pg-article.quarto-dark .pg-roadmap li::before { color:#1c1c1f; }
 .pg-article main.content table tbody td, .pg-article main.content table tbody th { padding:.5rem .7rem; border-bottom:1px solid var(--bs-border-color); vertical-align:top; }
 .pg-article main.content table tbody tr:nth-child(even) { background:color-mix(in srgb,var(--pg-ink) 2.5%,transparent); }
 .pg-article main.content table tbody th { font-weight:650; color:var(--bs-heading-color); white-space:nowrap; }
-
-/* ---------- Code ---------- */
-.pg-article div.sourceCode { border-radius:12px; border:1px solid var(--bs-border-color); border-left:4px solid var(--part); background:color-mix(in srgb,var(--part) 4%,var(--bs-body-bg)); }
-.pg-article div.sourceCode pre { padding:.9rem 1rem; }
 
 /* ---------- Figures built from HTML ---------- */
 .pg-article .pg-fig { margin:2.4rem 0; font-family:var(--pg-sans); }
@@ -254,14 +216,11 @@ body.pg-article.quarto-dark .pg-flow-num { color:#1c1c1f; }
   .pg-article .pg-flow-step:not(:last-child)::after { content:'↓'; right:auto; left:50%; top:auto; bottom:-1.25rem; transform:translateX(-50%); }
 }
 @media(max-width:520px) {
-  body.pg-article main.content { font-size:1.06rem; line-height:1.68; }
-  .pg-article section.level2 > h2 { font-size:1.55rem; }
   .pg-article .pg-demo { padding:1rem .85rem; margin-inline:-.25rem; }
   .pg-article .pg-controls { grid-template-columns:1fr; }
   .pg-article .pg-contributions > div { grid-template-columns:5.2rem minmax(2.2rem,1fr) 6.6rem; gap:.35rem; font-size:.8rem; }
   .pg-article .pg-plot .tick { font-size:23px; } .pg-article .pg-plot .axis-label { font-size:22px; } .pg-article .pg-plot .annot { font-size:21px; }
   .pg-article .pg-mdp .edge-label, .pg-article .pg-mdp .note { font-size:21px; } .pg-article .pg-mdp .node-label, .pg-article .pg-mdp .leaf-label { font-size:24px; }
-  .pg-article .pg-roadmap ol { grid-template-columns:1fr; }
   .pg-article .pg-corridor .cell-note, .pg-article .pg-corridor .arrow-label, .pg-article .pg-corridor .cell-swap { font-size:19px; }
   .pg-article .pg-problem .cell-label { font-size:30px; } .pg-article .pg-problem .arrow-label { font-size:21px; } .pg-article .pg-problem :is(.cell-note,.cell-swap,.pgp-policy) { font-size:19px; }
   .pg-article .pg-algorithm { font-size:.85rem; padding:0 .6rem .5rem; }
@@ -270,6 +229,5 @@ body.pg-article.quarto-dark .pg-flow-num { color:#1c1c1f; }
   .pg-article .pg-algorithm li::before { width:1.35rem; font-size:.72rem; }
   .pg-article .pg-algorithm ol ol li::before { left:-1.1rem; width:1rem; }
   .pg-article .pg-bar-row { grid-template-columns:4.2rem minmax(4rem,1fr) 3.4rem; gap:.4rem; }
-  .pg-article .pg-takeaway { padding:1rem 1.1rem; margin-block:1.8rem 2.2rem; }
 }
 @media(prefers-reduced-motion:reduce) { .pg-article * { scroll-behavior:auto!important; transition:none!important; animation:none!important; } }

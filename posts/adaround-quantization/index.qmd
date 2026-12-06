@@ -2,11 +2,15 @@
 title: "Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch"
 subtitle: "Why rounding every weight to its nearest grid point is not optimal, and how to learn better rounding decisions."
 description: "Build AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET."
-author: "SOUSSOU Koffi Désiré"
+author: "Désiré Soussou"   # the same name as the home page and the footer
 date: 2026-12-01
 draft: false
 featured: true   # the one article in the home page's Featured slot
 categories: [Quantization, Model compression, PyTorch]
+includes: [code, experiments]   # badges in the listings: demos, code, experiments
+key-figure: figures/fig1_intro.png   # shown above the title when the article is featured
+series: Model compression   # reading paths on the home page; see index.qmd
+series-part: 1
 image: social-card.png   # link-preview card, made by tools/social-cards.mjs
 image-alt: "soussou. title card: Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch"
 toc: true
@@ -522,5 +526,5 @@ Ordinary PTQ rounds each weight to its nearest grid point. AdaRound starts from 
 Changelog
 
 - [2026-12-01]{.date} First version.
-- [2026-12-06]{.date} The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. Each cheat-sheet formula fits on one line. The article ends with links to the other articles and the RSS feed.
+- [2026-12-06]{.date} The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. Each cheat-sheet formula fits on one line. The article ends with links to the other articles and the RSS feed. The byline shows the author's name as on the rest of the site, with a portrait, and a short author card comes before those links.
 :::

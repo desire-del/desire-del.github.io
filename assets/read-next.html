@@ -1,13 +1,24 @@
 <script>
-// End of an article: the newer and older articles, the archive and the RSS feed.
-// The order, titles and descriptions come from the Writing page, which lists every published
-// article newest first, so nothing has to be kept up to date by hand.
+// End of an article or project page: a short author card, then (articles only) the newer and
+// older articles, the archive and the RSS feed. The order, titles and descriptions come from the
+// Writing page, which lists every published article newest first, so nothing has to be kept up
+// to date by hand. Change the author card's text here; it matches the home page byline.
 document.addEventListener("DOMContentLoaded", async () => {
   const main = document.querySelector("main.content");
-  if (!main || !document.body.classList.contains("journal-post") || !location.pathname.includes("/posts/")) return;
+  if (!main || !document.body.classList.contains("journal-post")) return;
   const root = new URL(document.querySelector('meta[name="quarto:offset"]')?.content || "../../", location.href);
   const page = (path) => new URL(path, root).href;
   const clean = (url) => new URL(url, location.href).pathname.replace(/index\.html$/, "");
+
+  const author = document.createElement("aside");
+  author.className = "author-card";
+  author.setAttribute("aria-label", "About the author");
+  author.innerHTML = `<img src="${page("profile.jpg")}" alt="" width="56" height="56">
+    <p class="author-name">Désiré Soussou</p>
+    <p class="author-bio">Data science engineering student at Télécom Paris and INPT. I explain machine learning methods from scratch, one small problem at a time.</p>
+    <p class="author-links"><a href="${page("about.html")}">About me</a><a href="https://www.linkedin.com/in/desiresoussou">LinkedIn</a></p>`;
+  main.append(author);
+  if (!location.pathname.includes("/posts/")) return;
 
   const nav = document.createElement("nav");
   nav.className = "read-next";

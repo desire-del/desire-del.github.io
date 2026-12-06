@@ -3,9 +3,27 @@
 <script>window['quarto-listings'] = window['quarto-listings'] || {};</script>
 ```
 <% } else { %>
+<%
+// The home page's Featured listing sets  template-params: {figure: true}  to show each article's
+// key-figure (front matter, a path inside the article folder). Other listings stay text only.
+const showFigure = typeof templateParams !== 'undefined' && templateParams && templateParams.figure;
+// Front matter  includes: [demos, code, experiments]  says what the article offers besides the text.
+const includeLabels = {
+  demos: ['bi-sliders', 'Interactive demos'],
+  code: ['bi-code-slash', 'Code'],
+  experiments: ['bi-graph-up', 'Experiments'],
+};
+%>
 :::: {.list .article-previews}
 <% for (const item of items) { %>
-::: {.article-preview <%= metadataAttrs(item) %>}
+<% const figure = showFigure && item['key-figure'] ? item.path.replace(/\\/g, '/').replace(/[^/]*$/, '') + item['key-figure'] : ''; %>
+::: {.article-preview <%= figure ? '.has-figure' : '' %> <%= metadataAttrs(item) %>}
+
+<% if (figure) { %>
+```{=html}
+<div class="listing-figure" aria-hidden="true"><img src="<%- figure %>" alt="" loading="lazy"></div>
+```
+<% } %>
 
 <% if (item.date || item['reading-time']) { %>
 ```{=html}
@@ -22,6 +40,15 @@
 ::: {.listing-description}
 <%= item.description %>
 :::
+<% } %>
+
+<% const includes = (item.includes || []).filter(Boolean); %>
+<% if (includes.length) { %>
+```{=html}
+<ul class="listing-includes" aria-label="Also in this article">
+<% includes.forEach(name => { const [icon, label] = includeLabels[name] || ['', name]; %><li><% if (icon) { %><i class="bi <%- icon %>" aria-hidden="true"></i><% } %><%= label %></li><% }); %>
+</ul>
+```
 <% } %>
 
 <% if (item.status || item.code) { %>

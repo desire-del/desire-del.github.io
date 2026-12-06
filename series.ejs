@@ -1,0 +1,35 @@
+<%
+// Home page "Series": each series is a reading path, its articles numbered in order.
+// An article or project joins one with front matter  series: "<name>"  and  series-part: <n>,
+// and may set a shorter label for the path with  series-title: "...".
+// The series themselves (name, one-line intro, optional "next") are listed under
+// template-params in index.qmd; a series with no published article yet is not shown.
+const defs = (typeof templateParams !== 'undefined' && templateParams && templateParams.series) || [];
+const groups = defs.map(def => ({
+  def,
+  parts: items.filter(item => item.series === def.name)
+    .sort((a, b) => (a['series-part'] || 0) - (b['series-part'] || 0)),
+})).filter(group => group.parts.length);
+%>
+<% if (groups.length === 0) { %>
+```{=html}
+<script>window['quarto-listings'] = window['quarto-listings'] || {};</script>
+```
+<% } else { %>
+:::: {.list .series-list}
+<% for (const group of groups) { %>
+```{=html}
+<section class="series-row" aria-label="<%= group.def.name %> series">
+<div class="series-meta">
+<h3 class="series-name no-anchor"><%= group.def.name %></h3>
+<% if (group.def.intro) { %><p class="series-intro"><%= group.def.intro %></p><% } %>
+</div>
+<ol class="series-parts">
+<% group.parts.forEach(item => { %><li><a href="<%- item.path %>"><%= item['series-title'] || item.title %></a></li>
+<% }); %><% if (group.def.next) { %><li class="series-next"><span>Next: <%= group.def.next %></span></li><% } %>
+</ol>
+</section>
+```
+<% } %>
+::::
+<% } %>

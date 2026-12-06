@@ -16,7 +16,9 @@ listing:
     sort: "date desc"
     max-items: 1
     template: article-preview.ejs
-    fields: [title, description, date, reading-time, categories]
+    template-params:
+      figure: true   # show the article's key-figure (front matter) above its title
+    fields: [title, description, date, reading-time, categories, includes, key-figure]
     date-format: "MMM D, YYYY"
     categories: false
     sort-ui: false
@@ -32,11 +34,31 @@ listing:
     sort: "date desc"
     max-items: 5
     template: article-preview.ejs
-    fields: [title, description, date, reading-time, categories]
+    fields: [title, description, date, reading-time, categories, includes]
     date-format: "MMM D, YYYY"
     categories: false
     sort-ui: false
     filter-ui: false
+  # Reading paths. An article or project joins a series with  series:  and  series-part:  (see series.ejs).
+  # Add a series here before its first article; set  next:  when the following part is planned.
+  - id: series
+    contents: [posts, projects]
+    exclude:
+      draft: true
+    template: series.ejs
+    fields: [title, series, series-part, series-title]
+    sort-ui: false
+    filter-ui: false
+    template-params:
+      series:
+        - name: Post-training
+          intro: "How a pretrained model is shaped into an assistant: supervised fine-tuning, then reinforcement learning."
+          next: preference optimization
+        - name: Model compression
+          intro: "Making trained networks smaller and cheaper to run, starting with post-training quantization."
+        - name: A language model from scratch
+          intro: "Stanford CS336 Assignment 1, built by hand and written up part by part."
+          next: "the Transformer and the training loop (in progress), then experiments"
   # Preserve index.xml independently of the homepage's selection and item limits.
   - id: feed
     contents: posts
@@ -91,14 +113,19 @@ New articles will appear here as they are published. [Browse the writing archive
 :::
 
 ```{=html}
-<nav id="home-topics" aria-labelledby="home-topics-title">
+<section class="home-series" aria-labelledby="home-series-title">
   <div class="section-heading">
-    <h2 id="home-topics-title">Topics</h2>
+    <h2 id="home-series-title">Series</h2>
     <a href="topics.html">Browse by topic <span aria-hidden="true">&rarr;</span></a>
   </div>
-  <div id="home-topic-links" class="topic-links"></div>
-  <p class="topics-empty">Browse the subjects covered in published articles.</p>
-</nav>
+```
+
+::: {#series}
+:::
+
+```{=html}
+</section>
+
 
 <section class="home-projects" aria-labelledby="home-projects-title">
   <h2 id="home-projects-title">Projects &amp; experiments</h2>
@@ -111,41 +138,4 @@ New articles will appear here as they are published. [Browse the writing archive
 :::
 ::::
 
-```{=html}
-<script>
-// Quarto owns article selection and RSS. Turn its category labels into topic links.
-document.addEventListener("DOMContentLoaded", () => {
-  const counts = new Map();
-  const demoPaths = ["/posts/welcome/index.html", "/posts/post-with-code/index.html"];
-  // List.js detaches rows on other pages; its items retain the complete collection.
-  const feed = window["quarto-listings"]?.["listing-feed"];
-  const posts = feed ? feed.items.map(item => item.elm).filter(Boolean)
-    : document.querySelectorAll(".feed-source .quarto-post");
-  posts.forEach(post => {
-    const href = post.querySelector(".listing-title a")?.href;
-    if (!href || demoPaths.some(path => new URL(href).pathname.endsWith(path))) return;
-    post.querySelectorAll(".listing-category").forEach(tag => {
-      const label = tag.textContent.trim();
-      if (label) counts.set(label, (counts.get(label) || 0) + 1);
-    });
-  });
-  const topicLink = (label, count) => {
-    const link = document.createElement("a");
-    // Quarto decodes once in parseHash and again when activating the category.
-    link.href = "topics.html#category=" + encodeURIComponent(encodeURIComponent(label));
-    link.textContent = label;
-    const number = document.createElement("span");
-    number.className = "topic-count";
-    number.textContent = count;
-    link.append(" ", number);
-    link.setAttribute("aria-label", label + ", " + count + (count === 1 ? " article" : " articles"));
-    return link;
-  };
-  const topics = document.querySelector("#home-topic-links");
-  // Most-covered topics first, then alphabetical.
-  [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8)
-    .forEach(([label, count]) => topics.append(topicLink(label, count)));
-});
-</script>
-```
 
