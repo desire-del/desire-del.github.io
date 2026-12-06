@@ -5,7 +5,11 @@ description: "A living project write-up of CS336 Assignment 1. Part 1 explains b
 author: "SOUSSOU Koffi Désiré"
 date: 2026-11-27
 draft: false
+status: "In progress · Part 1 of 4 done"   # shown on the Projects page; keep in step with the status list below
+code: https://github.com/desire-del/llm-from-scratch
 categories: [Language models, Tokenization, From scratch]
+image: social-card.png   # link-preview card, made by tools/social-cards.mjs
+image-alt: "soussou. title card: Building a Language Model from Scratch"
 toc: true
 toc-depth: 3
 number-sections: false

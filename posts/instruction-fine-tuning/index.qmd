@@ -6,6 +6,8 @@ date: 2026-11-07
 date-modified: 2026-11-08
 draft: false
 categories: [LLMs, Post-training, Instruction tuning]
+image: social-card.png   # link-preview card, made by tools/social-cards.mjs
+image-alt: "soussou. title card: Instruction Fine-Tuning, Step by Step with Qwen"
 toc: true
 toc-depth: 2
 bibliography: references.bib
@@ -256,4 +258,5 @@ Changelog
 - [2026-11-08]{.date} Revised (details not recorded).
 - [2026-12-01]{.date} Code blocks now use a monospace font and the site-wide syntax theme, in light and dark modes.
 - [2026-12-01]{.date} The table of contents now stays beside the article while reading, as a minimal rail with one line per section.
+- [2026-12-06]{.date} Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed.
 :::

@@ -24,6 +24,15 @@
 :::
 <% } %>
 
+<% if (item.status || item.code) { %>
+```{=html}
+<div class="listing-project">
+<% if (item.status) { %><span class="listing-status"><%= item.status %></span><% } %>
+<% if (item.code) { %><a class="listing-code" href="<%- item.code %>">Code <span aria-hidden="true">&rarr;</span></a><% } %>
+</div>
+```
+<% } %>
+
 <% const categories = (item.categories || []).filter(Boolean); %>
 <% if (categories.length) { %>
 ```{=html}

@@ -6,6 +6,7 @@ This directory is a self-contained Quarto post. It uses the blog's existing them
 - `references.bib`: seven scientific references, rendered by Quarto's citation processor.
 - `assets/assistant-loss.svg`: original schematic of assistant-only supervision.
 - `assets/lora-merging.png`: external LoRA illustration; see `ASSET_CREDITS.md` for attribution and its separate license.
+- `social-card.png`: link-preview card for LinkedIn and X, made from the title and categories by `node tools/social-cards.mjs instruction-fine-tuning` (run from the blog root). Regenerate it instead of editing it.
 
 The article remains `draft: true` because the training and evaluation experiments have not been executed. The examples are explicitly illustrative. No scores, training times, or trained checkpoints are claimed.
 

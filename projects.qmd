@@ -1,6 +1,6 @@
 ---
 title: "Projects"
-description: "Systems, prototypes, and experiments: what I set out to build and what I learn along the way."
+description: "Systems I build to understand how they work. Each write-up covers the problem, the approach, the experiments and what I learned, with a link to the code."
 listing:
   id: projects
   # Each project lives in projects/<slug>/index.qmd; drafts stay out of the list.
@@ -9,7 +9,8 @@ listing:
     draft: true
   sort: "date desc"
   template: article-preview.ejs
-  fields: [title, description, date, reading-time]
+  # status and code are optional front-matter fields of a project page, shown under its description.
+  fields: [title, description, date, reading-time, status, code]
   date-format: "MMM D, YYYY"
   categories: false
   sort-ui: false
@@ -19,8 +20,6 @@ title-block-banner: false
 # projects-page hides category links: the Topics page only indexes posts, so they would come up empty.
 body-classes: "editorial-page projects-page"
 ---
-
-Each write-up brings together the problem, the approach, the experiments and what I learned, with links to the code and related articles.
 
 ::: {#projects}
 :::

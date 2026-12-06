@@ -12,7 +12,7 @@ listing:
   date-format: "MMM D, YYYY"
   categories: false
   sort-ui: false
-  filter-ui: true
+  filter-ui: false   # with only a few articles a search box is noise; set back to true when the archive grows
 page-layout: article
 title-block-banner: false
 body-classes: editorial-page
