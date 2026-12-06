@@ -1342,6 +1342,7 @@ Qualcomm Innovation Center. 2026. <em><span>AIMET</span>: <span>AI</span> Model 
 <ul>
 <li><span class="date">2026-12-01</span> First version.</li>
 <li><span class="date">2026-12-06</span> The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. Each cheat-sheet formula fits on one line. The article ends with links to the other articles and the RSS feed. The byline shows the author’s name as on the rest of the site, with a portrait, and a short author card comes before those links.</li>
+<li><span class="date">2026-12-07</span> Figures sit on a white card with a thin border, and each caption opens with a “Figure N” label. A thin line at the top of the window shows how far you are through the article. The tags under the title open the Topics page.</li>
 </ul>
 </div>
 
@@ -3356,6 +3357,7 @@ Technical conditions for general state spaces
 <li><span class="date">2026-11-27</span> Tightened the terminology and reduced the colour palette; showed the corridor problem and matched it to Sutton and Barto’s Example 13.1.</li>
 <li><span class="date">2026-12-01</span> The table of contents now stays beside the article while reading, as a minimal rail with one line per section.</li>
 <li><span class="date">2026-12-06</span> The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed. The article now uses the site’s fonts, headings, tags and code blocks, like the other articles. The byline shows the author’s name as on the rest of the site, with a portrait, and a short author card comes before those links.</li>
+<li><span class="date">2026-12-07</span> A thin line at the top of the window shows how far you are through the article. The tags under the title open the Topics page.</li>
 </ul>
 </div>
 
@@ -3874,6 +3876,7 @@ Zhou, Jeffrey, Tianjian Lu, Swaroop Mishra, et al. 2023. <em><span class="nocase
 <li><span class="date">2026-12-01</span> Code blocks now use a monospace font and the site-wide syntax theme, in light and dark modes.</li>
 <li><span class="date">2026-12-01</span> The table of contents now stays beside the article while reading, as a minimal rail with one line per section.</li>
 <li><span class="date">2026-12-06</span> Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed. The byline shows the author’s name as on the rest of the site, with a portrait, and a short author card comes before those links.</li>
+<li><span class="date">2026-12-07</span> Figures sit on a white card with a thin border, and each caption opens with a “Figure N” label. A thin line at the top of the window shows how far you are through the article. The tags under the title open the Topics page.</li>
 </ul>
 </div>
 

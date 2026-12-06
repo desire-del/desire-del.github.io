@@ -1311,6 +1311,7 @@ Qualcomm Innovation Center. 2026. <em><span>AIMET</span>: <span>AI</span> Model 
 <ul>
 <li><span class="date">2026-12-01</span> First version.</li>
 <li><span class="date">2026-12-06</span> The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. Each cheat-sheet formula fits on one line. The article ends with links to the other articles and the RSS feed. The byline shows the author’s name as on the rest of the site, with a portrait, and a short author card comes before those links.</li>
+<li><span class="date">2026-12-07</span> Figures sit on a white card with a thin border, and each caption opens with a “Figure N” label. A thin line at the top of the window shows how far you are through the article. The tags under the title open the Topics page.</li>
 </ul>
 </div>
 
@@ -1595,6 +1596,142 @@ document.addEventListener("DOMContentLoaded", async () => {
   nav.append(follow);
 
   main.append(nav);
+
+});
+
+</script>
+
+<script>
+
+// Articles and project pages (body.journal-post):
+
+// - a thin accent line at the top of the window that fills as the reader goes through the page;
+
+// - "Figure 2" / "Table 1" set apart at the start of each caption, instead of "Figure 2:";
+
+// - the tags under the title open the Topics page.
+
+// Without JavaScript the page reads the same, with Quarto's plain "Figure 2:" captions.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  if (!document.body.classList.contains("journal-post")) return;
+
+  const main = document.querySelector("main.content");
+
+  if (!main) return;
+
+
+
+  // Quarto links each tag to a listing page that holds this page: the one the reader came from,
+
+  // else the first in listings.json. From the home page, that is the home page filtered by the tag,
+
+  // which hides its Featured article and its Series. Articles send their tags to the Topics page
+
+  // instead. Topics lists articles only, so a project page's tags stay plain text.
+
+  const tags = document.querySelector("#title-block-header .quarto-categories");
+
+  if (tags) {
+
+    const root = new URL(document.querySelector('meta[name="quarto:offset"]')?.content || "./", location.href);
+
+    const isArticle = location.pathname.includes("/posts/");
+
+    const retarget = (link) => {
+
+      const topic = link.textContent.trim();
+
+      if (isArticle && topic) {
+
+        // Encoded the way Quarto encodes its own tag links.
+
+        link.href = new URL("topics.html#category=" + encodeURIComponent(topic), root).href;
+
+      } else {
+
+        link.replaceWith(...link.childNodes);
+
+      }
+
+    };
+
+    tags.querySelectorAll("a").forEach(retarget);
+
+    // Quarto adds its links after this script runs, once it has fetched listings.json.
+
+    new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => {
+
+      if (node.nodeType === 1) (node.matches("a") ? [node] : node.querySelectorAll("a")).forEach(retarget);
+
+    }))).observe(tags, { childList: true, subtree: true });
+
+  }
+
+
+
+  const bar = document.createElement("div");
+
+  bar.className = "reading-progress";
+
+  bar.setAttribute("aria-hidden", "true");
+
+  document.body.prepend(bar);
+
+  let queued = false;
+
+  const update = () => {
+
+    queued = false;
+
+    // 0 while the top of the text is below the top of the window, 1 when its end reaches the bottom.
+
+    const box = main.getBoundingClientRect();
+
+    const travel = box.height - window.innerHeight;
+
+    const done = travel > 0 ? Math.min(1, Math.max(0, -box.top / travel)) : 1;
+
+    bar.style.transform = `scaleX(${done})`;
+
+  };
+
+  const queue = () => {
+
+    if (!queued) { queued = true; requestAnimationFrame(update); }
+
+  };
+
+  window.addEventListener("scroll", queue, { passive: true });
+
+  window.addEventListener("resize", queue);
+
+  update();
+
+
+
+  main.querySelectorAll(".quarto-float-caption").forEach((caption) => {
+
+    const walker = document.createTreeWalker(caption, NodeFilter.SHOW_TEXT, {
+
+      acceptNode: (node) => (node.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
+
+    });
+
+    const first = walker.nextNode();
+
+    const match = first?.textContent.match(/^\s*((?:Figure|Table|Listing) [\d.]+):\s*/);
+
+    if (!match) return;
+
+    const label = Object.assign(document.createElement("span"), { className: "float-label", textContent: match[1] });
+
+    first.textContent = " " + first.textContent.slice(match[0].length);
+
+    first.parentNode.insertBefore(label, first);
+
+  });
 
 });
 
