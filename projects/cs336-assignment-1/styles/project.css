@@ -1,0 +1,115 @@
+/* CS336 Assignment 1 project page. Built on the site tokens in styles.css; scoped to body.a1-project. */
+body.a1-project {
+  --a1-accent: var(--accent);
+  --a1-red: #b23a3a;
+  /* Pre-token classes: one hue family plus neutrals, so colour carries category, not emphasis. */
+  --a1-k1: #2f5f98; --a1-k2: #5b7fa8; --a1-k3: #7a6a9a; --a1-k4: #8a7a5a; --a1-k5: #9a9da3;
+}
+body.a1-project.quarto-dark { --a1-red: #f19a9a; --a1-k1: #8fb6ea; --a1-k2: #a9c4e4; --a1-k3: #c0b1de; --a1-k4: #d6c49a; --a1-k5: #6d7178; }
+
+.a1-project main.content :is(.a1-demo, .a1-status, .a1-pipeline, .a1-algorithm, .a1-figure, .a1-callout) { font-family: var(--sans); }
+.a1-project main.content h2 { padding-top: 1.2rem; border-top: 2px solid var(--a1-accent); border-bottom: 0; }
+.a1-project main.content h5 { font-size: .78rem; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 1rem 0 .4rem; }
+
+/* JetBrains Mono draws <| and |> as triangles; <|endoftext|> must read literally. */
+.a1-project main.content :is(code, pre, .a1-chip, input, textarea) { font-variant-ligatures: none; font-feature-settings: 'calt' 0, 'liga' 0; }
+
+/* ---------- Status and changelog ---------- */
+.a1-status { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 1.1rem 1.3rem; margin-block: 1.8rem 2.2rem; }
+.a1-status > p:first-child { margin: 0 0 .6rem; font-size: .74rem; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.a1-status ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .45rem; }
+.a1-status li { display: grid; grid-template-columns: 6.5rem 1fr; gap: .8rem; align-items: baseline; font-size: .95rem; line-height: 1.45; }
+@media (max-width: 575.98px) { .a1-status li { grid-template-columns: 1fr; gap: .25rem; } .a1-status li > span:first-child { justify-self: start; } }
+.a1-status li > span:first-child { font-size: .74rem; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; border-radius: 999px; padding: .1rem .55rem; text-align: center; }
+.a1-done { color: var(--a1-accent); background: var(--accent-wash); }
+.a1-wip { color: var(--ink-soft); background: var(--wash); border: 1px dashed var(--line); }
+.a1-todo { color: var(--muted); border: 1px solid var(--line); }
+
+/* ---------- Pipeline figure ---------- */
+.a1-pipeline { margin: 2rem 0; }
+.a1-pipeline ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; }
+.a1-pipeline li { position: relative; border: 1.5px solid var(--line); border-radius: 10px; padding: .6rem .55rem; font-size: .82rem; line-height: 1.35; background: var(--surface); }
+.a1-pipeline li strong { display: block; font-size: .9rem; color: var(--ink-strong); }
+.a1-pipeline li.here { border-color: var(--a1-accent); background: var(--accent-wash); }
+.a1-pipeline li:not(:last-child)::after { content: '→'; position: absolute; right: -.5rem; top: 50%; transform: translate(50%, -50%); color: var(--muted); font-weight: 700; }
+.a1-pipeline > p { margin-top: .8rem; font-size: .88rem; line-height: 1.5; color: var(--ink-soft); }
+@media (max-width: 767.98px) {
+  .a1-pipeline ol { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1.2rem; }
+}
+
+/* ---------- Algorithm box ---------- */
+.a1-algorithm { border: 1px solid var(--line); border-top: 3px solid var(--ink-strong); border-radius: 0 0 10px 10px; padding: .9rem 1.2rem .6rem; margin-block: 1.6rem; background: var(--surface); font-size: .95rem; }
+.a1-algorithm > p:first-child { font-weight: 650; color: var(--ink-strong); margin-bottom: .5rem; }
+.a1-algorithm ol { margin: 0 0 .4rem; padding-left: 1.4rem; line-height: 1.55; }
+.a1-algorithm .a1-cost { color: var(--muted); font-size: .85rem; }
+
+/* ---------- Callout for measured numbers ---------- */
+.a1-callout { border-left: 4px solid var(--a1-accent); background: var(--accent-wash); border-radius: 0 10px 10px 0; padding: .8rem 1.1rem; margin-block: 1.6rem; font-size: .98rem; }
+.a1-callout > :last-child { margin-bottom: 0; }
+
+/* ---------- Demos ---------- */
+.a1-demo { border: 1px solid var(--line); border-top: 3px solid var(--a1-accent); border-radius: 12px; background: var(--surface); padding: 1.1rem 1.25rem 1.2rem; margin-block: 2rem; }
+.a1-demo-head h4 { margin: .1rem 0 .3rem !important; font-size: 1.1rem !important; }
+.a1-kicker { font-size: .7rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--a1-accent); }
+.a1-try { font-size: .92rem; color: var(--ink-soft); margin: 0 0 .8rem; }
+.a1-try::before { content: 'Try this: '; font-weight: 650; color: var(--a1-accent); }
+.a1-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .7rem 1.2rem; }
+.a1-field { display: flex; flex-direction: column; gap: .3rem; font-size: .86rem; margin: 0; }
+.a1-field b { color: var(--a1-accent); font-variant-numeric: tabular-nums; }
+.a1-field:has(textarea) { grid-column: 1 / -1; }
+.a1-demo :is(input[type=text], textarea, select) { width: 100%; font: .9rem/1.45 var(--mono); color: var(--ink); background: var(--bs-body-bg); border: 1px solid var(--line); border-radius: 8px; padding: .4rem .55rem; }
+.a1-demo .a1-field select { font-family: var(--sans); }
+.a1-demo input[type=range] { width: 100%; accent-color: var(--a1-accent); }
+.a1-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin: .8rem 0 .3rem; }
+.a1-demo button { font: 600 .84rem var(--sans); color: var(--a1-accent); background: var(--bs-body-bg); border: 1px solid color-mix(in srgb, var(--a1-accent) 50%, var(--line)); border-radius: 999px; padding: .3rem .95rem; }
+.a1-demo button:hover { background: var(--accent-wash); }
+.a1-output { font-size: .92rem; font-variant-numeric: tabular-nums; margin-top: .6rem; }
+.a1-result { padding: .55rem .8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bs-body-bg); line-height: 1.6; }
+.a1-notice { font-size: .9rem; margin: .9rem 0 0; padding: .7rem .9rem; border-radius: 10px; background: var(--accent-wash); }
+.a1-notice b { color: var(--a1-accent); }
+.a1-muted { color: var(--muted); font-size: .88rem; }
+.a1-table { overflow-x: auto; }
+.a1-demo table { font-size: .86rem !important; margin: .2rem 0 .6rem; width: 100%; }
+.a1-demo td, .a1-demo th { padding: .3rem .5rem !important; vertical-align: middle !important; }
+.a1-demo tr.a1-win { background: var(--accent-wash) !important; }
+.a1-demo tr.a1-tie td { color: var(--ink-soft); }
+.a1-big { font-size: 1.3rem; }
+.a1-byte { font-size: .82rem; }
+.a1-split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1rem; }
+@media (max-width: 767.98px) { .a1-split { grid-template-columns: 1fr; } }
+
+/* Token chips. */
+.a1-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin: .5rem 0; }
+.a1-chips.tight { gap: .15rem; margin: 0; }
+.a1-chip { display: inline-block; font: .84rem/1.3 var(--mono); padding: .12rem .38rem; border-radius: 5px; border: 1px solid var(--line); background: var(--bs-body-bg); white-space: pre; }
+.a1-chip.a1-new { border-color: var(--a1-accent); background: var(--accent-wash); color: var(--ink-strong); font-weight: 500; }
+.a1-chip.a1-special { border: 1.5px solid var(--a1-red); color: var(--a1-red); }
+.a1-ws { color: var(--muted); }
+.a1-plus { color: var(--muted); margin: 0 .2rem; }
+.a1-merges { display: flex; flex-wrap: wrap; gap: .3rem 1.6rem; padding-left: 1.4rem; margin: 0; font-size: .85rem; }
+.a1-merges li { padding-left: .1rem; }
+.a1-chip[class*="a1-k-"] { border-width: 1.5px; }
+.a1-k-contraction { border-color: var(--a1-k3) !important; }
+.a1-k-letters { border-color: var(--a1-k1) !important; }
+.a1-k-numbers { border-color: var(--a1-k4) !important; }
+.a1-k-symbols { border-color: var(--a1-k2) !important; border-style: dashed !important; }
+.a1-k-space { border-color: var(--a1-k5) !important; border-style: dotted !important; }
+.a1-legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .8rem; color: var(--ink-soft); margin: .4rem 0; }
+.a1-legend i { display: inline-block; width: 1.1rem; height: .75rem; border-radius: 3px; border: 1.5px solid; margin-right: .35rem; vertical-align: -.05rem; }
+.a1-legend i.a1-special { border-color: var(--a1-red); }
+.a1-legend i.a1-doc-a { border-color: var(--a1-k1); background: color-mix(in srgb, var(--a1-k1) 35%, transparent); }
+.a1-legend i.a1-sep { border-color: var(--a1-red); background: var(--a1-red); width: .35rem; }
+.a1-legend i.a1-guess-key { border: 0; border-left: 2px dashed var(--muted); width: .4rem; border-radius: 0; }
+.a1-legend i.a1-cut-key { border: 0; border-left: 3px solid var(--ink-strong); width: .4rem; border-radius: 0; }
+
+/* SVG figure in the chunking demo. */
+.a1-figure { border: 1px solid var(--line); border-radius: 10px; background: var(--bs-body-bg); padding: .4rem; margin: .4rem 0; }
+.a1-svg { display: block; width: 100%; height: auto; }
+.a1-svg .a1-doc-a { fill: color-mix(in srgb, var(--a1-k1) 35%, transparent); }
+.a1-svg .a1-doc-b { fill: color-mix(in srgb, var(--a1-k1) 18%, transparent); }
+.a1-svg .a1-sep { fill: var(--a1-red); }
+.a1-svg .a1-guess { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.a1-svg .a1-snap { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+.a1-svg .a1-arrowhead { fill: var(--muted); }
+.a1-svg .a1-cut { stroke: var(--ink-strong); stroke-width: 2.5; }
+.a1-svg .a1-svg-label { fill: var(--ink-soft); font: 600 13px var(--sans); }

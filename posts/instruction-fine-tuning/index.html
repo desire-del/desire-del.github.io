@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.19">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="SOUSSOU Koffi Désiré">
+<meta name="description" content="From demonstrations to assistant responses: Qwen’s chat format, assistant-only loss, LoRA, and how to evaluate instruction following.">
+
+<title>Instruction Fine-Tuning, Step by Step with Qwen – soussou.</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../assets/soussou.svg" rel="icon" type="image/svg+xml">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-43475237f2d03ad90b30e041b1f3d13b.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-cb32cf05f2b4f720cf57c311d7e9d04e.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-43475237f2d03ad90b30e041b1f3d13b.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-0b589ad27a416b2e45ee3edb5b402359.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-73ce110d2cb5ba0c789c277c8e9bfa0a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-0b589ad27a416b2e45ee3edb5b402359.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+</head>
+
+<body class="nav-fixed journal-post quarto-light"><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+      // Hack to workaround the fact that safari doesn't
+      // properly recolor the scrollbar when toggling (#1455)
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const darkModeDefault = authorPrefersDark;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="../../index.html" class="navbar-brand navbar-brand-logo">
+    <img src="../../assets/soussou.svg" alt="soussou. home" class="navbar-logo light-content">
+    <img src="../../assets/soussou.svg" alt="soussou. home" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">soussou.</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../writing.html"> 
+<span class="menu-text">Writing</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../topics.html"> 
+<span class="menu-text">Topics</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../projects.html"> 
+<span class="menu-text">Projects</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../about.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode"><i class="bi"></i></a>
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul class="collapse">
+  <li><a href="#define-the-behavior-through-demonstrations" id="toc-define-the-behavior-through-demonstrations" class="nav-link active" data-scroll-target="#define-the-behavior-through-demonstrations">1. Define the behavior through demonstrations</a></li>
+  <li><a href="#turn-messages-into-qwen-tokens" id="toc-turn-messages-into-qwen-tokens" class="nav-link" data-scroll-target="#turn-messages-into-qwen-tokens">2. Turn messages into Qwen tokens</a></li>
+  <li><a href="#compute-loss-on-the-assistants-answer" id="toc-compute-loss-on-the-assistants-answer" class="nav-link" data-scroll-target="#compute-loss-on-the-assistants-answer">3. Compute loss on the assistant’s answer</a></li>
+  <li><a href="#update-a-small-set-of-parameters-with-lora" id="toc-update-a-small-set-of-parameters-with-lora" class="nav-link" data-scroll-target="#update-a-small-set-of-parameters-with-lora">4. Update a small set of parameters with LoRA</a></li>
+  <li><a href="#evaluate-correctness-and-instruction-following-separately" id="toc-evaluate-correctness-and-instruction-following-separately" class="nav-link" data-scroll-target="#evaluate-correctness-and-instruction-following-separately">5. Evaluate correctness and instruction following separately</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Instruction Fine-Tuning, Step by Step with Qwen</h1>
+  <div class="quarto-categories">
+    <div class="quarto-category">LLMs</div>
+    <div class="quarto-category">Post-training</div>
+    <div class="quarto-category">Instruction tuning</div>
+  </div>
+  </div>
+
+<div>
+  <div class="description">
+    From demonstrations to assistant responses: Qwen’s chat format, assistant-only loss, LoRA, and how to evaluate instruction following.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>SOUSSOU Koffi Désiré </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">Nov 7, 2026</p>
+    </div>
+  </div>
+  
+    <div>
+    <div class="quarto-title-meta-heading">Modified</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date-modified">Nov 8, 2026</p>
+    </div>
+  </div>
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><em>Post-training, part 1.</em> A practical explanation for readers familiar with causal Transformers and gradient descent. Qwen provides the concrete example; the training setup below is proposed and has <strong>not been run</strong>. All example responses are illustrative.</p>
+<p>A pretrained language model predicts the next token. Instruction fine-tuning keeps that mechanism and trains it on demonstrations of how to answer requests. The central question is what changes between a conversation in a dataset and an optimizer update.</p>
+<p>We will follow five steps: <strong>choose demonstrations → serialize messages → supervise answer tokens → update adapters → evaluate behavior</strong>.</p>
+<section id="define-the-behavior-through-demonstrations" class="level2">
+<h2 class="anchored" data-anchor-id="define-the-behavior-through-demonstrations">1. Define the behavior through demonstrations</h2>
+<p>Consider this request:</p>
+<blockquote class="blockquote">
+<p>Mina submitted her report on 14 March. Elias submitted his on 11 March. Return the names in submission order as a JSON array. Return nothing else.</p>
+</blockquote>
+<p>The target is <code>["Elias", "Mina"]</code>. It combines two requirements: recover the correct order and obey the output constraint.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Illustrative response</th>
+<th style="text-align: center;">Correct order?</th>
+<th style="text-align: center;">JSON array only?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>Elias submitted first, then Mina.</code></td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">No</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>["Mina", "Elias"]</code></td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Yes</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>["Elias", "Mina"]</code></td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">Yes</td>
+</tr>
+</tbody>
+</table>
+<p>Instruction tuning uses request–answer examples to make desired responses more probable. <strong>Instruction fine-tuning (IFT)</strong> names the goal; <strong>supervised fine-tuning (SFT)</strong> names the procedure of learning from supplied targets. A base model may already answer some requests correctly. SFT aims to make that behavior more reliable under the chosen interface.</p>
+<p>The targets teach more than facts. They also teach verbosity, formatting, when to ask for clarification, and when to stop. If a JSON-only target begins with “Certainly!”, the loss rewards a violation of the instruction. If it contains a false fact, the loss rewards that too.</p>
+<p>For the proposed Qwen experiment, use a subset of the public <a href="https://huggingface.co/datasets/allenai/tulu-3-sft-mixture">Tülu 3 SFT mixture</a>, which provides conversations with record IDs and source labels <span class="citation" data-cites="lambert2024tulu">(<a href="#ref-lambert2024tulu" role="doc-biblioref"><span class="nocase">Lambert et al.</span> 2024</a>)</span>. Three checks matter before training:</p>
+<ul>
+<li><strong>Target quality:</strong> inspect examples for correctness and agreement with the request.</li>
+<li><strong>Split integrity:</strong> group duplicate and near-duplicate prompts before separating training and validation; check overlap with evaluation prompts.</li>
+<li><strong>Coverage:</strong> inspect task sources, conversation lengths, and assistant-token counts. Long answers contribute more supervised tokens than short ones.</li>
+</ul>
+<p>The proposed subset contains 20,000 training conversations and 1,000 validation conversations. Retain well-formed English text conversations that fit completely within 2,048 tokens; exclude unsupported tool interactions and conflicting assistant identities. Record selection rules, source proportions, IDs, and source licenses. Filtering changes the mixture, so inspect the retained subset rather than assuming it represents the full dataset.</p>
+</section>
+<section id="turn-messages-into-qwen-tokens" class="level2">
+<h2 class="anchored" data-anchor-id="turn-messages-into-qwen-tokens">2. Turn messages into Qwen tokens</h2>
+<p>The working checkpoint is <a href="https://huggingface.co/Qwen/Qwen2.5-1.5B"><code>Qwen/Qwen2.5-1.5B</code></a>, the <strong>base</strong> model. The controlled comparison will be this checkpoint before and after adapter training.</p>
+<p>A model receives token IDs, not a list of role/content dictionaries. Its chat template turns those messages into a sequence. For Qwen, our running example becomes:</p>
+<pre class="text"><code>&lt;|im_start|&gt;system
+You are a helpful assistant.&lt;|im_end|&gt;
+&lt;|im_start|&gt;user
+Mina submitted on 14 March. Elias submitted on 11 March.
+Return the names in submission order as a JSON array. Return nothing else.&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant
+["Elias", "Mina"]&lt;|im_end|&gt;</code></pre>
+<p>The delimiters <code>&lt;|im_start|&gt;</code> and <code>&lt;|im_end|&gt;</code> are special tokens; role names such as <code>assistant</code> are text between them. These delimiters already exist in the <a href="https://huggingface.co/Qwen/Qwen2.5-1.5B/blob/8faed761d45a263340a0528343f099c05c9a4323/tokenizer_config.json">pinned tokenizer</a>, so this experiment does not add vocabulary entries or resize embeddings.</p>
+<p>The sequence ends differently during training and generation:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Stage</th>
+<th style="text-align: left;">What the sequence contains</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Training</td>
+<td style="text-align: left;">Messages, the demonstrated answer, and its <code>&lt;|im_end|&gt;</code> marker</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Generation</td>
+<td style="text-align: left;">Messages followed by the opening assistant header; the model generates the answer</td>
+</tr>
+</tbody>
+</table>
+<p>Use <code>apply_chat_template</code> to construct the sequence. In this format, <code>add_generation_prompt=True</code> appends the assistant header for generation; training uses <code>False</code> because the demonstrated answer is already present. The <a href="https://huggingface.co/docs/transformers/chat_templating">Transformers documentation</a> explains this distinction.</p>
+<p><strong>Stopping needs explicit configuration.</strong> The base tokenizer’s EOS is <code>&lt;|endoftext|&gt;</code> (151643), while our assistant targets end with <code>&lt;|im_end|&gt;</code> (151645). Evaluation should stop on either ID. Otherwise, the model can emit the taught end-of-message marker and still continue generating.</p>
+<p>A template supplies a consistent representation. The demonstrations and weight updates teach the model how to use it.</p>
+</section>
+<section id="compute-loss-on-the-assistants-answer" class="level2">
+<h2 class="anchored" data-anchor-id="compute-loss-on-the-assistants-answer">3. Compute loss on the assistant’s answer</h2>
+<section id="the-objective" class="level3">
+<h3 class="anchored" data-anchor-id="the-objective">The objective</h3>
+<p>For a request <span class="math inline">\(u\)</span> and target answer <span class="math inline">\(y\)</span>, SFT increases</p>
+<p><span class="math display">\[
+p_\theta(y\mid u)=\prod_{t=1}^{|y|}p_\theta(y_t\mid u,y_{&lt;t}).
+\]</span></p>
+<p>Training uses <strong>teacher forcing</strong>: each answer token is predicted from the request and the preceding <em>target</em> tokens. The model does not sample an answer during this forward pass. Causal attention lets us compute all these predictions together while preventing access to future tokens.</p>
+<p>Our convention is to supervise assistant content and each assistant’s closing <code>&lt;|im_end|&gt;</code>. User messages, system messages, assistant headers, padding, and newlines outside those spans provide no direct loss.</p>
+<p>For a batch of token sequences <span class="math inline">\(s_b\)</span>, let <span class="math inline">\(m_{b,t}\)</span> equal one at a supervised target position and zero elsewhere. Then</p>
+<p><span id="eq-sft"><span class="math display">\[
+\mathcal L(\theta)=
+-\frac{1}{N}\sum_b\sum_{t=1}^{L_b-1}
+m_{b,t}\log p_\theta(s_{b,t}\mid s_{b,&lt;t}),
+\qquad
+N=\sum_b\sum_{t=1}^{L_b-1}m_{b,t}.
+\tag{1}\]</span></span></p>
+<div id="fig-assistant-loss" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Two aligned rows show the user request and assistant header as context, followed by supervised answer tokens and an end marker. Prediction positions are shifted one place left relative to their targets.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-assistant-loss-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="assets/assistant-loss.svg" class="img-fluid figure-img" alt="Two aligned rows show the user request and assistant header as context, followed by supervised answer tokens and an end marker. Prediction positions are shifted one place left relative to their targets." width="900">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-assistant-loss-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Assistant targets and their preceding prediction positions. The request remains visible as context even where its own prediction has zero loss.
+</figcaption>
+</figure>
+</div>
+<p><strong>The loss mask is not the attention mask.</strong> Masking a user token’s target does not hide it from the model. The answer still depends on the prompt, and answer-loss gradients flow through computations involving that prompt.</p>
+</section>
+<section id="construct-the-labels" class="level3">
+<h3 class="anchored" data-anchor-id="construct-the-labels">Construct the labels</h3>
+<p>In the usual causal-LM interface, <code>input_ids</code> holds the full conversation. <code>labels</code> holds the same tokens, with unsupervised positions replaced by <code>-100</code>. That value tells the loss to ignore a target; it never belongs in <code>input_ids</code>.</p>
+<p>This example constructs labels for <strong>one user–assistant exchange</strong> and verifies that the generation prefix matches the beginning of the training sequence:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> transformers <span class="im">import</span> AutoTokenizer</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>tokenizer <span class="op">=</span> AutoTokenizer.from_pretrained(</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Qwen/Qwen2.5-1.5B"</span>,</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    revision<span class="op">=</span><span class="st">"8faed761d45a263340a0528343f099c05c9a4323"</span>,</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>messages <span class="op">=</span> [</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    {<span class="st">"role"</span>: <span class="st">"system"</span>, <span class="st">"content"</span>: <span class="st">"You are a helpful assistant."</span>},</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    {<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: <span class="st">"Return the integer two. Nothing else."</span>},</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    {<span class="st">"role"</span>: <span class="st">"assistant"</span>, <span class="st">"content"</span>: <span class="st">"2"</span>},</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>prefix <span class="op">=</span> tokenizer.apply_chat_template(</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    messages[:<span class="op">-</span><span class="dv">1</span>], tokenize<span class="op">=</span><span class="va">True</span>, add_generation_prompt<span class="op">=</span><span class="va">True</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>input_ids <span class="op">=</span> tokenizer.apply_chat_template(</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    messages, tokenize<span class="op">=</span><span class="va">True</span>, add_generation_prompt<span class="op">=</span><span class="va">False</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> input_ids[:<span class="bu">len</span>(prefix)] <span class="op">==</span> prefix</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>end_id <span class="op">=</span> tokenizer.convert_tokens_to_ids(<span class="st">"&lt;|im_end|&gt;"</span>)</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>end <span class="op">=</span> input_ids.index(end_id, <span class="bu">len</span>(prefix))</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>labels <span class="op">=</span> [<span class="op">-</span><span class="dv">100</span>] <span class="op">*</span> <span class="bu">len</span>(input_ids)</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>labels[<span class="bu">len</span>(prefix):end <span class="op">+</span> <span class="dv">1</span>] <span class="op">=</span> input_ids[<span class="bu">len</span>(prefix):end <span class="op">+</span> <span class="dv">1</span>]</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> token_id, label <span class="kw">in</span> <span class="bu">zip</span>(input_ids, labels):</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="bu">repr</span>(tokenizer.decode([token_id])), label <span class="op">!=</span> <span class="op">-</span><span class="dv">100</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>For multi-turn training, repeat the span construction for every assistant answer. The pinned Qwen template does not provide the generation-block annotations needed for automatic assistant masks; a trainer option alone is insufficient. Verify the resulting token spans, including end markers, before training. Finding the word “assistant” in decoded text is not a reliable substitute.</p>
+</section>
+<section id="align-predictions-with-targets" class="level3">
+<h3 class="anchored" data-anchor-id="align-predictions-with-targets">Align predictions with targets</h3>
+<p>Logits have shape <span class="math inline">\([B,L,V]\)</span>, while labels have shape <span class="math inline">\([B,L]\)</span>. The logits at position <span class="math inline">\(t-1\)</span> predict the target at position <span class="math inline">\(t\)</span>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch.nn.functional <span class="im">as</span> F</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>shift_logits <span class="op">=</span> logits[:, :<span class="op">-</span><span class="dv">1</span>, :].contiguous()</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>shift_labels <span class="op">=</span> labels[:, <span class="dv">1</span>:].contiguous()</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>n_targets <span class="op">=</span> (shift_labels <span class="op">!=</span> <span class="op">-</span><span class="dv">100</span>).<span class="bu">sum</span>()</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> n_targets.item() <span class="op">&gt;</span> <span class="dv">0</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>loss <span class="op">=</span> F.cross_entropy(</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    shift_logits.<span class="bu">float</span>().reshape(<span class="op">-</span><span class="dv">1</span>, shift_logits.size(<span class="op">-</span><span class="dv">1</span>)),</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    shift_labels.reshape(<span class="op">-</span><span class="dv">1</span>),</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    ignore_index<span class="op">=-</span><span class="dv">100</span>,</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    reduction<span class="op">=</span><span class="st">"sum"</span>,</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>) <span class="op">/</span> n_targets</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>loss.backward()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>This is a reference loss calculation. A standard causal-LM model typically shifts labels internally when computing its loss: pass it <strong>unshifted</strong> labels to avoid shifting twice. The snippets illustrate preprocessing and loss; they do not form a complete training pipeline.</p>
+<p>Three implementation checks follow directly from <a href="#eq-sft" class="quarto-xref">Equation&nbsp;1</a>:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Check</th>
+<th style="text-align: left;">Why it matters</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Mask padding by position</td>
+<td style="text-align: left;">Qwen reuses <code>&lt;|endoftext|&gt;</code> for padding; token identity alone cannot distinguish real tokens from padded positions.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Keep complete answers and their end markers</td>
+<td style="text-align: left;">Truncation can remove the stopping behavior the model should learn.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Normalize by supervised-token count</td>
+<td style="text-align: left;">Equal averaging of microbatch means gives a different objective when their target counts differ.</td>
+</tr>
+</tbody>
+</table>
+<p>With gradient accumulation, use the total supervised-token count across the optimizer step, accounting for the trainer’s own scaling. Compare accumulated gradients with a full-batch calculation on an uneven-length diagnostic batch before the main run.</p>
+</section>
+</section>
+<section id="update-a-small-set-of-parameters-with-lora" class="level2">
+<h2 class="anchored" data-anchor-id="update-a-small-set-of-parameters-with-lora">4. Update a small set of parameters with LoRA</h2>
+<p>SFT defines the objective. <strong>LoRA defines which parameters can change.</strong> It freezes a pretrained linear weight <span class="math inline">\(W_0\)</span> and learns an additive low-rank update <span class="citation" data-cites="hu2021lora">(<a href="#ref-hu2021lora" role="doc-biblioref">Hu et al. 2021</a>)</span>:</p>
+<p><span id="eq-lora"><span class="math display">\[
+h=W_0x+\frac{\alpha}{r}BAx,
+\qquad
+A\in\mathbb R^{r\times d_{\mathrm{in}}},\quad
+B\in\mathbb R^{d_{\mathrm{out}}\times r}.
+\tag{2}\]</span></span></p>
+<p>Only <span class="math inline">\(A\)</span> and <span class="math inline">\(B\)</span> are trained. They contain <span class="math inline">\(r(d_{\mathrm{in}}+d_{\mathrm{out}})\)</span> parameters instead of <span class="math inline">\(d_{\mathrm{in}}d_{\mathrm{out}}\)</span>. For a <span class="math inline">\(1536\times1536\)</span> matrix with <span class="math inline">\(r=16\)</span>, that is <strong>49,152 trainable parameters instead of 2,359,296</strong>, a 48-fold reduction for that layer.</p>
+<div id="fig-lora" class="quarto-float quarto-figure quarto-figure-center anchored" alt="LoRA diagram showing a frozen pretrained matrix in parallel with trainable matrices A and B, followed by a merged weight matrix.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-lora-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="assets/lora-merging.png" class="img-fluid figure-img" alt="LoRA diagram showing a frozen pretrained matrix in parallel with trainable matrices A and B, followed by a merged weight matrix." width="720">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-lora-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: LoRA’s trainable branch and its merge into a pretrained matrix. Reproduced unchanged from Hugging Face’s PEFT documentation image repository, under CC BY-NC-SA 4.0. The label B = 0 describes initialization; a trained B is generally nonzero. The diagram omits the scaling factor α/r used in <a href="#eq-lora" class="quarto-xref">Equation&nbsp;2</a>.
+</figcaption>
+</figure>
+</div>
+<p>Initializing <span class="math inline">\(B\)</span> to zero preserves the base layer’s output at the start. After training, the scaled update can be merged into <span class="math inline">\(W_0\)</span>. The <a href="https://huggingface.co/docs/peft/package_reference/lora">PEFT library</a> implements this parameterization. LoRA reduces trainable weights and optimizer state, but activation memory and backpropagation through the network still matter.</p>
+<section id="proposed-qwen-setup" class="level3">
+<h3 class="anchored" data-anchor-id="proposed-qwen-setup">Proposed Qwen setup</h3>
+<p>The following is a starting configuration to validate, not a measured result or a reproduction of Qwen’s training recipe.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Component</th>
+<th style="text-align: left;">Starting choice</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Model and tokenizer</td>
+<td style="text-align: left;"><code>Qwen/Qwen2.5-1.5B</code>, revision <code>8faed761d45a263340a0528343f099c05c9a4323</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Data</td>
+<td style="text-align: left;">20,000 training / 1,000 validation conversations; maximum 2,048 tokens</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">LoRA</td>
+<td style="text-align: left;">Rank 16, <span class="math inline">\(\alpha=32\)</span>, dropout 0; attention and MLP projections</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Frozen parameters</td>
+<td style="text-align: left;">Base weights, embeddings, output head, normalization parameters, and biases</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Optimization</td>
+<td style="text-align: left;">AdamW, learning rate <span class="math inline">\(10^{-4}\)</span>, zero weight decay, gradient clipping 1.0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Schedule</td>
+<td style="text-align: left;">One epoch, linear decay, 3% warmup; effective batch of 32 conversations</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Memory settings</td>
+<td style="text-align: left;">BF16, gradient checkpointing, microbatch 1; no quantization or packing</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Repeats</td>
+<td style="text-align: left;">Three training seeds with the same data split</td>
+</tr>
+</tbody>
+</table>
+<p>First run a small pilot: check finite and decreasing loss, gradients on the intended adapters, correct response termination, and measured peak GPU memory. A 24 GB GPU is the target, but fit remains to be tested. Use validation data to settle the configuration before final evaluation; retain the final checkpoint of the fixed schedule for each seed.</p>
+</section>
+</section>
+<section id="evaluate-correctness-and-instruction-following-separately" class="level2">
+<h2 class="anchored" data-anchor-id="evaluate-correctness-and-instruction-following-separately">5. Evaluate correctness and instruction following separately</h2>
+<p>Lower training loss means better prediction of the demonstrations. To test behavior, return to the opening example: does the answer contain the right information, and does it obey the request?</p>
+<section id="check-verifiable-constraints" class="level3">
+<h3 class="anchored" data-anchor-id="check-verifiable-constraints">Check verifiable constraints</h3>
+<p>Use <strong>IFEval</strong>, which evaluates mechanically checkable instructions <span class="citation" data-cites="zhou2023ifeval">(<a href="#ref-zhou2023ifeval" role="doc-biblioref">Zhou et al. 2023</a>)</span>, with its <a href="https://github.com/google-research/google-research/tree/master/instruction_following_eval">official evaluator</a>. The primary measure is <strong>strict prompt-level accuracy</strong>: a prompt passes only if all its constraints pass. Instruction-level accuracy can show partial compliance.</p>
+<p>Compare the base checkpoint and each trained adapter using the same system message, chat template, greedy decoding, 1,024-new-token limit, and stop tokens. Score the generated responses without repairing JSON or removing unwanted prose. Record token-limit hits separately from normal stopping.</p>
+<p>Before final testing, check the base model on a separate development set with both chat and plain-text prompts. A base model’s sensitivity to the wrapper affects how we interpret the comparison. The released Qwen Instruct checkpoint can provide context, but it is not a controlled SFT-only baseline: its data and training procedure differ.</p>
+</section>
+<section id="change-the-instruction-while-holding-the-facts-fixed" class="level3">
+<h3 class="anchored" data-anchor-id="change-the-instruction-while-holding-the-facts-fixed">Change the instruction while holding the facts fixed</h3>
+<p>IFEval checks compliance; it does not establish general answer correctness. Add a small, source-grounded test where the required facts are supplied and only the request changes:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Same Mina/Elias facts, different request</th>
+<th style="text-align: left;">Expected answer</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Names in chronological order, JSON only</td>
+<td style="text-align: left;"><code>["Elias", "Mina"]</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Names in reverse chronological order, JSON only</td>
+<td style="text-align: left;"><code>["Mina", "Elias"]</code></td>
+</tr>
+</tbody>
+</table>
+<p>Use fresh conversations for each variant. Include changes to ordering, selected fields, and output format, with gold answers and parsing rules defined before generation. Score <strong>content correctness</strong>, <strong>constraint compliance</strong>, and <strong>success on both instruction variants</strong> separately. Count unparsable answers as failures rather than dropping them.</p>
+<p>This exposes shortcuts: a model that always emits the same list can pass one request while ignoring the instruction change. Paraphrases help check whether success depends on one wording.</p>
+</section>
+<section id="report-what-the-comparison-supports" class="level3">
+<h3 class="anchored" data-anchor-id="report-what-the-comparison-supports">Report what the comparison supports</h3>
+<p>Show each training seed, aggregate scores, and examples of both improvements and regressions. If reporting bootstrap intervals, resample IFEval prompts; for the paired test, resample whole source contexts so related variants stay together. Save dataset revisions and selected IDs, training configurations, raw generations, and per-example scores.</p>
+<p>Improved held-out compliance would support a useful, specific claim: the tuned model follows these requests more reliably under this generation setup. It would not by itself establish improved factual knowledge or general reasoning.</p>
+<p>The complete path is now explicit: demonstrations specify the desired response, the template makes roles visible, the loss selects prediction targets, and LoRA provides trainable updates. Evaluation checks whether those updates improve the behavior we actually wanted. Preference optimization, the subject of the next article, adds a different signal: which response is preferred when several continuations are possible.</p>
+</section>
+</section>
+<section id="references" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="references">References</h2>
+<div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-hu2021lora" class="csl-entry" role="listitem">
+Hu, Edward J., Yelong Shen, Phillip Wallis, et al. 2021. <em><span class="nocase">LoRA: Low-Rank Adaptation of Large Language Models</span></em>. <a href="https://arxiv.org/abs/2106.09685">https://arxiv.org/abs/2106.09685</a>.
+</div>
+<div id="ref-lambert2024tulu" class="csl-entry" role="listitem">
+<span class="nocase">Lambert, Nathan, Jacob Morrison, Valentina Pyatkin, et al.</span> 2024. <em><span class="nocase">Tülu 3: Pushing Frontiers in Open Language Model Post-Training</span></em>. <a href="https://arxiv.org/html/2411.15124v4">https://arxiv.org/html/2411.15124v4</a>.
+</div>
+<div id="ref-zhou2023ifeval" class="csl-entry" role="listitem">
+Zhou, Jeffrey, Tianjian Lu, Swaroop Mishra, et al. 2023. <em><span class="nocase">Instruction-Following Evaluation for Large Language Models</span></em>. <a href="https://arxiv.org/html/2311.07911v1">https://arxiv.org/html/2311.07911v1</a>.
+</div>
+</div>
+<div class="changelog">
+<p>Changelog</p>
+<ul>
+<li><span class="date">2026-11-07</span> First version.</li>
+<li><span class="date">2026-11-08</span> Revised (details not recorded).</li>
+<li><span class="date">2026-12-01</span> Code blocks now use a monospace font and the site-wide syntax theme, in light and dark modes.</li>
+<li><span class="date">2026-12-01</span> The table of contents now stays beside the article while reading, as a minimal rail with one line per section.</li>
+</ul>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+
+// Table of contents: short labels and full-title tooltips.
+
+// A heading written as  ## A long title {toc-label="Short"}  shows "Short" in the TOC.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  document.querySelectorAll("#TOC a.nav-link").forEach((link) => {
+
+    const id = decodeURIComponent((link.getAttribute("href") || "").replace(/^#/, ""));
+
+    const target = id ? document.getElementById(id) : null;
+
+    const label = target?.dataset.tocLabel || target?.querySelector("h1, h2, h3, h4")?.dataset.tocLabel;
+
+    link.title = link.textContent.trim();
+
+    if (label) link.textContent = label;
+
+  });
+
+});
+
+</script>
+
+<script>
+
+// Wide tables scroll sideways inside their own box instead of widening the whole page on phones.
+
+// Tables already inside a scrolling container (.pg-table, .a1-table) are left alone.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  const boxes = [];
+
+  document.querySelectorAll("main.content table").forEach((table) => {
+
+    const parent = table.parentElement;
+
+    if (["auto", "scroll"].includes(getComputedStyle(parent).overflowX)) return;
+
+    const box = document.createElement("div");
+
+    box.className = "table-scroll";
+
+    box.dataset.label = table.querySelector("caption")?.textContent.trim() || "Table";
+
+    parent.insertBefore(box, table);
+
+    box.append(table);
+
+    boxes.push(box);
+
+  });
+
+  if (!boxes.length) return;
+
+  // A box joins the tab order only while it actually scrolls, so keyboard users can scroll it.
+
+  const update = () => boxes.forEach((box) => {
+
+    if (box.scrollWidth > box.clientWidth + 1) {
+
+      box.tabIndex = 0;
+
+      box.setAttribute("role", "region");
+
+      box.setAttribute("aria-label", box.dataset.label + " (scrolls sideways)");
+
+    } else {
+
+      box.removeAttribute("tabindex");
+
+      box.removeAttribute("role");
+
+      box.removeAttribute("aria-label");
+
+    }
+
+  });
+
+  update();
+
+  // Widths change with the window and when MathJax typesets the formulas inside a table.
+
+  const observer = new ResizeObserver(update);
+
+  boxes.forEach((box) => { observer.observe(box); observer.observe(box.firstElementChild); });
+
+});
+
+</script>
+
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const a = window.document.createElement('a');
+      a.classList.add('top-right');
+      a.classList.add('quarto-color-scheme-toggle');
+      a.href = "";
+      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      a.appendChild(i);
+      window.document.body.appendChild(a);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/desire-del\.github\.io\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>© 2026 Désiré Soussou</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/desire-del">
+      <i class="bi bi-github" role="img" aria-label="GitHub">
+</i> 
+    </a>
+  </li>  
+    <li class="nav-item compact">
+    <a class="nav-link" href="https://www.linkedin.com/in/desiresoussou">
+      <i class="bi bi-linkedin" role="img" aria-label="LinkedIn">
+</i> 
+    </a>
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://huggingface.co/autodidacte228">
+<p>Hugging Face</p>
+</a>
+  </li>  
+    <li class="nav-item compact">
+    <a class="nav-link" href="../../index.xml">
+      <i class="bi bi-rss" role="img" aria-label="RSS feed">
+</i> 
+    </a>
+  </li>  
+</ul>
+    </div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

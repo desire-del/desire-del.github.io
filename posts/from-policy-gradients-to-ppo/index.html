@@ -1,0 +1,2421 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.19">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="SOUSSOU Koffi Désiré">
+<meta name="description" content="Derive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO on Sutton and Barto’s short corridor, with exact answers, interactive experiments and paper-style algorithms.">
+
+<title>From Policy Gradients to PPO – soussou.</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../assets/soussou.svg" rel="icon" type="image/svg+xml">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-43475237f2d03ad90b30e041b1f3d13b.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-cb32cf05f2b4f720cf57c311d7e9d04e.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-43475237f2d03ad90b30e041b1f3d13b.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-f1a97ae3651efd1d271a5291f816266a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-04413b65d4b0871791671c57ec36ac8d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-f1a97ae3651efd1d271a5291f816266a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="styles/article.css">
+</head>
+
+<body class="nav-fixed journal-post pg-article quarto-light"><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+      // Hack to workaround the fact that safari doesn't
+      // properly recolor the scrollbar when toggling (#1455)
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const darkModeDefault = authorPrefersDark;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="../../index.html" class="navbar-brand navbar-brand-logo">
+    <img src="../../assets/soussou.svg" alt="soussou. home" class="navbar-logo light-content">
+    <img src="../../assets/soussou.svg" alt="soussou. home" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">soussou.</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../writing.html"> 
+<span class="menu-text">Writing</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../topics.html"> 
+<span class="menu-text">Topics</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../projects.html"> 
+<span class="menu-text">Projects</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../about.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode"><i class="bi"></i></a>
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#sec-derive" id="toc-sec-derive" class="nav-link active" data-scroll-target="#sec-derive">Derive the policy gradient</a>
+  <ul class="collapse">
+  <li><a href="#sec-foundations" id="toc-sec-foundations" class="nav-link" data-scroll-target="#sec-foundations">The reinforcement-learning loop</a></li>
+  <li><a href="#sec-corridor" id="toc-sec-corridor" class="nav-link" data-scroll-target="#sec-corridor">The running example: a corridor that punishes certainty</a></li>
+  <li><a href="#sec-policy-gradient" id="toc-sec-policy-gradient" class="nav-link" data-scroll-target="#sec-policy-gradient">Derive REINFORCE from trajectory probabilities</a></li>
+  </ul></li>
+  <li><a href="#sec-reduce-noise" id="toc-sec-reduce-noise" class="nav-link" data-scroll-target="#sec-reduce-noise">Reduce gradient noise</a>
+  <ul class="collapse">
+  <li><a href="#sec-noise" id="toc-sec-noise" class="nav-link" data-scroll-target="#sec-noise">Why unbiased REINFORCE can still fail</a></li>
+  <li><a href="#sec-rtg" id="toc-sec-rtg" class="nav-link" data-scroll-target="#sec-rtg">Reward-to-go: respect the direction of time</a></li>
+  <li><a href="#sec-baselines" id="toc-sec-baselines" class="nav-link" data-scroll-target="#sec-baselines">Baselines as control variates</a></li>
+  </ul></li>
+  <li><a href="#sec-estimate-advantages" id="toc-sec-estimate-advantages" class="nav-link" data-scroll-target="#sec-estimate-advantages">Estimate advantages with a critic</a>
+  <ul class="collapse">
+  <li><a href="#sec-actor-critic" id="toc-sec-actor-critic" class="nav-link" data-scroll-target="#sec-actor-critic">From returns to advantages</a></li>
+  <li><a href="#sec-critic" id="toc-sec-critic" class="nav-link" data-scroll-target="#sec-critic">Learning the critic</a></li>
+  <li><a href="#sec-ac-bias" id="toc-sec-ac-bias" class="nav-link" data-scroll-target="#sec-ac-bias">Use the TD error to train the actor</a></li>
+  <li><a href="#sec-gae" id="toc-sec-gae" class="nav-link" data-scroll-target="#sec-gae">N-step returns and Generalized Advantage Estimation</a></li>
+  </ul></li>
+  <li><a href="#sec-control-updates" id="toc-sec-control-updates" class="nav-link" data-scroll-target="#sec-control-updates">Reuse experience safely</a>
+  <ul class="collapse">
+  <li><a href="#sec-reuse" id="toc-sec-reuse" class="nav-link" data-scroll-target="#sec-reuse">Why on-policy data are hard to reuse</a></li>
+  <li><a href="#sec-surrogate" id="toc-sec-surrogate" class="nav-link" data-scroll-target="#sec-surrogate">Derive the surrogate objective</a></li>
+  <li><a href="#sec-trpo" id="toc-sec-trpo" class="nav-link" data-scroll-target="#sec-trpo">Trust Region Policy Optimization</a></li>
+  </ul></li>
+  <li><a href="#sec-build-ppo" id="toc-sec-build-ppo" class="nav-link" data-scroll-target="#sec-build-ppo">Build the PPO update</a>
+  <ul class="collapse">
+  <li><a href="#sec-ppo" id="toc-sec-ppo" class="nav-link" data-scroll-target="#sec-ppo">Construct the PPO objective</a></li>
+  <li><a href="#sec-pipeline" id="toc-sec-pipeline" class="nav-link" data-scroll-target="#sec-pipeline">The complete PPO training loop</a></li>
+  </ul></li>
+  <li><a href="#sec-evaluate" id="toc-sec-evaluate" class="nav-link" data-scroll-target="#sec-evaluate">Test PPO and its limits</a>
+  <ul class="collapse">
+  <li><a href="#sec-cartpole" id="toc-sec-cartpole" class="nav-link" data-scroll-target="#sec-cartpole">A larger test: CartPole</a></li>
+  <li><a href="#sec-limitations" id="toc-sec-limitations" class="nav-link" data-scroll-target="#sec-limitations">What PPO solves and what remains</a></li>
+  </ul></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  <li><a href="#image-credits" id="toc-image-credits" class="nav-link" data-scroll-target="#image-credits">Image credits</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">From Policy Gradients to PPO</h1>
+<p class="subtitle lead">One small, carefully chosen problem, followed from the first gradient to PPO: what each algorithm fixes, what it breaks, and why the next one exists.</p>
+  <div class="quarto-categories">
+    <div class="quarto-category">Reinforcement learning</div>
+    <div class="quarto-category">Optimization</div>
+    <div class="quarto-category">Post-training</div>
+  </div>
+  </div>
+
+<div>
+  <div class="description">
+    Derive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO on Sutton and Barto’s short corridor, with exact answers, interactive experiments and paper-style algorithms.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>SOUSSOU Koffi Désiré </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">Nov 25, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>A policy gradient is easy to write down. Knowing when to trust it is much harder.</p>
+<p>Policy-gradient methods learn a decision rule directly: a probability distribution over actions, controlled by parameters <span class="math inline">\(\theta\)</span>, that we nudge towards higher reward. Three difficulties appear in turn. The first is <strong>estimating the gradient</strong> from a few random episodes. The second is <strong>reusing experience</strong> once the policy that produced it has changed. The third is <strong>controlling the size of each update</strong>, because a step that looks good on the data can be catastrophic in reality. REINFORCE, baselines, critics, GAE, importance sampling, TRPO and PPO are a sequence of answers to these three questions.</p>
+<p>To see each answer at work, and each new problem it creates, the whole article follows one small problem: the <em>short corridor with switched actions</em> from Sutton and Barto’s textbook <span class="citation" data-cites="sutton2018">[<a href="#ref-sutton2018" role="doc-biblioref">1</a>, Example 13.1]</span>. It is small enough to solve exactly, so every estimate can be compared with the truth. It is also rich enough that every algorithm in the article meets a real difficulty in it:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Part of the article</th>
+<th style="text-align: left;">What the corridor exposes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Policy gradient, REINFORCE</td>
+<td style="text-align: left;">The best policy is random, so it must be learned as a parameterized distribution <span class="math inline">\(\pi_\theta\)</span>; one <span class="math inline">\(\theta\)</span> serves every cell</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Variance reduction</td>
+<td style="text-align: left;">Episodes of very different lengths and a constant cost per step make raw gradient estimates extremely noisy</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Critic and GAE</td>
+<td style="text-align: left;">Information about the goal has to travel backward through three cells; an imperfect critic biases that information</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Data reuse, TRPO</td>
+<td style="text-align: left;">Changing <span class="math inline">\(\theta\)</span> changes how long episodes last, so old data and frozen-visit approximations mislead</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">PPO</td>
+<td style="text-align: left;">Both deterministic extremes are cliffs where episodes never end, so an over-confident update is catastrophic</td>
+</tr>
+</tbody>
+</table>
+<div class="pg-roadmap" role="navigation" aria-label="Article reading guide">
+<p><strong>The path to PPO</strong></p>
+<ol type="1">
+<li><a href="#sec-derive">Derive the policy gradient</a></li>
+<li><a href="#sec-reduce-noise">Reduce gradient noise</a></li>
+<li><a href="#sec-estimate-advantages">Estimate advantages with a critic</a></li>
+<li><a href="#sec-control-updates">Reuse experience safely</a></li>
+<li><a href="#sec-build-ppo">Build the PPO update</a></li>
+<li><a href="#sec-evaluate">Test PPO and its limits</a></li>
+</ol>
+</div>
+<section id="sec-notation" class="level2 unnumbered unlisted">
+<h2 class="unnumbered unlisted anchored" data-anchor-id="sec-notation">Notation</h2>
+<p>Every symbol is defined where it first appears. The table is a reference to come back to.</p>
+<details>
+<summary>
+Symbol reference
+</summary>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Symbol</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(S_t,A_t,R_t\)</span>; <span class="math inline">\(s_t,a_t,r_t\)</span></td>
+<td style="text-align: left;">Random state, action and reward at step <span class="math inline">\(t\)</span>; their observed values</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><span class="math inline">\(\pi_\theta(a\mid s)\)</span></td>
+<td style="text-align: left;">Policy: probability of action <span class="math inline">\(a\)</span> in state <span class="math inline">\(s\)</span>, with parameters <span class="math inline">\(\theta\)</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(p=\sigma(\theta)\)</span></td>
+<td style="text-align: left;">In the corridor: probability of choosing <em>right</em>, the same in every cell</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><span class="math inline">\(\tau\)</span>, <span class="math inline">\(T\)</span></td>
+<td style="text-align: left;">Trajectory (one episode) and its length</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(\gamma\)</span>, <span class="math inline">\(G_t\)</span></td>
+<td style="text-align: left;">Discount factor and return from step <span class="math inline">\(t\)</span> onwards</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><span class="math inline">\(J(\theta)\)</span></td>
+<td style="text-align: left;">Expected return of the policy, the quantity we maximize</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(Z_t=\nabla_\theta\log\pi_\theta(A_t\mid S_t)\)</span></td>
+<td style="text-align: left;">Score of the action taken at step <span class="math inline">\(t\)</span></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><span class="math inline">\(V^\pi,Q^\pi,A^\pi\)</span></td>
+<td style="text-align: left;">State value, action value and advantage of policy <span class="math inline">\(\pi\)</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(n_\pi(s)\)</span></td>
+<td style="text-align: left;">Expected number of visits to <span class="math inline">\(s\)</span> in one episode</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><span class="math inline">\(d^\pi\)</span></td>
+<td style="text-align: left;">Normalized discounted state occupancy (used with <span class="math inline">\(\gamma&lt;1\)</span>)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(V_\phi\)</span>, <span class="math inline">\(e_\phi=V_\phi-V^\pi\)</span></td>
+<td style="text-align: left;">Learned critic and its error</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><span class="math inline">\(\delta_t\)</span>, <span class="math inline">\(\lambda\)</span>, <span class="math inline">\(\hat A_t\)</span></td>
+<td style="text-align: left;">TD error, GAE trace parameter, estimated advantage</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(\rho_t=\pi_\theta(a_t\mid s_t)/\pi_{\rm old}(a_t\mid s_t)\)</span></td>
+<td style="text-align: left;">Probability ratio of the action taken</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><span class="math inline">\(\epsilon\)</span>, <span class="math inline">\(\kappa\)</span></td>
+<td style="text-align: left;">PPO clipping threshold and TRPO KL budget</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(\operatorname{sg}[x]\)</span></td>
+<td style="text-align: left;">Stop-gradient: use the value of <span class="math inline">\(x\)</span> but do not differentiate through it</td>
+</tr>
+</tbody>
+</table>
+</details>
+</section>
+<section id="sec-derive" class="level2">
+<h2 class="anchored" data-anchor-id="sec-derive">Derive the policy gradient</h2>
+<p>We start from the interaction loop, define exactly what is being optimized, meet the corridor, and derive a gradient that can be estimated from sampled episodes.</p>
+<section id="sec-foundations" class="level3">
+<h3 class="anchored" data-anchor-id="sec-foundations">The reinforcement-learning loop</h3>
+<section id="agent-environment-reward" class="level4">
+<h4 class="anchored" data-anchor-id="agent-environment-reward">Agent, environment, reward</h4>
+<p>An <strong>agent</strong> repeatedly observes the <strong>state</strong> of an <strong>environment</strong>, chooses an <strong>action</strong>, and receives a <strong>reward</strong> together with the next state. The reward is immediate feedback; the <strong>return</strong> is the reward accumulated from now on, which is what makes an early decision valuable or costly.</p>
+<figure class="pg-fig pg-fig-external figure" id="fig-loop">
+<img src="figures/external/reinforcement-learning-diagram.svg" alt="Diagram of the reinforcement-learning loop: the agent acts on the environment; an interpreter turns the environment into a state and a reward that are passed back to the agent." width="300" height="290" class="figure-img">
+<figcaption>The reinforcement-learning loop. The agent acts; the environment changes; an interpreter turns the result into a state and a reward for the agent. <span class="pg-credit">Image: “Reinforcement learning diagram” by Megajuice, <a href="https://commons.wikimedia.org/wiki/File:Reinforcement_learning_diagram.svg">Wikimedia Commons</a>, CC0 1.0 (public domain).</span></figcaption>
+</figure>
+<p>Formally, the environment is a <strong>Markov decision process</strong> <span class="math inline">\((\mathcal S,\mathcal A,P,r,\gamma,\mu_0)\)</span>: a set of states, a set of actions, a transition law <span class="math inline">\(P(s',r\mid s,a)\)</span>, a reward, a discount factor <span class="math inline">\(\gamma\in[0,1]\)</span> and an initial-state distribution <span class="math inline">\(\mu_0\)</span>. <em>Markov</em> means that the current state and action are enough to predict what comes next. One step of interaction is</p>
+<p><span class="math display">\[
+a_t\sim\pi_\theta(\cdot\mid s_t),\qquad (s_{t+1},r_t)\sim P(\cdot,\cdot\mid s_t,a_t).
+\]</span></p>
+<p>Repeating it until a terminal state produces an <strong>episode</strong>; its record <span class="math inline">\(\tau=(s_0,a_0,r_0,s_1,\ldots,s_T)\)</span> is a <strong>trajectory</strong>. <em>Termination</em> is part of the task (the goal is reached). <em>Truncation</em> is a decision of the training system to stop watching early (a time limit); the task would have continued. The two must be treated differently when we later predict future reward.</p>
+</section>
+<section id="what-are-we-optimizing" class="level4">
+<h4 class="anchored" data-anchor-id="what-are-we-optimizing">What are we optimizing?</h4>
+<p>The <strong>return</strong> from step <span class="math inline">\(t\)</span> and the <strong>objective</strong> are</p>
+<p><span id="eq-objective"><span class="math display">\[
+G_t=\sum_{k=t}^{T-1}\gamma^{k-t}r_k,\qquad
+J(\theta)=\mathbb E_{\tau\sim p_\theta}\big[G_0\big],
+\tag{1}\]</span></span></p>
+<p>where <span class="math inline">\(p_\theta\)</span> is the distribution of trajectories produced by the policy <span class="math inline">\(\pi_\theta\)</span>. The discount <span class="math inline">\(\gamma\)</span> is part of the objective: it states how much later rewards matter. With <span class="math inline">\(\gamma=1\)</span> every reward counts equally, which is fine when episodes are guaranteed to end.</p>
+<p>Three conditional expectations describe a policy <span class="math inline">\(\pi\)</span>:</p>
+<p><span id="eq-values"><span class="math display">\[
+V^\pi(s)=\mathbb E_\pi[G_t\mid S_t=s],\qquad
+Q^\pi(s,a)=\mathbb E_\pi[G_t\mid S_t=s,A_t=a],\qquad
+A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s).
+\tag{2}\]</span></span></p>
+<p><span class="math inline">\(V^\pi(s)\)</span> is how good it is to be in <span class="math inline">\(s\)</span> and then follow <span class="math inline">\(\pi\)</span>. <span class="math inline">\(Q^\pi(s,a)\)</span> is how good it is to take <span class="math inline">\(a\)</span> first and then follow <span class="math inline">\(\pi\)</span>. The <strong>advantage</strong> <span class="math inline">\(A^\pi(s,a)\)</span> says whether <span class="math inline">\(a\)</span> is better or worse than what <span class="math inline">\(\pi\)</span> does on average in <span class="math inline">\(s\)</span>; since <span class="math inline">\(V^\pi(s)=\sum_a\pi(a\mid s)Q^\pi(s,a)\)</span>, advantages average to zero under the policy.</p>
+</section>
+<section id="a-policy-is-a-parameterized-distribution" class="level4">
+<h4 class="anchored" data-anchor-id="a-policy-is-a-parameterized-distribution">A policy is a parameterized distribution</h4>
+<p>A policy-gradient method does not learn values and act greedily on them. It learns <span class="math inline">\(\pi_\theta(a\mid s)\)</span> directly, as a differentiable function of <span class="math inline">\(\theta\)</span>. With two actions, the simplest choice is a logistic policy: <span class="math inline">\(\pi_\theta(\text{right}\mid s)=\sigma(\theta)=1/(1+e^{-\theta})\)</span> and <span class="math inline">\(\pi_\theta(\text{left}\mid s)=1-\sigma(\theta)\)</span>. Writing <span class="math inline">\(a=1\)</span> for right and <span class="math inline">\(a=0\)</span> for left, its <strong>score</strong>, the gradient of the log-probability of the action taken, is</p>
+<p><span id="eq-logistic-score"><span class="math display">\[
+\nabla_\theta\log\pi_\theta(a\mid s)=a-\sigma(\theta).
+\tag{3}\]</span></span></p>
+<p>The score is positive when <em>right</em> was chosen and negative when <em>left</em> was chosen; increasing <span class="math inline">\(\theta\)</span> in its direction makes the chosen action more likely. Its expectation is zero, <span class="math inline">\(\sigma(\theta)(1-\sigma(\theta))+(1-\sigma(\theta))(-\sigma(\theta))=0\)</span>, a fact that will matter repeatedly.</p>
+</section>
+</section>
+<section id="sec-corridor" class="level3">
+<h3 class="anchored" data-anchor-id="sec-corridor">The running example: a corridor that punishes certainty</h3>
+<p>The corridor has three nonterminal cells <span class="math inline">\(s_1,s_2,s_3\)</span> and a terminal goal. The agent starts in <span class="math inline">\(s_1\)</span> and has two actions everywhere, <em>left</em> and <em>right</em>. In <span class="math inline">\(s_1\)</span> and <span class="math inline">\(s_3\)</span> the actions do what they say, except that <em>left</em> in <span class="math inline">\(s_1\)</span> hits the wall and leaves the agent in <span class="math inline">\(s_1\)</span>. In <span class="math inline">\(s_2\)</span> the actions are <strong>swapped</strong>: right moves to <span class="math inline">\(s_1\)</span>, left moves to <span class="math inline">\(s_3\)</span>. Moving right from <span class="math inline">\(s_3\)</span> reaches the goal and ends the episode. Every step costs <span class="math inline">\(-1\)</span>, so the return is minus the number of steps, and we use <span class="math inline">\(\gamma=1\)</span>.</p>
+<div id="corridor-problem" class="pg-fig">
+<div class="pg-chart pg-problem"><svg class="pg-corridor" viewbox="0 0 640 300" role="img" aria-labelledby="corridor-problem-title corridor-problem-desc">
+<title id="corridor-problem-title">The short corridor with switched actions</title>
+<desc id="corridor-problem-desc">Three cells and a goal in a row. The agent starts in s1. In s1, right leads to s2 and left hits the wall and stays in s1. In s2 the actions are swapped: right leads back to s1 and left leads forward to s3. In s3, right reaches the goal and left returns to s2. Every step costs minus one, and the agent cannot tell the three cells apart.</desc>
+<defs>
+  <marker id="pgp-r" viewbox="0 0 10 10" refx="8.5" refy="5" markerwidth="5" markerheight="5" orient="auto"><path d="M0 0L10 5L0 10z" class="pgp-fill-r"></path></marker>
+  <marker id="pgp-l" viewbox="0 0 10 10" refx="8.5" refy="5" markerwidth="5" markerheight="5" orient="auto"><path d="M0 0L10 5L0 10z" class="pgp-fill-l"></path></marker>
+</defs>
+<!-- wall and start -->
+<path class="wall" d="M34 104V196"></path>
+<text class="cell-note" x="22" y="224" text-anchor="middle">wall</text>
+<path class="pgp-start" d="M90 268V204" marker-end="url(#pgp-l)"></path>
+<text class="arrow-label" x="90" y="288" text-anchor="middle">start</text>
+<!-- cells -->
+<rect class="cell" x="40" y="110" width="100" height="80" rx="12"></rect>
+<rect class="cell pgp-swap" x="210" y="110" width="100" height="80" rx="12"></rect>
+<rect class="cell" x="380" y="110" width="100" height="80" rx="12"></rect>
+<rect class="cell pgp-goal" x="540" y="110" width="88" height="80" rx="12"></rect>
+<text class="cell-label" x="90" y="158" text-anchor="middle">s<tspan font-size="70%" dy="5">1</tspan></text>
+<text class="cell-label" x="260" y="158" text-anchor="middle">s<tspan font-size="70%" dy="5">2</tspan></text>
+<text class="cell-label" x="430" y="158" text-anchor="middle">s<tspan font-size="70%" dy="5">3</tspan></text>
+<text class="cell-label" x="584" y="158" text-anchor="middle">Goal</text>
+<text class="cell-swap" x="260" y="214" text-anchor="middle">actions swapped</text>
+<!-- s1: left bumps into the wall (self-loop), right goes to s2 -->
+<path class="pgp-l" d="M70 108C62 60 118 60 110 106" marker-end="url(#pgp-l)"></path>
+<text class="arrow-label pgp-text-l" x="90" y="54" text-anchor="middle">left: stay</text>
+<path class="pgp-r" d="M142 132H206" marker-end="url(#pgp-r)"></path>
+<text class="arrow-label pgp-text-r" x="174" y="124" text-anchor="middle">right</text>
+<!-- s2: right goes BACK to s1, left goes FORWARD to s3 -->
+<path class="pgp-r" d="M236 108C226 66 136 66 122 104" marker-end="url(#pgp-r)"></path>
+<text class="arrow-label pgp-text-r" x="180" y="66" text-anchor="middle">right</text>
+<path class="pgp-l" d="M312 132H376" marker-end="url(#pgp-l)"></path>
+<text class="arrow-label pgp-text-l" x="344" y="124" text-anchor="middle">left</text>
+<!-- s3: left goes back to s2, right reaches the goal -->
+<path class="pgp-l" d="M378 170H314" marker-end="url(#pgp-l)"></path>
+<text class="arrow-label pgp-text-l" x="346" y="188" text-anchor="middle">left</text>
+<path class="pgp-r" d="M482 150H536" marker-end="url(#pgp-r)"></path>
+<text class="arrow-label pgp-text-r" x="509" y="142" text-anchor="middle">right</text>
+<!-- the single shared policy -->
+<text class="cell-note pgp-policy" x="400" y="252" text-anchor="middle">every step: reward −1</text><text class="cell-note pgp-policy" x="400" y="276" text-anchor="middle">in every cell: right with probability p = σ(θ)</text>
+</svg></div>
+<p><span class="pg-figcaption">The short corridor with switched actions, redrawn after Sutton and Barto <span class="citation" data-cites="sutton2018">[<a href="#ref-sutton2018" role="doc-biblioref">1</a>, Example 13.1]</span>. Blue arrows show where <em>right</em> leads, grey arrows where <em>left</em> leads. In <span class="math inline">\(s_2\)</span> the two are swapped. The agent cannot tell the three cells apart, so a single probability <span class="math inline">\(p\)</span> governs every move.</span></p>
+</div>
+<p>The crucial detail is what the agent can perceive: <strong>it cannot tell the cells apart.</strong> In the book, every state has the same features, <span class="math inline">\(\mathbf x(s,\text{right})=(1,0)^\top\)</span> and <span class="math inline">\(\mathbf x(s,\text{left})=(0,1)^\top\)</span>, and the policy is a soft-max over linear action preferences <span class="math inline">\(h(s,a)=\boldsymbol\theta^\top\mathbf x(s,a)\)</span> with <span class="math inline">\(\boldsymbol\theta=(\theta_{\rm R},\theta_{\rm L})\)</span>:</p>
+<p><span class="math display">\[
+\pi(\text{right}\mid s)=\frac{e^{\theta_{\rm R}}}{e^{\theta_{\rm R}}+e^{\theta_{\rm L}}}=\sigma(\theta_{\rm R}-\theta_{\rm L})\quad\text{for every } s .
+\]</span></p>
+<p>Only the difference of the two preferences matters, so we write <span class="math inline">\(\theta=\theta_{\rm R}-\theta_{\rm L}\)</span> and use one parameter throughout the article:</p>
+<p><span class="math display">\[
+\pi_\theta(\text{right}\mid s)=p=\sigma(\theta)\quad\text{for } s\in\{s_1,s_2,s_3\}.
+\]</span></p>
+<p>The policy must therefore act the same way in every cell. Sutton and Barto use the example to show that, under such function approximation, the best policy can be <strong>stochastic</strong>: a policy that cannot see the state can still be good, but only if it is random.</p>
+<section id="the-exact-solution" class="level4">
+<h4 class="anchored" data-anchor-id="the-exact-solution">The exact solution</h4>
+<p>Because the dynamics are known, the values follow from Bellman’s equation <span class="math inline">\(V(s)=\sum_a\pi(a\mid s)\big(-1+V(\text{next}(s,a))\big)\)</span> with <span class="math inline">\(V(\text{goal})=0\)</span>:</p>
+<p><span class="math display">\[
+\begin{aligned}
+V(s_1)&amp;=-1+p\,V(s_2)+(1-p)\,V(s_1),\\
+V(s_2)&amp;=-1+p\,V(s_1)+(1-p)\,V(s_3),\\
+V(s_3)&amp;=-1+(1-p)\,V(s_2).
+\end{aligned}
+\]</span></p>
+<p>The first line gives <span class="math inline">\(V(s_1)=V(s_2)-1/p\)</span>; substituting it and the third line into the second gives</p>
+<p><span id="eq-corridor-values"><span class="math display">\[
+V(s_2)=-\frac{3-p}{p(1-p)},\qquad
+J(p)=V(s_1)=-\frac{2(2-p)}{p(1-p)},\qquad
+V(s_3)=-1+(1-p)V(s_2).
+\tag{4}\]</span></span></p>
+<p><span class="math inline">\(J(p)\)</span> tends to <span class="math inline">\(-\infty\)</span> at both ends. With <span class="math inline">\(p=0\)</span> the agent pushes left against the wall forever; with <span class="math inline">\(p=1\)</span> it walks right from <span class="math inline">\(s_1\)</span> to <span class="math inline">\(s_2\)</span>, where right sends it back to <span class="math inline">\(s_1\)</span>, forever. Setting <span class="math inline">\(dJ/dp=0\)</span> gives <span class="math inline">\(p^2-4p+2=0\)</span>, so the best policy is</p>
+<p><span class="math display">\[
+p^\star=2-\sqrt2\approx0.586,\qquad J(p^\star)\approx-11.66 .
+\]</span></p>
+<p>This is the curve published with the example in Sutton and Barto’s book, reproduced below. It also marks what an action-value method can reach. Because the features are identical in every cell, such a method learns one value for <em>right</em> and one for <em>left</em>, and acting greedily picks the same action everywhere: always <em>left</em> or always <em>right</em>, and the episode never ends. With <span class="math inline">\(\varepsilon\)</span>-greedy selection and <span class="math inline">\(\varepsilon=0.1\)</span>, it is forced to choose between two policies, <em>right</em> with probability <span class="math inline">\(1-\varepsilon/2=0.95\)</span> or with probability <span class="math inline">\(0.05\)</span>, which gives <span class="math inline">\(J(0.95)\approx-44\)</span> and <span class="math inline">\(J(0.05)\approx-82\)</span>, far below the optimum.</p>
+<figure class="pg-fig pg-fig-external pg-fig-book figure" id="sb-example-13-1">
+<img src="figures/external/sutton-barto-example-13-1.png" alt="Plot from Sutton and Barto's Example 13.1: expected return J(theta) against the probability of the right action. The curve peaks at about -11.6 near probability 0.59, marked optimal stochastic policy; epsilon-greedy left sits near -82 at probability 0.05 and epsilon-greedy right near -44 at 0.95. An inset shows the corridor: S, a cell with swapped arrows, a normal cell, and the goal G." width="1317" height="676" loading="lazy" class="figure-img">
+<figcaption>The original figure of Example 13.1: expected return as a function of the probability of <em>right</em>, with the corridor inset (S is our s₁; the second cell's arrows are swapped). <span class="pg-credit">From R. S. Sutton and A. G. Barto, <em>Reinforcement Learning: An Introduction</em>, 2nd ed., Example 13.1, p. 323. © 2018, 2020 Richard S. Sutton and Andrew G. Barto, licensed under <a href="https://creativecommons.org/licenses/by-nc-nd/2.0/">CC BY-NC-ND 2.0</a>; reproduced without modification.</span></figcaption>
+</figure>
+<p>We start every experiment from <span class="math inline">\(p=0.2\)</span>, that is <span class="math inline">\(\theta_0=\log(0.2/0.8)\approx-1.386\)</span>. There the values are round: <span class="math inline">\(V(s_1)=-22.5\)</span>, <span class="math inline">\(V(s_2)=-17.5\)</span>, <span class="math inline">\(V(s_3)=-15\)</span>, so an episode lasts 22.5 steps on average.</p>
+<div class="pg-demo" data-demo="corridor">
+<p>Move θ and watch the corridor, the expected return J(θ) and a sampled episode.</p>
+</div>
+<p>This small problem already rules out the most familiar recipe of learning action values and acting greedily on them. The policy has to be learned as a distribution, and its quality improved by changing <span class="math inline">\(\theta\)</span>.</p>
+</section>
+<section id="why-the-corridor-connects-to-language-models" class="level4">
+<h4 class="anchored" data-anchor-id="why-the-corridor-connects-to-language-models">Why the corridor connects to language models</h4>
+<p>A language model is also a policy whose parameters are shared across states. The state is the prompt plus the tokens generated so far, the action is the next token, and one network chooses in every state. A change of <span class="math inline">\(\theta\)</span> meant to improve one situation also changes behaviour in others, exactly as one <span class="math inline">\(\theta\)</span> moves all three cells of the corridor at once. Whether a token was a good choice often shows only in the score of the complete response. The corridor has the same credit-assignment problem in miniature: every step costs <span class="math inline">\(-1\)</span>, but whether a move was good shows only in how long the rest of the episode lasts.</p>
+</section>
+</section>
+<section id="sec-policy-gradient" class="level3">
+<h3 class="anchored" data-anchor-id="sec-policy-gradient">Derive REINFORCE from trajectory probabilities</h3>
+<section id="the-parameter-dependent-expectation" class="level4">
+<h4 class="anchored" data-anchor-id="the-parameter-dependent-expectation">The parameter-dependent expectation</h4>
+<p>In supervised learning the data distribution is fixed and only the loss depends on <span class="math inline">\(\theta\)</span>. In <a href="#eq-objective" class="quarto-xref">Equation&nbsp;1</a> it is the other way round: the return of a recorded trajectory does not depend on <span class="math inline">\(\theta\)</span> at all, but <strong>how likely that trajectory is</strong> does. The probability of a trajectory factorizes into initial state, policy and environment terms:</p>
+<p><span id="eq-trajectory"><span class="math display">\[
+p_\theta(\tau)=\mu_0(s_0)\prod_{t=0}^{T-1}\pi_\theta(a_t\mid s_t)\,P(s_{t+1},r_t\mid s_t,a_t).
+\tag{5}\]</span></span></p>
+<p>Assume the policy is differentiable in <span class="math inline">\(\theta\)</span> and the environment does not depend on <span class="math inline">\(\theta\)</span>; for a finite problem with strictly positive probabilities, such as the corridor, this is all we need.</p>
+<details>
+<summary>
+Technical conditions for general state spaces
+</summary>
+<p>For continuous spaces or unbounded horizons, exchanging differentiation and integration requires the policy’s support not to depend on <span class="math inline">\(\theta\)</span> and the integrand to be dominated by an integrable function. The log-derivative identity below is not a licence to manipulate divergent expressions.</p>
+</details>
+<p>Using <span class="math inline">\(\nabla_\theta p_\theta=p_\theta\nabla_\theta\log p_\theta\)</span>,</p>
+<p><span class="math display">\[
+\nabla_\theta J
+=\int G_0(\tau)\nabla_\theta p_\theta(\tau)\,d\tau
+=\int p_\theta(\tau)G_0(\tau)\nabla_\theta\log p_\theta(\tau)\,d\tau
+=\mathbb E_{p_\theta}\big[G_0\nabla_\theta\log p_\theta(\tau)\big].
+\]</span></p>
+<p>Taking the logarithm of <a href="#eq-trajectory" class="quarto-xref">Equation&nbsp;5</a> turns the product into a sum. The initial-state and transition terms do not depend on <span class="math inline">\(\theta\)</span>, so their derivatives vanish and only the policy terms remain:</p>
+<p><span class="math display">\[
+\nabla_\theta\log p_\theta(\tau)=\sum_{t=0}^{T-1}\nabla_\theta\log\pi_\theta(a_t\mid s_t)=\sum_{t=0}^{T-1}Z_t .
+\]</span></p>
+<div class="pg-equation">
+<p><span id="eq-reinforce"><span class="math display">\[
+\boxed{\nabla_\theta J(\theta)=\mathbb E_{p_\theta}\Big[\,G_0\sum_{t=0}^{T-1}Z_t\Big].}
+\tag{6}\]</span></span></p>
+</div>
+<p>The environment has not disappeared from learning: it decides which trajectories and rewards we see. It has disappeared from <strong>the derivative we must compute</strong>, so the gradient can be estimated by running the policy, without a model of <span class="math inline">\(P\)</span>. This is the score-function or likelihood-ratio estimator behind REINFORCE <span class="citation" data-cites="williams1992">[<a href="#ref-williams1992" role="doc-biblioref">2</a>]</span>.</p>
+</section>
+<section id="from-an-expectation-to-an-update" class="level4">
+<h4 class="anchored" data-anchor-id="from-an-expectation-to-an-update">From an expectation to an update</h4>
+<p>With <span class="math inline">\(N\)</span> episodes collected under the current policy, the sample average <span class="math inline">\(\hat g_N=\frac1N\sum_{i=1}^N G_0^{(i)}\sum_t Z^{(i)}_t\)</span> is an unbiased estimate of the gradient. Automatic-differentiation software minimizes a scalar loss, so in practice we minimize</p>
+<p><span id="eq-rf-loss"><span class="math display">\[
+\mathcal L(\theta)=-\frac1N\sum_{i=1}^N\sum_{t}\operatorname{sg}\big[G^{(i)}_0\big]\log\pi_\theta\big(a^{(i)}_t\mid s^{(i)}_t\big),
+\tag{7}\]</span></span></p>
+<p>whose negative gradient equals <span class="math inline">\(\hat g_N\)</span> at the policy that collected the data. <strong>The value of this loss is not the expected return.</strong> It is a device that produces the right gradient on fixed data, at one point; after the policy changes, the same data no longer give an unbiased gradient, a problem we return to in <a href="#sec-control-updates">Part 4</a>.</p>
+<div class="pg-algorithm">
+<p><span class="pg-algo-label">Algorithm 1</span> <span class="pg-algo-title">REINFORCE <span class="citation" data-cites="williams1992">[<a href="#ref-williams1992" role="doc-biblioref">2</a>]</span></span></p>
+<p><strong>Input:</strong> initial parameters <span class="math inline">\(\theta_0\)</span>, step size <span class="math inline">\(\alpha_\theta\)</span>, batch size <span class="math inline">\(N\)</span></p>
+<ol type="1">
+<li><strong>for</strong> <span class="math inline">\(k=0,1,2,\ldots\)</span> <strong>do</strong>
+<ol type="1">
+<li>Run <span class="math inline">\(\pi_{\theta_k}\)</span> for <span class="math inline">\(N\)</span> complete episodes <span class="math inline">\(\tau^{(1)},\ldots,\tau^{(N)}\)</span></li>
+<li><strong>for</strong> each episode <span class="math inline">\(i\)</span> <strong>do</strong> compute its return <span class="math inline">\(G^{(i)}_0=\sum_t r^{(i)}_t\)</span></li>
+<li><span class="math inline">\(\hat g\leftarrow\frac1N\sum_{i=1}^N G^{(i)}_0\sum_{t}\nabla_\theta\log\pi_{\theta_k}\big(a^{(i)}_t\mid s^{(i)}_t\big)\)</span> <span class="pg-algo-comment">unbiased estimate of <span class="math inline">\(\nabla J(\theta_k)\)</span></span></li>
+<li><span class="math inline">\(\theta_{k+1}\leftarrow\theta_k+\alpha_\theta\,\hat g\)</span> <span class="pg-algo-comment">gradient <em>ascent</em> on the return</span></li>
+</ol></li>
+<li><strong>end for</strong></li>
+</ol>
+</div>
+</section>
+<section id="the-exact-gradient-in-the-corridor" class="level4">
+<h4 class="anchored" data-anchor-id="the-exact-gradient-in-the-corridor">The exact gradient in the corridor</h4>
+<p>Differentiating <a href="#eq-corridor-values" class="quarto-xref">Equation&nbsp;4</a> through <span class="math inline">\(p=\sigma(\theta)\)</span>, with <span class="math inline">\(dp/d\theta=p(1-p)\)</span>, gives</p>
+<p><span class="math display">\[
+\frac{dJ}{d\theta}=\frac{2\,(p^2-4p+2)}{p(1-p)} .
+\]</span></p>
+<p>At <span class="math inline">\(p=0.2\)</span> this is <span class="math inline">\(+15.5\)</span>: making <em>right</em> more likely improves the return. In one episode, the score of every step is <span class="math inline">\(a_t-p\)</span>, so a single-episode estimate is <span class="math inline">\(G_0\sum_t(a_t-0.2)\)</span>: minus the length of the episode, times the number of right moves minus <span class="math inline">\(0.2\)</span> times the number of steps. Short lucky episodes and long unlucky ones produce estimates of opposite signs and very different sizes. Over many episodes they average to <span class="math inline">\(15.5\)</span>; in a single episode, <strong>about half of the estimates have the wrong sign.</strong></p>
+<div class="pg-demo" data-demo="reinforce">
+<p>Each batch of N episodes gives one estimate of dJ/dθ. The histogram shows 200 batches.</p>
+</div>
+<p>The estimator is unbiased, yet with four episodes per batch about 40% of updates move <span class="math inline">\(\theta\)</span> the wrong way. Unbiasedness is a statement about the average of many updates; we make one update at a time.</p>
+</section>
+</section>
+</section>
+<section id="sec-reduce-noise" class="level2">
+<h2 class="anchored" data-anchor-id="sec-reduce-noise">Reduce gradient noise</h2>
+<p><strong>An unbiased estimator can still point the wrong way on any given batch.</strong> This part measures that noise and removes two parts of it that provably carry no information: rewards earned before a decision, and the common level shared by all returns.</p>
+<section id="sec-noise" class="level3">
+<h3 class="anchored" data-anchor-id="sec-noise">Why unbiased REINFORCE can still fail</h3>
+<section id="bias-variance-and-the-cost-of-averaging" class="level4">
+<h4 class="anchored" data-anchor-id="bias-variance-and-the-cost-of-averaging">Bias, variance and the cost of averaging</h4>
+<p>Write <span class="math inline">\(X=G_0\sum_tZ_t\)</span> for one episode’s contribution and <span class="math inline">\(g=\mathbb E[X]=\nabla J\)</span>. The batch estimate <span class="math inline">\(\hat g_N\)</span> is unbiased, <span class="math inline">\(\mathbb E[\hat g_N]=g\)</span>, and for independent episodes</p>
+<p><span id="eq-batch-variance"><span class="math display">\[
+\operatorname{Var}(\hat g_N)=\frac{\operatorname{Var}(X)}{N}.
+\tag{8}\]</span></span></p>
+<p>For a vector of parameters the same holds with the covariance matrix, and the expected squared error is its trace, <span class="math inline">\(\mathbb E\|\hat g_N-g\|^2=\operatorname{tr}\operatorname{Cov}(X)/N\)</span>. The <span class="math inline">\(1/N\)</span> applies to independent <strong>episodes</strong>: the steps inside one episode are correlated and do not count as independent samples. Halving the noise requires four times as many episodes.</p>
+<p>In the corridor, the standard deviation of a one-episode estimate is about 95, six times larger than the gradient itself. With <span class="math inline">\(N=16\)</span> episodes it drops to about 24, still larger than <span class="math inline">\(15.5\)</span>, and about 30% of batches still point the wrong way.</p>
+</section>
+<section id="why-unbiasedness-does-not-guarantee-improvement" class="level4">
+<h4 class="anchored" data-anchor-id="why-unbiasedness-does-not-guarantee-improvement">Why unbiasedness does not guarantee improvement</h4>
+<p>Write <span class="math inline">\(\hat g=g+\xi\)</span> with <span class="math inline">\(\mathbb E[\xi]=0\)</span> and covariance <span class="math inline">\(\Sigma\)</span>, and take a step <span class="math inline">\(\alpha\hat g\)</span>. A second-order Taylor expansion of <span class="math inline">\(J\)</span>, with Hessian <span class="math inline">\(H=\nabla^2J(\theta)\)</span>, gives</p>
+<p><span id="eq-taylor"><span class="math display">\[
+\mathbb E\big[J(\theta+\alpha\hat g)-J(\theta)\big]\approx\alpha\|g\|^2+\frac{\alpha^2}{2}\Big(g^\top Hg+\operatorname{tr}(H\Sigma)\Big),
+\tag{9}\]</span></span></p>
+<p>using <span class="math inline">\(\mathbb E[\hat g^\top H\hat g]=g^\top Hg+\operatorname{tr}(H\Sigma)\)</span>. The first term is the progress we want. The last term is the price of noise: near a maximum <span class="math inline">\(H\)</span> is negative definite, so noise <em>lowers</em> the expected return, and the larger the variance the smaller the step must be. In the corridor this price is steep, because the curve <span class="math inline">\(J(\theta)\)</span> falls off a cliff on both sides of the optimum.</p>
+<p>There is also a feedback loop: the data depend on <span class="math inline">\(\theta\)</span>. A noisy step towards a nearly deterministic policy makes episodes longer, which makes the next estimates noisier, which makes the next step worse. Variance reduction is therefore not a refinement; it decides whether learning works at all.</p>
+</section>
+</section>
+<section id="sec-rtg" class="level3">
+<h3 class="anchored" data-anchor-id="sec-rtg">Reward-to-go: respect the direction of time</h3>
+<p>The action at step <span class="math inline">\(t\)</span> cannot influence rewards already received. Split the return used for step <span class="math inline">\(t\)</span> into a past part and a future part:</p>
+<p><span class="math display">\[
+G_0=\underbrace{\sum_{k&lt;t}\gamma^kr_k}_{\text{already received}}+\gamma^t\underbrace{\sum_{k\geq t}\gamma^{k-t}r_k}_{G_t}.
+\]</span></p>
+<p>Let <span class="math inline">\(\mathcal H_t\)</span> be the history up to the state <span class="math inline">\(s_t\)</span>. The past part is fixed given <span class="math inline">\(\mathcal H_t\)</span>, while the score has conditional mean zero:</p>
+<p><span id="eq-score-zero"><span class="math display">\[
+\mathbb E[Z_t\mid\mathcal H_t]=\sum_a\pi_\theta(a\mid s_t)\nabla_\theta\log\pi_\theta(a\mid s_t)=\nabla_\theta\sum_a\pi_\theta(a\mid s_t)=\nabla_\theta1=0.
+\tag{10}\]</span></span></p>
+<p>So every past-reward term has expectation zero and can be deleted from <a href="#eq-reinforce" class="quarto-xref">Equation&nbsp;6</a> without changing the gradient:</p>
+<div class="pg-equation">
+<p><span id="eq-rtg"><span class="math display">\[
+\boxed{\nabla_\theta J=\mathbb E_{\pi}\Big[\sum_t{\color{#426B9A}{\gamma^t}}\underbrace{\nabla_\theta\log\pi_\theta(a_t\mid s_t)}_{\text{score}}\;\underbrace{G_t}_{\text{reward-to-go}}\Big].}
+\tag{11}\]</span></span></p>
+</div>
+<p>The factor <span class="math inline">\(\gamma^t\)</span> is needed for the discounted objective: <span class="math inline">\(G_t\)</span> is discounted from step <span class="math inline">\(t\)</span>, while <span class="math inline">\(J\)</span> counts from the start. With <span class="math inline">\(\gamma=1\)</span>, as in the corridor, it equals one.</p>
+<p>In the corridor the past part is especially wasteful: at step <span class="math inline">\(t\)</span> it is exactly <span class="math inline">\(-t\)</span>, the steps already walked. Those costs say nothing about whether the current move is good, but they multiply its score and inflate the noise. Reward-to-go removes them.</p>
+<div class="pg-demo" data-demo="rtg">
+<p>The same batches, scored with the full return and with reward-to-go.</p>
+</div>
+<p>The variance of a one-episode estimate falls from about 8,800 to about 3,200. The causal argument guarantees the same mean in every problem; the size of the variance reduction depends on the problem.</p>
+</section>
+<section id="sec-baselines" class="level3">
+<h3 class="anchored" data-anchor-id="sec-baselines">Baselines as control variates</h3>
+<section id="remove-the-common-level-keep-the-preference" class="level4">
+<h4 class="anchored" data-anchor-id="remove-the-common-level-keep-the-preference">Remove the common level, keep the preference</h4>
+<p>Every return in the corridor is negative, around <span class="math inline">\(-22\)</span>. Multiplying a score by <span class="math inline">\(-22\)</span> makes <em>every</em> sampled action less likely, the good ones a little less than the bad ones. The useful information is in the differences between returns, not in their common level.</p>
+<p>By <a href="#eq-score-zero" class="quarto-xref">Equation&nbsp;10</a>, any baseline <span class="math inline">\(b(s_t)\)</span> that does not depend on the action <span class="math inline">\(a_t\)</span> satisfies <span class="math inline">\(\mathbb E[b(S_t)Z_t]=0\)</span>. Subtracting it therefore leaves the gradient unchanged:</p>
+<p><span id="eq-baseline"><span class="math display">\[
+\nabla J=\mathbb E\Big[\sum_t\gamma^tZ_t\big(G_t-{\color{#B6534F}{b(S_t)}}\big)\Big].
+\tag{12}\]</span></span></p>
+<p><strong>An action-independent baseline changes the variance, not the expected gradient.</strong> When the baseline is learned, its value must be treated as a constant inside the actor’s loss (a stop-gradient), so that no gradient flows into the baseline through the actor’s update.</p>
+</section>
+<section id="the-best-constant-baseline" class="level4">
+<h4 class="anchored" data-anchor-id="the-best-constant-baseline">The best constant baseline</h4>
+<p>Consider one state and a scalar score <span class="math inline">\(Z\)</span>, and let <span class="math inline">\(X=GZ\)</span>. Since <span class="math inline">\(\mathbb E[Z]=0\)</span>,</p>
+<p><span id="eq-control-variate"><span class="math display">\[
+\operatorname{Var}\big((G-b)Z\big)=\operatorname{Var}(X)+b^2\,\mathbb E[Z^2]-{\color{#426B9A}{2b\,\mathbb E[GZ^2]}}.
+\tag{13}\]</span></span></p>
+<p>This is a parabola in <span class="math inline">\(b\)</span>. Its minimum is at</p>
+<p><span id="eq-optimal-baseline"><span class="math display">\[
+b^\star=\frac{\mathbb E[G\,Z^2]}{\mathbb E[Z^2]},
+\tag{14}\]</span></span></p>
+<p>a weighted average of returns in which actions with large scores count more <span class="citation" data-cites="greensmith2004">[<a href="#ref-greensmith2004" role="doc-biblioref">3</a>]</span>. The excess variance of any other <span class="math inline">\(b\)</span> is <span class="math inline">\((b-b^\star)^2\,\mathbb E[Z^2]\)</span>, so a badly chosen baseline can be <em>worse</em> than none. For a vector of parameters, minimizing the trace of the covariance gives the same formula with <span class="math inline">\(\|Z\|^2\)</span> in place of <span class="math inline">\(Z^2\)</span>.</p>
+<p>In the corridor the variance-minimizing constant is close to <span class="math inline">\(-24\)</span>, a little below the average return <span class="math inline">\(-22.5\)</span>, because long episodes carry larger score sums. The state value <span class="math inline">\(V(s_t)\)</span> is a natural state-dependent alternative and does almost as well.</p>
+<div class="pg-demo" data-demo="baseline">
+<p>Variance of one-episode estimates with a constant baseline b or with the state value V(s).</p>
+</div>
+<p>With <span class="math inline">\(b=-24\)</span> the variance falls from about 3,400 to about 1,500, and the share of wrong-sign single-episode estimates from 41% to 28%. The mean stays at <span class="math inline">\(15.5\)</span> throughout.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="A batch average is not a fixed baseline">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>A batch average is not a fixed baseline
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Using the average return of the current batch as <span class="math inline">\(b\)</span> is common, but the baseline then depends on the episode it is subtracted from. For <span class="math inline">\(N\)</span> independent episodes this shrinks the expected gradient by the factor <span class="math inline">\(1-1/N\)</span>. A leave-one-out average, which excludes the episode itself, avoids this particular bias.</p>
+</div>
+</div>
+<div class="pg-algorithm">
+<p><span class="pg-algo-label">Algorithm 2</span> <span class="pg-algo-title">REINFORCE with reward-to-go and a learned baseline</span></p>
+<p><strong>Input:</strong> policy parameters <span class="math inline">\(\theta_0\)</span>, baseline parameters <span class="math inline">\(\phi_0\)</span>, step sizes <span class="math inline">\(\alpha_\theta,\alpha_\phi\)</span>, batch size <span class="math inline">\(N\)</span></p>
+<ol type="1">
+<li><strong>for</strong> <span class="math inline">\(k=0,1,2,\ldots\)</span> <strong>do</strong>
+<ol type="1">
+<li>Run <span class="math inline">\(\pi_{\theta_k}\)</span> for <span class="math inline">\(N\)</span> complete episodes</li>
+<li><strong>for</strong> each episode <span class="math inline">\(i\)</span> and step <span class="math inline">\(t\)</span> <strong>do</strong>
+<ol type="1">
+<li><span class="math inline">\(G^{(i)}_t\leftarrow\sum_{u\geq t}\gamma^{u-t}r^{(i)}_u\)</span> <span class="pg-algo-comment">reward-to-go</span></li>
+<li><span class="math inline">\(\hat A^{(i)}_t\leftarrow G^{(i)}_t-V_{\phi_k}\big(s^{(i)}_t\big)\)</span> <span class="pg-algo-comment">baseline evaluated before it is updated</span></li>
+</ol></li>
+<li><strong>end for</strong></li>
+<li><span class="math inline">\(\theta_{k+1}\leftarrow\theta_k+\alpha_\theta\,\frac1N\sum_{i,t}\gamma^t\,\hat A^{(i)}_t\,\nabla_\theta\log\pi_{\theta_k}\big(a^{(i)}_t\mid s^{(i)}_t\big)\)</span></li>
+<li><span class="math inline">\(\phi_{k+1}\leftarrow\phi_k-\alpha_\phi\,\nabla_\phi\frac1N\sum_{i,t}\big(V_\phi(s^{(i)}_t)-G^{(i)}_t\big)^2\)</span> <span class="pg-algo-comment">fit the baseline to the returns</span></li>
+</ol></li>
+<li><strong>end for</strong></li>
+</ol>
+</div>
+<div class="pg-takeaway" role="note" aria-label="Takeaway">
+<p><span class="pg-takeaway-label">Takeaway</span></p>
+<p><strong>Remove what cannot help, keep the mean.</strong></p>
+<p>Reward-to-go removes the rewards earned before each decision; an action-independent baseline removes the level common to all returns. Both leave the expected gradient unchanged. Neither removes the randomness of what happens <em>after</em> the decision.</p>
+</div>
+</section>
+</section>
+</section>
+<section id="sec-estimate-advantages" class="level2">
+<h2 class="anchored" data-anchor-id="sec-estimate-advantages">Estimate advantages with a critic</h2>
+<p>A baseline centres the returns we observed. A <strong>critic</strong> goes further: it predicts the future, so we can judge a decision before the episode ends. That prediction is never perfect, and its errors enter the gradient. This part makes both effects precise.</p>
+<section id="sec-actor-critic" class="level3">
+<h3 class="anchored" data-anchor-id="sec-actor-critic">From returns to advantages</h3>
+<section id="average-over-the-futures-you-did-not-see" class="level4">
+<h4 class="anchored" data-anchor-id="average-over-the-futures-you-did-not-see">Average over the futures you did not see</h4>
+<p>The score <span class="math inline">\(Z_t\)</span> is fixed once <span class="math inline">\((s_t,a_t)\)</span> is known, and the expected reward-to-go given <span class="math inline">\((s_t,a_t)\)</span> is by definition <span class="math inline">\(Q^\pi(s_t,a_t)\)</span>. Conditioning <a href="#eq-rtg" class="quarto-xref">Equation&nbsp;11</a> on <span class="math inline">\((s_t,a_t)\)</span>, then subtracting the action-independent <span class="math inline">\(V^\pi(s_t)\)</span>, gives</p>
+<p><span id="eq-pg-values"><span class="math display">\[
+\nabla J=\mathbb E_\pi\Big[\sum_t\gamma^tZ_tG_t\Big]
+=\mathbb E_\pi\Big[\sum_t\gamma^tZ_tQ^\pi(s_t,a_t)\Big]
+=\mathbb E_\pi\Big[\sum_t\gamma^tZ_tA^\pi(s_t,a_t)\Big].
+\tag{15}\]</span></span></p>
+<p>This is the value-function form of the policy gradient theorem <span class="citation" data-cites="sutton1999">[<a href="#ref-sutton1999" role="doc-biblioref">4</a>]</span>. Grouping the terms by state, with <span class="math inline">\(\gamma=1\)</span> and <span class="math inline">\(n_\pi(s)\)</span> the expected number of visits to <span class="math inline">\(s\)</span> in one episode,</p>
+<p><span id="eq-pg-states"><span class="math display">\[
+\nabla J=\sum_s n_\pi(s)\sum_a\pi_\theta(a\mid s)\,A^\pi(s,a)\,\nabla_\theta\log\pi_\theta(a\mid s).
+\tag{16}\]</span></span></p>
+<p>Each state contributes in proportion to how often it is visited, and within a state each action pushes in proportion to its advantage.</p>
+</section>
+<section id="where-the-corridors-gradient-comes-from" class="level4">
+<h4 class="anchored" data-anchor-id="where-the-corridors-gradient-comes-from">Where the corridor’s gradient comes from</h4>
+<p>With the logistic policy, <span class="math inline">\(\sum_a\pi(a\mid s)A(s,a)\nabla\log\pi(a\mid s)=p\,A(s,\text{right})(1-p)+(1-p)A(s,\text{left})(-p)\)</span>, so <a href="#eq-pg-states" class="quarto-xref">Equation&nbsp;16</a> becomes</p>
+<p><span id="eq-corridor-credit"><span class="math display">\[
+\frac{dJ}{d\theta}=p(1-p)\sum_{s}n_\pi(s)\,\big[A^\pi(s,\text{right})-A^\pi(s,\text{left})\big].
+\tag{17}\]</span></span></p>
+<p>At <span class="math inline">\(p=0.2\)</span> every term is known exactly:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Cell</th>
+<th style="text-align: right;">Visits <span class="math inline">\(n(s)\)</span></th>
+<th style="text-align: right;"><span class="math inline">\(A(s,\text{left})\)</span></th>
+<th style="text-align: right;"><span class="math inline">\(A(s,\text{right})\)</span></th>
+<th style="text-align: left;">Better action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(s_1\)</span></td>
+<td style="text-align: right;">11.25</td>
+<td style="text-align: right;"><span class="math inline">\(-1\)</span></td>
+<td style="text-align: right;"><span class="math inline">\(+4\)</span></td>
+<td style="text-align: left;">right</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><span class="math inline">\(s_2\)</span></td>
+<td style="text-align: right;">6.25</td>
+<td style="text-align: right;"><span class="math inline">\(+1.5\)</span></td>
+<td style="text-align: right;"><span class="math inline">\(-6\)</span></td>
+<td style="text-align: left;"><strong>left</strong> (actions are swapped)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(s_3\)</span></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;"><span class="math inline">\(-3.5\)</span></td>
+<td style="text-align: right;"><span class="math inline">\(+14\)</span></td>
+<td style="text-align: left;">right</td>
+</tr>
+</tbody>
+</table>
+<p>So <span class="math inline">\(dJ/d\theta=0.16\,\big(11.25\times5+6.25\times(-7.5)+5\times17.5\big)=0.16\times96.875=15.5\)</span>, the value found before. The three cells disagree: <span class="math inline">\(s_1\)</span> and <span class="math inline">\(s_3\)</span> want more <em>right</em>, <span class="math inline">\(s_2\)</span> wants less. Because one parameter serves all of them, an improvement in one cell is a degradation in another, and the optimum is the point where these pulls balance.</p>
+<div class="pg-demo" data-demo="credit">
+<p>Per-cell contributions p(1−p)·n(s)·[A(s,right) − A(s,left)] and their sum, the gradient.</p>
+</div>
+</section>
+<section id="subtracting-is-not-the-same-as-averaging" class="level4">
+<h4 class="anchored" data-anchor-id="subtracting-is-not-the-same-as-averaging">Subtracting is not the same as averaging</h4>
+<p>A baseline subtracts a number; the critic in <a href="#eq-pg-values" class="quarto-xref">Equation&nbsp;15</a> <em>replaces</em> a random future by its expectation. These are different operations. Take the first decision of an episode: moving right from <span class="math inline">\(s_1\)</span> has advantage <span class="math inline">\(+4\)</span>, but the episode that follows may last 3 steps or 60. Subtracting <span class="math inline">\(V(s_1)=-22.5\)</span> from a return of <span class="math inline">\(-3\)</span> gives <span class="math inline">\(+19.5\)</span>; from a return of <span class="math inline">\(-60\)</span> it gives <span class="math inline">\(-37.5\)</span>. Subtracting a constant cannot remove the randomness of the later decisions. Only an estimate of <span class="math inline">\(Q\)</span> or <span class="math inline">\(A\)</span>, which averages over those futures, can.</p>
+</section>
+<section id="give-the-policy-an-evaluator" class="level4">
+<h4 class="anchored" data-anchor-id="give-the-policy-an-evaluator">Give the policy an evaluator</h4>
+<p>The <strong>actor</strong> is the policy <span class="math inline">\(\pi_\theta\)</span>. The <strong>critic</strong> <span class="math inline">\(V_\phi(s)\)</span> predicts the expected return of the actor’s <em>current</em> policy from state <span class="math inline">\(s\)</span>; it is not the optimal value <span class="math inline">\(V^\star\)</span>. In the corridor we give the critic one number per cell. The actor still cannot see which cell it is in, but the critic, which is used only during training, can: training-time critics often receive information the policy cannot use at decision time <span class="citation" data-cites="pinto2018">[<a href="#ref-pinto2018" role="doc-biblioref">5</a>]</span>.</p>
+</section>
+</section>
+<section id="sec-critic" class="level3">
+<h3 class="anchored" data-anchor-id="sec-critic">Learning the critic</h3>
+<section id="monte-carlo-regression-learns-a-conditional-mean" class="level4">
+<h4 class="anchored" data-anchor-id="monte-carlo-regression-learns-a-conditional-mean">Monte Carlo regression learns a conditional mean</h4>
+<p>For random variables <span class="math inline">\(X,Y\)</span> and <span class="math inline">\(m(X)=\mathbb E[Y\mid X]\)</span>, the cross term in <span class="math inline">\((Y-f)^2=\big((Y-m)+(m-f)\big)^2\)</span> has zero mean, so</p>
+<p><span id="eq-regression"><span class="math display">\[
+\mathbb E\big[(Y-f(X))^2\big]=\mathbb E\big[\operatorname{Var}(Y\mid X)\big]+\mathbb E\big[(m(X)-f(X))^2\big].
+\tag{18}\]</span></span></p>
+<p>The first term cannot be reduced; the second is zero exactly when <span class="math inline">\(f=m\)</span>. With <span class="math inline">\(X=S_t\)</span> and <span class="math inline">\(Y=G_t\)</span>, least-squares regression on observed returns therefore recovers <span class="math inline">\(V^\pi\)</span>, up to the limits of the model and the data. In the corridor every visit to a cell provides a label: the number of steps that remained, with a minus sign.</p>
+</section>
+<section id="bellmans-equation-makes-the-future-recursive" class="level4">
+<h4 class="anchored" data-anchor-id="bellmans-equation-makes-the-future-recursive">Bellman’s equation makes the future recursive</h4>
+<p>Since <span class="math inline">\(G_t=r_t+\gamma G_{t+1}\)</span>, conditioning on the next state gives Bellman’s equation</p>
+<p><span id="eq-bellman"><span class="math display">\[
+V^\pi(s)=\mathbb E_{a\sim\pi,\,(s',r)\sim P}\big[r+\gamma V^\pi(s')\mid s\big].
+\tag{19}\]</span></span></p>
+<p>Replacing the unknown <span class="math inline">\(V^\pi(s')\)</span> by the current prediction gives the <strong>TD target</strong> <span class="math inline">\(y_t=r_t+\gamma V_\phi(s_{t+1})\)</span> and the <strong>TD error</strong></p>
+<div class="pg-equation">
+<p><span id="eq-td"><span class="math display">\[
+\delta_t=\underbrace{r_t}_{\text{observed}}+\underbrace{\color{#426B9A}{\gamma V_\phi(s_{t+1})}}_{\text{predicted future}}-\underbrace{V_\phi(s_t)}_{\text{current prediction}}.
+\tag{20}\]</span></span></p>
+</div>
+<p>The critic is moved towards the target, treating the target as a constant:</p>
+<p><span id="eq-semi-gradient"><span class="math display">\[
+\mathcal L_V(\phi)=\tfrac12\big(V_\phi(s_t)-\operatorname{sg}[y_t]\big)^2,\qquad\phi\leftarrow\phi+\alpha_\phi\,\delta_t\,\nabla_\phi V_\phi(s_t).
+\tag{21}\]</span></span></p>
+<p>This is a <strong>semi-gradient</strong> update: the dependence of the target on <span class="math inline">\(\phi\)</span> is ignored on purpose. For a table of values it reduces to <span class="math inline">\(V(s_t)\leftarrow V(s_t)+\alpha_\phi\delta_t\)</span>.</p>
+<p>In the corridor, starting from all-zero values, a TD update learns only one step of cost at a time: it pulls <span class="math inline">\(V(s)\)</span> towards <span class="math inline">\(-1\)</span> plus the <em>current</em> estimate of the next cell, so the knowledge that the goal is about twenty steps away builds up gradually, over many updates. Monte Carlo moves each value towards the whole remaining cost at once, but each label carries the full randomness of the episode: a return of <span class="math inline">\(-3\)</span> one time, <span class="math inline">\(-60\)</span> the next.</p>
+<div class="pg-demo" data-demo="values">
+<p>Monte Carlo and TD(0) learning of the three values from the same episodes, under the fixed policy p = 0.2.</p>
+</div>
+<p>For a fixed policy, the Bellman operator <span class="math inline">\((\mathcal T^\pi V)(s)=\mathbb E[r+\gamma V(S')\mid s]\)</span> is a <span class="math inline">\(\gamma\)</span>-contraction in the max norm when <span class="math inline">\(\gamma&lt;1\)</span>, so repeated exact updates converge to <span class="math inline">\(V^\pi\)</span>. In the corridor <span class="math inline">\(\gamma=1\)</span>, and convergence holds instead because every policy with <span class="math inline">\(0&lt;p&lt;1\)</span> reaches the goal with probability one; stochastic TD additionally needs every cell to be visited and decreasing step sizes. A constant step size, as in the demonstration, keeps a residual jitter.</p>
+</section>
+<section id="where-bias-and-variance-enter" class="level4">
+<h4 class="anchored" data-anchor-id="where-bias-and-variance-enter">Where bias and variance enter</h4>
+<p>Hold the critic fixed and write <span class="math inline">\(V_\phi=V^\pi+e_\phi\)</span>. Taking the expectation of the TD target and using <a href="#eq-bellman" class="quarto-xref">Equation&nbsp;19</a>,</p>
+<p><span id="eq-td-bias"><span class="math display">\[
+\mathbb E\big[y_t\mid S_t=s\big]-V^\pi(s)=\gamma\,\mathbb E\big[e_\phi(S_{t+1})\mid S_t=s\big].
+\tag{22}\]</span></span></p>
+<p>The TD target is biased by the critic’s error at the next state. In exchange it is less noisy: for an exact critic, the law of total variance gives</p>
+<p><span id="eq-rao-blackwell"><span class="math display">\[
+\operatorname{Var}(G_t\mid S_t)=\operatorname{Var}(y_t\mid S_t)+\gamma^2\,\mathbb E\big[\operatorname{Var}(G_{t+1}\mid S_{t+1})\mid S_t\big]\ \geq\ \operatorname{Var}(y_t\mid S_t),
+\tag{23}\]</span></span></p>
+<p>because the TD target replaces everything after one step by its conditional mean. Monte Carlo targets are unbiased and noisy; TD targets are biased by the critic and calmer.</p>
+</section>
+<section id="termination-and-truncation-need-different-treatment" class="level4">
+<h4 class="anchored" data-anchor-id="termination-and-truncation-need-different-treatment">Termination and truncation need different treatment</h4>
+<p>At a true terminal state the future value is zero. At a truncation (the training system stopped watching), the future still exists, so the target must bootstrap from the value of the last observed state. In the corridor, episodes are cut after 500 steps; such a cut is a truncation and must be bootstrapped, never treated as reaching the goal <span class="citation" data-cites="gymnasium">[<a href="#ref-gymnasium" role="doc-biblioref">6</a>]</span>.</p>
+</section>
+</section>
+<section id="sec-ac-bias" class="level3">
+<h3 class="anchored" data-anchor-id="sec-ac-bias">Use the TD error to train the actor</h3>
+<p>With an exact critic, the TD error has the advantage as its conditional mean:</p>
+<p><span class="math display">\[
+\mathbb E\big[r_t+\gamma V^\pi(S_{t+1})-V^\pi(s)\mid S_t=s,A_t=a\big]=Q^\pi(s,a)-V^\pi(s)=A^\pi(s,a).
+\]</span></p>
+<p>So <span class="math inline">\(\delta_t\)</span> can replace <span class="math inline">\(G_t-b(s_t)\)</span> in the actor’s update, after a single transition. In the corridor, moving right from <span class="math inline">\(s_1\)</span> to <span class="math inline">\(s_2\)</span> with exact values gives <span class="math inline">\(\delta=-1+V(s_2)-V(s_1)=-1-17.5+22.5=+4\)</span>, exactly <span class="math inline">\(A(s_1,\text{right})\)</span>, because the corridor’s transitions are deterministic.</p>
+<figure class="pg-fig figure" id="fig-ac-loop">
+<div class="pg-ac">
+  <div class="pg-ac-transition"><span class="pg-chip">s₁ · V = −22.5</span><span class="pg-ac-step">right, reward −1 →</span><span class="pg-chip">s₂ · V = −17.5</span></div>
+  <div class="pg-ac-td"><span class="pg-node-kicker">TD error</span><strong>δ = r + V(s₂) − V(s₁) = −1 − 17.5 + 22.5 = +4</strong><span>the step went better than the critic expected from s₁</span></div>
+  <div class="pg-ac-split">
+    <div class="pg-node pg-node-policy"><span class="pg-node-kicker">Actor · what to do</span><strong>Make “right” more likely</strong><span>θ ← θ + α<sub>θ</sub> · δ · (1 − p); δ is used as a fixed number</span></div>
+    <div class="pg-node pg-node-env"><span class="pg-node-kicker">Critic · what to expect</span><strong>Move V(s₁) towards −18.5</strong><span>V(s₁) ← V(s₁) + α<sub>φ</sub> · δ, the target −1 + V(s₂) held fixed</span></div>
+  </div>
+</div>
+<figcaption>One transition of the corridor, two updates. With exact values the TD error equals the true advantage of moving right from s₁, +4. An imperfect critic passes its errors into δ.</figcaption>
+</figure>
+<div class="pg-algorithm">
+<p><span class="pg-algo-label">Algorithm 3</span> <span class="pg-algo-title">One-step actor-critic</span></p>
+<p><strong>Input:</strong> policy parameters <span class="math inline">\(\theta\)</span>, critic parameters <span class="math inline">\(\phi\)</span>, step sizes <span class="math inline">\(\alpha_\theta,\alpha_\phi\)</span>, discount <span class="math inline">\(\gamma\)</span></p>
+<ol type="1">
+<li><strong>for</strong> each episode <strong>do</strong>
+<ol type="1">
+<li>Observe the initial state <span class="math inline">\(s\)</span>; <span class="math inline">\(I\leftarrow1\)</span> <span class="pg-algo-comment">running factor <span class="math inline">\(\gamma^t\)</span></span></li>
+<li><strong>while</strong> <span class="math inline">\(s\)</span> is not terminal <strong>do</strong>
+<ol type="1">
+<li>Sample <span class="math inline">\(a\sim\pi_\theta(\cdot\mid s)\)</span>, take it, observe <span class="math inline">\(r\)</span> and <span class="math inline">\(s'\)</span></li>
+<li><span class="math inline">\(v'\leftarrow0\)</span> <strong>if</strong> <span class="math inline">\(s'\)</span> is terminal <strong>else</strong> <span class="math inline">\(V_\phi(s')\)</span> <span class="pg-algo-comment">a truncation would bootstrap</span></li>
+<li><span class="math inline">\(\delta\leftarrow r+\gamma v'-V_\phi(s)\)</span></li>
+<li><span class="math inline">\(\phi\leftarrow\phi+\alpha_\phi\,\delta\,\nabla_\phi V_\phi(s)\)</span> <span class="pg-algo-comment">semi-gradient critic update</span></li>
+<li><span class="math inline">\(\theta\leftarrow\theta+\alpha_\theta\,I\,\delta\,\nabla_\theta\log\pi_\theta(a\mid s)\)</span> <span class="pg-algo-comment"><span class="math inline">\(\delta\)</span> is a constant here</span></li>
+<li><span class="math inline">\(I\leftarrow\gamma I\)</span>; <span class="math inline">\(s\leftarrow s'\)</span></li>
+</ol></li>
+<li><strong>end while</strong></li>
+</ol></li>
+<li><strong>end for</strong></li>
+</ol>
+</div>
+<section id="baseline-error-and-bootstrap-error-are-different" class="level4">
+<h4 class="anchored" data-anchor-id="baseline-error-and-bootstrap-error-are-different">Baseline error and bootstrap error are different</h4>
+<p>For a fixed imperfect critic, the TD error’s conditional mean misses the advantage by</p>
+<p><span id="eq-adv-bias"><span class="math display">\[
+\mathbb E\big[\delta_t\mid s,a\big]-A^\pi(s,a)={\color{#B6534F}{\gamma\,\mathbb E\big[e_\phi(S_{t+1})\mid s,a\big]-e_\phi(s)}}.
+\tag{24}\]</span></span></p>
+<p>After multiplying by the score and averaging over actions, the <span class="math inline">\(-e_\phi(s)\)</span> term disappears by <a href="#eq-score-zero" class="quarto-xref">Equation&nbsp;10</a>: an error at the <em>current</em> state acts like a baseline. The next-state term does not disappear, because the action chooses which state’s error is consulted. In the corridor, a critic that overvalues <span class="math inline">\(s_2\)</span> makes <em>right</em> from <span class="math inline">\(s_1\)</span> look better than it is, and <em>left</em> from <span class="math inline">\(s_3\)</span> look better too: a systematic push in a wrong direction. By contrast, a fixed but imperfect baseline used with complete Monte Carlo returns leaves the expected gradient unbiased.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Method</th>
+<th style="text-align: left;">Actor signal</th>
+<th style="text-align: left;">Gains</th>
+<th style="text-align: left;">Remaining cost</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">REINFORCE with reward-to-go</td>
+<td style="text-align: left;"><span class="math inline">\(G_t\)</span></td>
+<td style="text-align: left;">Unbiased, no critic</td>
+<td style="text-align: left;">Full-episode noise, complete episodes needed</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">With a learned baseline</td>
+<td style="text-align: left;"><span class="math inline">\(G_t-V_\phi(s_t)\)</span></td>
+<td style="text-align: left;">Removes the common level</td>
+<td style="text-align: left;">Still samples the whole future</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">One-step actor-critic</td>
+<td style="text-align: left;"><span class="math inline">\(r_t+\gamma V_\phi(s_{t+1})-V_\phi(s_t)\)</span></td>
+<td style="text-align: left;">Learns from single transitions, low variance</td>
+<td style="text-align: left;">Biased by the critic’s next-state errors</td>
+</tr>
+</tbody>
+</table>
+<p>The critic also chases a moving target: after each actor update, <span class="math inline">\(V^{\pi_\theta}\)</span> changes. A critic that was accurate for the previous policy can be misleading for the current one.</p>
+</section>
+</section>
+<section id="sec-gae" class="level3">
+<h3 class="anchored" data-anchor-id="sec-gae">N-step returns and Generalized Advantage Estimation</h3>
+<section id="there-is-more-than-one-place-to-bootstrap" class="level4">
+<h4 class="anchored" data-anchor-id="there-is-more-than-one-place-to-bootstrap">There is more than one place to bootstrap</h4>
+<p>One-step TD observes one reward and predicts the rest; Monte Carlo observes everything. In between, the <strong>n-step</strong> advantage estimate observes <span class="math inline">\(n\)</span> rewards before trusting the critic:</p>
+<p><span id="eq-nstep"><span class="math display">\[
+\hat A_t^{(n)}=\sum_{l=0}^{n-1}\gamma^lr_{t+l}+{\color{#426B9A}{\gamma^nV_\phi(s_{t+n})}}-V_\phi(s_t).
+\tag{25}\]</span></span></p>
+<p>Adding consecutive TD errors makes the intermediate predictions cancel:</p>
+<p><span id="eq-two-step-cancellation"><span class="math display">\[
+\delta_t+\gamma\delta_{t+1}=r_t+{\color{#B6534F}{\gamma V_\phi(s_{t+1})}}-V_\phi(s_t)+\gamma r_{t+1}+\gamma^2V_\phi(s_{t+2})-{\color{#B6534F}{\gamma V_\phi(s_{t+1})}},
+\tag{26}\]</span></span></p>
+<p>and by induction</p>
+<p><span id="eq-telescoping"><span class="math display">\[
+\hat A_t^{(n)}=\sum_{l=0}^{n-1}\gamma^l\delta_{t+l}.
+\tag{27}\]</span></span></p>
+</section>
+<section id="average-the-horizons-instead-of-choosing-one" class="level4">
+<h4 class="anchored" data-anchor-id="average-the-horizons-instead-of-choosing-one">Average the horizons instead of choosing one</h4>
+<p>GAE <span class="citation" data-cites="gae2016">[<a href="#ref-gae2016" role="doc-biblioref">7</a>]</span> takes a geometric average of all horizons with weights <span class="math inline">\((1-\lambda)\lambda^{n-1}\)</span>, which sum to one. Substituting <a href="#eq-telescoping" class="quarto-xref">Equation&nbsp;27</a> and collecting the coefficient of each <span class="math inline">\(\delta_{t+l}\)</span>, namely <span class="math inline">\((1-\lambda)\gamma^l\sum_{n&gt;l}\lambda^{n-1}=(\gamma\lambda)^l\)</span>, gives</p>
+<div class="pg-equation">
+<p><span id="eq-gae"><span class="math display">\[
+\boxed{\hat A_t^{\rm GAE(\gamma,\lambda)}=\sum_{l\geq0}(\gamma\lambda)^l\,\delta_{t+l}.}
+\tag{28}\]</span></span></p>
+</div>
+<p>On a finite segment with <span class="math inline">\(L\)</span> transitions left, the last available horizon receives all the remaining weight <span class="math inline">\(\lambda^{L-1}\)</span>, and the sum simply stops at <span class="math inline">\(l=L-1\)</span>. This finite form also defines <span class="math inline">\(\lambda=1\)</span> without ambiguity.</p>
+</section>
+<section id="gamma-and-lambda-do-different-jobs" class="level4">
+<h4 class="anchored" data-anchor-id="gamma-and-lambda-do-different-jobs"><span class="math inline">\(\gamma\)</span> and <span class="math inline">\(\lambda\)</span> do different jobs</h4>
+<p><span class="math inline">\(\gamma\)</span> belongs to the objective: it says which rewards count. <span class="math inline">\(\lambda\)</span> belongs to the estimator: it says how far to look before trusting the critic. At <span class="math inline">\(\lambda=0\)</span>, <span class="math inline">\(\hat A_t=\delta_t\)</span>, the one-step estimate: low variance, biased by every critic error. At <span class="math inline">\(\lambda=1\)</span> the TD errors telescope to <span class="math inline">\(G_t-V_\phi(s_t)\)</span> for a terminated episode: the Monte Carlo estimate with a baseline, unbiased for the gradient but noisy. The n-step estimate is biased by <span class="math inline">\(\gamma^n\mathbb E[e_\phi(S_{t+n})\mid s_t,a_t]-e_\phi(s_t)\)</span>. As <span class="math inline">\(n\)</span> grows the critic is consulted later, with weight <span class="math inline">\(\gamma^n\)</span>, and not at all once the episode has ended, while more random rewards enter the estimate; GAE trades one effect against the other with a single knob.</p>
+</section>
+<section id="compute-it-backward-once" class="level4">
+<h4 class="anchored" data-anchor-id="compute-it-backward-once">Compute it backward, once</h4>
+<p><a href="#eq-gae" class="quarto-xref">Equation&nbsp;28</a> satisfies the recursion <span class="math inline">\(\hat A_t=\delta_t+\gamma\lambda\hat A_{t+1}\)</span>, so one backward pass over an episode computes every estimate. Take the shortest successful episode, <span class="math inline">\(s_1\xrightarrow{\text{right}}s_2\xrightarrow{\text{left}}s_3\xrightarrow{\text{right}}\text{goal}\)</span>, with rewards <span class="math inline">\((-1,-1,-1)\)</span>, and a critic that is exact except for an error of <span class="math inline">\(+6\)</span> on <span class="math inline">\(s_2\)</span>: predictions <span class="math inline">\((-22.5,-11.5,-15)\)</span>. The TD errors are</p>
+<p><span class="math display">\[
+\delta_0=-1-11.5+22.5=10,\qquad \delta_1=-1-15+11.5=-4.5,\qquad \delta_2=-1+0+15=14 .
+\]</span></p>
+<p>The true advantages of these three actions are <span class="math inline">\(+4\)</span>, <span class="math inline">\(+1.5\)</span> and <span class="math inline">\(+14\)</span>: the error on <span class="math inline">\(s_2\)</span> adds <span class="math inline">\(6\)</span> to <span class="math inline">\(\delta_0\)</span> and removes <span class="math inline">\(6\)</span> from <span class="math inline">\(\delta_1\)</span>. With <span class="math inline">\(\lambda=0.9\)</span>, working backward,</p>
+<p><span class="math display">\[
+\hat A_2=14,\qquad \hat A_1=-4.5+0.9\times14=8.1,\qquad \hat A_0=10+0.9\times8.1=17.29 .
+\]</span></p>
+<p>At <span class="math inline">\(\lambda=1\)</span>, <span class="math inline">\(\hat A_0=10-4.5+14=19.5=G_0-V_\phi(s_1)=-3+22.5\)</span>, and the critic’s error cancels out of the sum. With an <em>exact</em> critic the TD errors would be <span class="math inline">\((4,1.5,14)\)</span>, exactly the true advantages, and <span class="math inline">\(\lambda=0\)</span> would be perfect; any <span class="math inline">\(\lambda&gt;0\)</span> then only adds the luck of later decisions. The right <span class="math inline">\(\lambda\)</span> depends on how wrong the critic is.</p>
+<div class="pg-demo" data-demo="gae">
+<p>Bias, variance and mean squared error of the GAE estimate of the first action’s advantage, as functions of λ, for a critic with adjustable errors.</p>
+</div>
+<p>The critic’s own regression target is the <strong>λ-return</strong> <span class="math inline">\(\hat R_t=\hat A_t+V_{\phi_{\rm old}}(s_t)\)</span>, computed from the <em>unnormalized</em> advantages before any rescaling for the actor.</p>
+<div class="pg-algorithm">
+<p><span class="pg-algo-label">Algorithm 4</span> <span class="pg-algo-title">Generalized advantage estimation on a rollout</span></p>
+<p><strong>Input:</strong> rewards <span class="math inline">\(r_{0:T-1}\)</span>, critic values <span class="math inline">\(v_t=V_\phi(s_t)\)</span> and next-state values <span class="math inline">\(v'_t=V_\phi(s_{t+1})\)</span>, flags <span class="math inline">\(\text{term}_t\)</span> (goal reached) and <span class="math inline">\(\text{trunc}_t\)</span> (stopped early), <span class="math inline">\(\gamma\)</span>, <span class="math inline">\(\lambda\)</span></p>
+<ol type="1">
+<li><span class="math inline">\(c\leftarrow0\)</span> <span class="pg-algo-comment">running advantage</span></li>
+<li><strong>for</strong> <span class="math inline">\(t=T-1,T-2,\ldots,0\)</span> <strong>do</strong>
+<ol type="1">
+<li><span class="math inline">\(\delta_t\leftarrow r_t+\gamma\,(1-\text{term}_t)\,v'_t-v_t\)</span> <span class="pg-algo-comment">no future value after termination</span></li>
+<li><span class="math inline">\(c\leftarrow\delta_t+\gamma\lambda\,(1-\text{term}_t)(1-\text{trunc}_t)\,c\)</span> <span class="pg-algo-comment">never carry across an episode boundary</span></li>
+<li><span class="math inline">\(\hat A_t\leftarrow c\)</span>; <span class="math inline">\(\hat R_t\leftarrow\hat A_t+v_t\)</span> <span class="pg-algo-comment">advantage and critic target</span></li>
+</ol></li>
+<li><strong>end for</strong></li>
+<li><strong>return</strong> <span class="math inline">\(\hat A_{0:T-1}\)</span>, <span class="math inline">\(\hat R_{0:T-1}\)</span></li>
+</ol>
+</div>
+<p>The two flags solve two different problems. Termination removes the bootstrap. Termination <em>or</em> truncation stops the backward sum from leaking into the next episode, while a truncated step still bootstraps through <span class="math inline">\(v'_t\)</span>.</p>
+<div class="pg-takeaway" role="note" aria-label="Takeaway">
+<p><span class="pg-takeaway-label">Takeaway</span></p>
+<p><strong>Choose how much of the future to observe and how much to predict.</strong></p>
+<p>A critic turns a noisy return into an estimate of the advantage, at the price of a bias from its errors at the next state. GAE blends one-step and full-episode estimates with <span class="math inline">\(\lambda\)</span>. Everything so far assumes the data come from the current policy; reusing them after the policy changes needs a separate argument.</p>
+</div>
+</section>
+</section>
+</section>
+<section id="sec-control-updates" class="level2">
+<h2 class="anchored" data-anchor-id="sec-control-updates">Reuse experience safely</h2>
+<p>Collecting episodes is the expensive part. It is tempting to take several gradient steps on each batch, but after the first step the batch no longer comes from the policy being improved. This part measures that mismatch and derives the objective that PPO and TRPO optimize.</p>
+<section id="sec-reuse" class="level3">
+<h3 class="anchored" data-anchor-id="sec-reuse">Why on-policy data are hard to reuse</h3>
+<section id="a-policy-update-changes-two-distributions" class="level4">
+<h4 class="anchored" data-anchor-id="a-policy-update-changes-two-distributions">A policy update changes two distributions</h4>
+<p>After one update from <span class="math inline">\(\pi_{\rm old}\)</span> to <span class="math inline">\(\pi_\theta\)</span>, the expectations we need are under <span class="math inline">\(p_\theta\)</span>, but the data come from <span class="math inline">\(p_{\rm old}\)</span>. Unlike supervised learning, the learner changes its own input distribution: both <strong>which actions</strong> are taken in a state and <strong>which states</strong> are visited.</p>
+<p><strong>Importance sampling</strong> corrects a change of distribution by reweighting. If <span class="math inline">\(p(x)&gt;0\)</span> implies <span class="math inline">\(q(x)&gt;0\)</span>,</p>
+<p><span id="eq-is"><span class="math display">\[
+\mathbb E_p[f(X)]=\mathbb E_q\big[w(X)f(X)\big],\qquad w=\frac pq .
+\tag{29}\]</span></span></p>
+<p>For trajectories, the environment’s transition probabilities are the same under both policies and cancel in the ratio:</p>
+<p><span id="eq-trajectory-is"><span class="math display">\[
+w(\tau)=\frac{p_\theta(\tau)}{p_{\rm old}(\tau)}=\prod_{t=0}^{T-1}\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\rm old}(a_t\mid s_t)}=\prod_{t=0}^{T-1}\rho_t .
+\tag{30}\]</span></span></p>
+<p>This is exact. It is also a product of <span class="math inline">\(T\)</span> random factors, and products grow or shrink exponentially with their length.</p>
+</section>
+<section id="the-weight-of-an-episode-explodes-with-its-length" class="level4">
+<h4 class="anchored" data-anchor-id="the-weight-of-an-episode-explodes-with-its-length">The weight of an episode explodes with its length</h4>
+<p>In the corridor, moving from <span class="math inline">\(p=0.2\)</span> to <span class="math inline">\(p'=0.3\)</span> gives each <em>right</em> step the ratio <span class="math inline">\(0.3/0.2=1.5\)</span> and each <em>left</em> step <span class="math inline">\(0.7/0.8=0.875\)</span>. An episode with <span class="math inline">\(k\)</span> right moves and <span class="math inline">\(m\)</span> left moves gets weight <span class="math inline">\(1.5^k\,0.875^m\)</span>. A three-step episode keeps a weight of a few units; a 60-step episode multiplies 60 such factors. For independent steps the second moment of the weight is</p>
+<p><span id="eq-is-variance"><span class="math display">\[
+\mathbb E_{\rm old}\big[w^2\big]=\Big(\sum_a\frac{\pi_\theta(a)^2}{\pi_{\rm old}(a)}\Big)^{T},
+\tag{31}\]</span></span></p>
+<p>whose base is at least one and strictly larger as soon as the two policies differ. The variance of the weights therefore grows exponentially with the horizon.</p>
+<div class="pg-demo" data-demo="importance">
+<p>Episode weights for a new policy p′, against episode length, for 300 episodes collected with p = 0.2.</p>
+</div>
+<p>The <strong>effective sample size</strong> <span class="math inline">\((\sum_iw_i)^2/\sum_iw_i^2\)</span> summarizes how many episodes really carry the estimate. Reweighting whole episodes is exact in expectation and unusable in practice beyond small policy changes. To get a usable objective we must derive a different one, not drop factors from <a href="#eq-trajectory-is" class="quarto-xref">Equation&nbsp;30</a>.</p>
+</section>
+</section>
+<section id="sec-surrogate" class="level3">
+<h3 class="anchored" data-anchor-id="sec-surrogate">Derive the surrogate objective</h3>
+<p>For this derivation we switch to a discount <span class="math inline">\(\gamma&lt;1\)</span>, bounded rewards and an absorbing terminal state with zero reward, which keep every sum finite. We return to the corridor, with <span class="math inline">\(\gamma=1\)</span> and visit counts, at the end.</p>
+<section id="the-performance-difference-lemma" class="level4">
+<h4 class="anchored" data-anchor-id="the-performance-difference-lemma">The performance difference lemma</h4>
+<p>Let <span class="math inline">\(\pi\)</span> be the old policy and <span class="math inline">\(\pi'\)</span> a new one with the same initial-state distribution. For any trajectory, the advantages of the old policy telescope along it:</p>
+<p><span class="math display">\[
+\sum_{t=0}^{H}\gamma^tA^\pi(s_t,a_t)\ \overset{\mathbb E}{=}\ \sum_{t=0}^{H}\gamma^tr_t-V^\pi(s_0)+\gamma^{H+1}V^\pi(s_{H+1}),
+\]</span></p>
+<p>because <span class="math inline">\(\mathbb E[r_t+\gamma V^\pi(s_{t+1})\mid s_t,a_t]=Q^\pi(s_t,a_t)\)</span> and the intermediate values cancel. Taking the expectation under trajectories of <span class="math inline">\(\pi'\)</span>, letting <span class="math inline">\(H\to\infty\)</span> (the last term vanishes since <span class="math inline">\(V^\pi\)</span> is bounded), and noting that <span class="math inline">\(\mathbb E[V^\pi(s_0)]=J(\pi)\)</span> whichever policy acts afterwards:</p>
+<div class="pg-equation">
+<p><span id="eq-pdl"><span class="math display">\[
+\boxed{J(\pi')-J(\pi)=\mathbb E_{\tau\sim\pi'}\Big[\sum_{t\geq0}\gamma^tA^\pi(s_t,a_t)\Big].}
+\tag{32}\]</span></span></p>
+</div>
+<p>This identity, from the conservative policy iteration work of Kakade and Langford <span class="citation" data-cites="kakade2002">[<a href="#ref-kakade2002" role="doc-biblioref">8</a>]</span>, says that the old advantages measure the improvement of the new policy <strong>if they are averaged over the states the new policy visits</strong>.</p>
+</section>
+<section id="separate-the-states-from-the-actions" class="level4">
+<h4 class="anchored" data-anchor-id="separate-the-states-from-the-actions">Separate the states from the actions</h4>
+<p>With the normalized discounted occupancy <span class="math inline">\(d^\pi(s)=(1-\gamma)\sum_t\gamma^t\Pr_\pi(S_t=s)\)</span>, which sums to one, <a href="#eq-pdl" class="quarto-xref">Equation&nbsp;32</a> reads</p>
+<p><span id="eq-pdl-occupancy"><span class="math display">\[
+J(\pi')-J(\pi)=\frac1{1-\gamma}\,\mathbb E_{s\sim{\color{#B6534F}{d^{\pi'}}},\ a\sim\pi'(\cdot\mid s)}\big[A^\pi(s,a)\big].
+\tag{33}\]</span></span></p>
+<p>The action distribution <span class="math inline">\(\pi'(\cdot\mid s)\)</span> can be evaluated at any recorded state. The new state distribution <span class="math inline">\(d^{\pi'}\)</span> cannot: reaching those states depends on many new decisions. <strong>Replacing <span class="math inline">\(d^{\pi'}\)</span> by the old <span class="math inline">\(d^\pi\)</span> is the approximation</strong> that defines the surrogate:</p>
+<p><span id="eq-scaled-surrogate"><span class="math display">\[
+\mathcal S_\pi(\pi')=J(\pi)+\frac1{1-\gamma}\,\mathbb E_{s\sim{\color{#426B9A}{d^\pi}},\ a\sim\pi'}\big[A^\pi(s,a)\big].
+\tag{34}\]</span></span></p>
+<p>At a recorded state, the action expectation under <span class="math inline">\(\pi'\)</span> is rewritten as an expectation under <span class="math inline">\(\pi_{\rm old}\)</span> with a single ratio, which is exact:</p>
+<p><span id="eq-cpi"><span class="math display">\[
+L^{\rm CPI}(\theta)=\mathbb E_{s\sim d^{\pi_{\rm old}},\,a\sim\pi_{\rm old}}\Big[\underbrace{\color{#426B9A}{\rho_\theta(s,a)}}_{\text{one action ratio}}\ A^{\pi_{\rm old}}(s,a)\Big],\qquad \rho_\theta=\frac{\pi_\theta(a\mid s)}{\pi_{\rm old}(a\mid s)} .
+\tag{35}\]</span></span></p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Operation</th>
+<th style="text-align: left;">Exact or approximate?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Reweight whole trajectories by <span class="math inline">\(\prod_t\rho_t\)</span></td>
+<td style="text-align: left;">Exact, but the variance explodes with the horizon</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Reweight one action at a recorded state by <span class="math inline">\(\rho\)</span></td>
+<td style="text-align: left;">Exact</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Replace the new state distribution by the old one</td>
+<td style="text-align: left;"><strong>Approximation</strong>: the source of the surrogate’s error</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Replace exact advantages by a batch and GAE</td>
+<td style="text-align: left;">Additional sampling and critic error</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="the-surrogate-is-right-to-first-order" class="level4">
+<h4 class="anchored" data-anchor-id="the-surrogate-is-right-to-first-order">The surrogate is right to first order</h4>
+<p>Holding the old probabilities and advantages fixed, <span class="math inline">\(\nabla_\theta\rho=\rho\nabla_\theta\log\pi_\theta\)</span>, so at <span class="math inline">\(\theta=\theta_{\rm old}\)</span>, where <span class="math inline">\(\rho=1\)</span>,</p>
+<p><span id="eq-local-gradient"><span class="math display">\[
+\nabla_\theta L^{\rm CPI}\big|_{\theta_{\rm old}}=\mathbb E_{d^{\pi_{\rm old}},\pi_{\rm old}}\big[A^{\pi_{\rm old}}Z\big]=(1-\gamma)\nabla_\theta J(\theta_{\rm old}).
+\tag{36}\]</span></span></p>
+<p>The surrogate and the true objective have the same value and the same slope at the old policy. Nothing more is guaranteed.</p>
+</section>
+<section id="the-corridor-shows-how-far-that-is-from-enough" class="level4">
+<h4 class="anchored" data-anchor-id="the-corridor-shows-how-far-that-is-from-enough">The corridor shows how far that is from enough</h4>
+<p>Return to the corridor with <span class="math inline">\(\gamma=1\)</span>, using visit counts <span class="math inline">\(n_{\rm old}(s)\)</span> instead of <span class="math inline">\(d^\pi\)</span>. Since every cell uses the same <span class="math inline">\(p\)</span>, <span class="math inline">\(\sum_a\pi'(a)A_{\rm old}(s,a)=(p'-p)\big[A_{\rm old}(s,\text{right})-A_{\rm old}(s,\text{left})\big]\)</span>, and the surrogate is a straight line in <span class="math inline">\(p'\)</span>:</p>
+<p><span id="eq-corridor-surrogate"><span class="math display">\[
+\mathcal S(p')=J(0.2)+(p'-0.2)\sum_sn_{\rm old}(s)\big[A(s,\text{right})-A(s,\text{left})\big]=-22.5+96.875\,(p'-0.2).
+\tag{37}\]</span></span></p>
+<p>Its slope <span class="math inline">\(96.875\)</span> is exactly <span class="math inline">\(dJ/dp\)</span> at <span class="math inline">\(0.2\)</span>, as <a href="#eq-local-gradient" class="quarto-xref">Equation&nbsp;36</a> promises. At the optimum <span class="math inline">\(p'=0.586\)</span> the surrogate predicts <span class="math inline">\(+14.9\)</span>, an impossible positive return, while the truth is <span class="math inline">\(-11.7\)</span>; at <span class="math inline">\(p'=0.95\)</span> it predicts <span class="math inline">\(+50\)</span> while the truth is <span class="math inline">\(-44\)</span>. The surrogate ignores that a new policy changes the visits: episodes last 22.5 steps at <span class="math inline">\(p=0.2\)</span>, 11.7 at the optimum and 44 at <span class="math inline">\(p=0.95\)</span>.</p>
+<div class="pg-demo" data-demo="surrogate">
+<p>True return and frozen-visit surrogate as functions of the new probability p′.</p>
+</div>
+<p>The action ratio is an exact correction at recorded states; freezing the visits is the approximation, and large policy changes exploit it. The next step is to limit how far the policy may move.</p>
+</section>
+</section>
+<section id="sec-trpo" class="level3">
+<h3 class="anchored" data-anchor-id="sec-trpo">Trust Region Policy Optimization</h3>
+<section id="measure-the-change-in-behaviour-not-in-parameters" class="level4">
+<h4 class="anchored" data-anchor-id="measure-the-change-in-behaviour-not-in-parameters">Measure the change in behaviour, not in parameters</h4>
+<p>A limit on <span class="math inline">\(\|\theta-\theta_{\rm old}\|\)</span> depends on how the policy is parameterized: in the corridor, a change of <span class="math inline">\(\theta\)</span> by <span class="math inline">\(0.5\)</span> moves <span class="math inline">\(p\)</span> by <span class="math inline">\(0.1\)</span> near <span class="math inline">\(p=0.5\)</span> and by less than <span class="math inline">\(0.01\)</span> near <span class="math inline">\(p=0.99\)</span>. We should compare action distributions instead. Two standard measures are</p>
+<p><span class="math display">\[
+D_{\rm KL}(p\,\|\,q)=\sum_ap(a)\log\frac{p(a)}{q(a)},\qquad D_{\rm TV}(p,q)=\tfrac12\sum_a|p(a)-q(a)|,
+\]</span></p>
+<p>linked by Pinsker’s inequality <span class="math inline">\(D_{\rm TV}\leq\sqrt{D_{\rm KL}/2}\)</span>. KL is non-negative, zero only for equal distributions, and not symmetric.</p>
+</section>
+<section id="what-the-theory-guarantees" class="level4">
+<h4 class="anchored" data-anchor-id="what-the-theory-guarantees">What the theory guarantees</h4>
+<p>With <span class="math inline">\(\alpha_{\rm TV}=\max_sD_{\rm TV}\big(\pi(\cdot\mid s),\pi'(\cdot\mid s)\big)\)</span> and <span class="math inline">\(A_{\max}=\max_{s,a}|A^\pi(s,a)|\)</span>, the TRPO improvement bound <span class="citation" data-cites="trpo2015">[<a href="#ref-trpo2015" role="doc-biblioref">9</a>]</span> is</p>
+<p><span id="eq-trpo-bound"><span class="math display">\[
+J(\pi')\geq\mathcal S_\pi(\pi')-\frac{4\gamma A_{\max}}{(1-\gamma)^2}\,\alpha_{\rm TV}^2 .
+\tag{38}\]</span></span></p>
+<p>Two factors of policy change appear. Within a state, <span class="math inline">\(\big|\mathbb E_{\pi'}[A^\pi(s,\cdot)]\big|\leq2A_{\max}\alpha_{\rm TV}\)</span>, because the old-policy mean of <span class="math inline">\(A^\pi\)</span> is zero. Across states, the occupancies differ by at most <span class="math inline">\(\|d^{\pi'}-d^\pi\|_1\leq2\gamma\alpha_{\rm TV}/(1-\gamma)\)</span>. Their product bounds the gap between surrogate and truth. Maximizing the right-hand side of <a href="#eq-trpo-bound" class="quarto-xref">Equation&nbsp;38</a> would guarantee improvement, but the penalty is so large that the steps would be tiny. Practical TRPO instead maximizes the surrogate under a budget on the <strong>average</strong> KL over visited states:</p>
+<p><span id="eq-trpo"><span class="math display">\[
+\max_\theta\ L^{\rm CPI}(\theta)\quad\text{subject to}\quad\mathbb E_{s\sim d^{\pi_{\rm old}}}\Big[D_{\rm KL}\big(\pi_{\rm old}(\cdot\mid s)\,\|\,\pi_\theta(\cdot\mid s)\big)\Big]\leq\kappa .
+\tag{39}\]</span></span></p>
+<p>An average can hide a large change at a rarely visited state, so this constraint no longer carries the guarantee of <a href="#eq-trpo-bound" class="quarto-xref">Equation&nbsp;38</a>; it keeps its spirit.</p>
+<p>In the corridor every cell uses the same distribution, so the average KL is exactly <span class="math inline">\(D_{\rm KL}\big(\mathrm{Bern}(0.2)\,\|\,\mathrm{Bern}(p')\big)\)</span>. A budget <span class="math inline">\(\kappa=0.01\)</span> allows <span class="math inline">\(p'\)</span> up to <span class="math inline">\(0.26\)</span> (true return <span class="math inline">\(-18.1\)</span>); <span class="math inline">\(\kappa=0.05\)</span> allows <span class="math inline">\(0.344\)</span> (<span class="math inline">\(-14.7\)</span>); <span class="math inline">\(\kappa=0.2\)</span> allows <span class="math inline">\(0.506\)</span> (<span class="math inline">\(-12.0\)</span>). With <span class="math inline">\(\kappa=1\)</span> the step reaches <span class="math inline">\(0.84\)</span>, past the optimum, and the return falls back to <span class="math inline">\(-17.3\)</span>.</p>
+<div class="pg-demo" data-demo="trust">
+<p>The largest move allowed by a KL budget κ, on the true return and the surrogate.</p>
+</div>
+</section>
+<section id="the-natural-gradient-step" class="level4">
+<h4 class="anchored" data-anchor-id="the-natural-gradient-step">The natural-gradient step</h4>
+<p>Let <span class="math inline">\(\Delta=\theta-\theta_{\rm old}\)</span> and <span class="math inline">\(g=\nabla L^{\rm CPI}(\theta_{\rm old})\)</span>. To second order the average KL is a quadratic form,</p>
+<p><span id="eq-fisher"><span class="math display">\[
+L(\theta)\approx L(\theta_{\rm old})+g^\top\Delta,\qquad\overline D_{\rm KL}\approx\tfrac12\Delta^\top F\Delta,\qquad F=\mathbb E_{\rm old}\big[ZZ^\top\big],
+\tag{40}\]</span></span></p>
+<p>where <span class="math inline">\(F\)</span> is the Fisher information matrix: the KL’s gradient vanishes at <span class="math inline">\(\Delta=0\)</span> and its Hessian is <span class="math inline">\(F\)</span>. Maximizing <span class="math inline">\(g^\top\Delta\)</span> subject to <span class="math inline">\(\tfrac12\Delta^\top F\Delta\leq\kappa\)</span> with a Lagrange multiplier gives <span class="math inline">\(g=\eta F\Delta\)</span>, and making the constraint active,</p>
+<div class="pg-equation">
+<p><span id="eq-natural-gradient"><span class="math display">\[
+\boxed{\Delta^\star=\sqrt{\frac{2\kappa}{g^\top F^{-1}g}}\;F^{-1}g .}
+\tag{41}\]</span></span></p>
+</div>
+<p>The direction <span class="math inline">\(F^{-1}g\)</span> is the natural policy gradient <span class="citation" data-cites="kakade2001">[<a href="#ref-kakade2001" role="doc-biblioref">10</a>]</span>. It takes large steps in parameter directions that barely change the behaviour and small steps in sensitive ones. In the corridor <span class="math inline">\(F=p(1-p)\)</span> per step: near <span class="math inline">\(p=0.5\)</span> a unit of <span class="math inline">\(\theta\)</span> changes behaviour a lot and the step is short; near <span class="math inline">\(p=0.99\)</span> the same unit changes little and the step is long. For a neural network <span class="math inline">\(F\)</span> is too large to form; TRPO solves <span class="math inline">\(Fx=g\)</span> approximately by conjugate gradient, using only Fisher-vector products, and then checks the step with a line search.</p>
+<div class="pg-algorithm">
+<p><span class="pg-algo-label">Algorithm 5</span> <span class="pg-algo-title">Trust Region Policy Optimization, practical form <span class="citation" data-cites="trpo2015">[<a href="#ref-trpo2015" role="doc-biblioref">9</a>]</span></span></p>
+<p><strong>Input:</strong> policy parameters <span class="math inline">\(\theta_0\)</span>, critic <span class="math inline">\(V_{\phi_0}\)</span>, KL budget <span class="math inline">\(\kappa\)</span>, backtracking factor <span class="math inline">\(\nu\in(0,1)\)</span>, maximum number of backtracking steps <span class="math inline">\(J_{\rm bt}\)</span></p>
+<ol type="1">
+<li><strong>for</strong> <span class="math inline">\(k=0,1,2,\ldots\)</span> <strong>do</strong>
+<ol type="1">
+<li>Collect a batch <span class="math inline">\(\mathcal D_k\)</span> of episodes with <span class="math inline">\(\pi_{\theta_k}\)</span></li>
+<li>Compute advantages <span class="math inline">\(\hat A_t\)</span> with GAE (Algorithm 4) and the critic <span class="math inline">\(V_{\phi_k}\)</span></li>
+<li><span class="math inline">\(g\leftarrow\nabla_\theta\frac1{|\mathcal D_k|}\sum_t\rho_t(\theta)\hat A_t\)</span> at <span class="math inline">\(\theta=\theta_k\)</span> <span class="pg-algo-comment">surrogate gradient</span></li>
+<li>Solve <span class="math inline">\(Fx=g\)</span> approximately by conjugate gradient, using Fisher-vector products <span class="math inline">\(Fv\)</span> <span class="pg-algo-comment">never form <span class="math inline">\(F\)</span></span></li>
+<li><span class="math inline">\(\Delta\leftarrow\sqrt{2\kappa/(x^\top Fx)}\;x\)</span> <span class="pg-algo-comment">full natural-gradient step</span></li>
+<li><strong>for</strong> <span class="math inline">\(j=0,1,\ldots,J_{\rm bt}\)</span> <strong>do</strong>
+<ol type="1">
+<li><span class="math inline">\(\theta'\leftarrow\theta_k+\nu^j\Delta\)</span></li>
+<li><strong>if</strong> <span class="math inline">\(\overline D_{\rm KL}(\theta_k,\theta')\leq\kappa\)</span> <strong>and</strong> the surrogate improves <strong>then</strong> <span class="math inline">\(\theta_{k+1}\leftarrow\theta'\)</span>; <strong>break</strong></li>
+</ol></li>
+<li><strong>end for</strong> <span class="pg-algo-comment">if no step is accepted, keep <span class="math inline">\(\theta_{k+1}=\theta_k\)</span></span></li>
+<li>Update <span class="math inline">\(\phi\)</span> by regression on the targets <span class="math inline">\(\hat R_t\)</span></li>
+</ol></li>
+<li><strong>end for</strong></li>
+</ol>
+</div>
+<div class="pg-takeaway" role="note" aria-label="Takeaway">
+<p><span class="pg-takeaway-label">Takeaway</span></p>
+<p><strong>Agreeing at the starting point is not enough.</strong></p>
+<p>The action ratio is an exact correction; freezing the visited states is the approximation, and it can promise improvement where there is none. TRPO limits the change in behaviour, measured by KL, to stay where the surrogate is a fair guide, at the cost of a second-order solver.</p>
+</div>
+</section>
+</section>
+</section>
+<section id="sec-build-ppo" class="level2">
+<h2 class="anchored" data-anchor-id="sec-build-ppo">Build the PPO update</h2>
+<p>PPO <span class="citation" data-cites="ppo2017">[<a href="#ref-ppo2017" role="doc-biblioref">11</a>]</span> keeps TRPO’s concern, do not let the policy move too far from the one that produced the data, but replaces the constrained second-order step by an objective that ordinary stochastic gradient ascent can optimize for several epochs.</p>
+<section id="sec-ppo" class="level3">
+<h3 class="anchored" data-anchor-id="sec-ppo">Construct the PPO objective</h3>
+<section id="first-option-a-kl-penalty" class="level4">
+<h4 class="anchored" data-anchor-id="first-option-a-kl-penalty">First option: a KL penalty</h4>
+<p>The constraint can be moved into the objective as a penalty:</p>
+<p><span id="eq-ppo-penalty"><span class="math display">\[
+L^{\rm KLPEN}(\theta)=\mathbb E_{\rm old}\big[\rho_t(\theta)\hat A_t\big]-\beta\,\mathbb E_{s\sim\rm old}\Big[D_{\rm KL}\big(\pi_{\rm old}(\cdot\mid s)\,\|\,\pi_\theta(\cdot\mid s)\big)\Big].
+\tag{42}\]</span></span></p>
+<p>A small <span class="math inline">\(\beta\)</span> allows large moves; a large one stalls learning. The PPO paper adapts <span class="math inline">\(\beta\)</span> after each update, doubling it when the measured KL is well above a target and halving it when it is well below. This works, but the right <span class="math inline">\(\beta\)</span> changes during training, and the clipped objective below turned out simpler and more robust.</p>
+</section>
+<section id="why-clipping-the-ratio-alone-is-not-enough" class="level4">
+<h4 class="anchored" data-anchor-id="why-clipping-the-ratio-alone-is-not-enough">Why clipping the ratio alone is not enough</h4>
+<p>Take one sample from the corridor batch: <em>right</em> in <span class="math inline">\(s_3\)</span>, with advantage <span class="math inline">\(\hat A=+14\)</span>, collected at <span class="math inline">\(p=0.2\)</span>. Its ratio is <span class="math inline">\(\rho=p'/0.2\)</span>. The unclipped term <span class="math inline">\(\rho\hat A\)</span> keeps rewarding larger <span class="math inline">\(p'\)</span> without limit. Clipping the ratio to <span class="math inline">\([1-\epsilon,1+\epsilon]=[0.8,1.2]\)</span> stops that reward once <span class="math inline">\(p'&gt;0.24\)</span>, which is what we want.</p>
+<p>Now take <em>right</em> in <span class="math inline">\(s_2\)</span>, with <span class="math inline">\(\hat A=-6\)</span>. If <span class="math inline">\(p'\)</span> has drifted <em>up</em>, this sample’s term <span class="math inline">\(\rho\hat A\)</span> becomes more negative and its gradient pushes <span class="math inline">\(p'\)</span> back down: a useful correction. Clipping the ratio alone would flatten that term above <span class="math inline">\(\rho=1.2\)</span> and delete the correction. We want to stop rewarding moves that look profitable, but keep penalizing moves that look harmful. Taking the smaller of the unclipped and clipped terms does exactly that:</p>
+<div class="pg-equation">
+<p><span id="eq-ppo-clip"><span class="math display">\[
+\boxed{L^{\rm CLIP}(\theta)=\mathbb E_{\rm old}\Big[{\color{#426B9A}{\min}}\Big(\rho_t(\theta)\hat A_t,\ \operatorname{clip}\big(\rho_t(\theta),1-\epsilon,1+\epsilon\big)\hat A_t\Big)\Big].}
+\tag{43}\]</span></span></p>
+</div>
+</section>
+<section id="both-signs-every-region" class="level4">
+<h4 class="anchored" data-anchor-id="both-signs-every-region">Both signs, every region</h4>
+<p>Multiplying by a positive <span class="math inline">\(\hat A\)</span> preserves order and a negative one reverses it, so the per-sample objective is</p>
+<p><span id="eq-piecewise"><span class="math display">\[
+\ell(\rho,\hat A)=
+\begin{cases}
+\hat A\,\min(\rho,1+\epsilon), &amp; \hat A&gt;0,\\
+\hat A\,\max(\rho,1-\epsilon), &amp; \hat A&lt;0.
+\end{cases}
+\tag{44}\]</span></span></p>
+<div class="pg-clipping-table">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Advantage</th>
+<th style="text-align: left;"><span class="math inline">\(\rho&lt;1-\epsilon\)</span></th>
+<th style="text-align: left;"><span class="math inline">\(1-\epsilon\leq\rho\leq1+\epsilon\)</span></th>
+<th style="text-align: left;"><span class="math inline">\(\rho&gt;1+\epsilon\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Positive</td>
+<td style="text-align: left;"><span class="math inline">\(\rho\hat A\)</span></td>
+<td style="text-align: left;"><span class="math inline">\(\rho\hat A\)</span></td>
+<td style="text-align: left;"><span class="math inline">\((1+\epsilon)\hat A\)</span> <span class="pg-plateau">flat</span></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Negative</td>
+<td style="text-align: left;"><span class="math inline">\((1-\epsilon)\hat A\)</span> <span class="pg-plateau">flat</span></td>
+<td style="text-align: left;"><span class="math inline">\(\rho\hat A\)</span></td>
+<td style="text-align: left;"><span class="math inline">\(\rho\hat A\)</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Away from the kinks, the gradient with respect to <span class="math inline">\(\theta\)</span> is</p>
+<p><span id="eq-ppo-gradient"><span class="math display">\[
+\nabla_\theta\ell=
+\begin{cases}
+0, &amp; \hat A&gt;0\text{ and }\rho&gt;1+\epsilon,\ \text{ or }\ \hat A&lt;0\text{ and }\rho&lt;1-\epsilon,\\
+\hat A\,\rho\,\nabla_\theta\log\pi_\theta(a\mid s), &amp; \text{otherwise}.
+\end{cases}
+\tag{45}\]</span></span></p>
+<p>At the old policy every ratio equals one, so the first step of PPO is the ordinary policy-gradient step with the same advantages.</p>
+<p>In the corridor, a <em>right</em> sample has <span class="math inline">\(\rho=p'/0.2\)</span>, inside <span class="math inline">\([0.8,1.2]\)</span> exactly when <span class="math inline">\(0.16\leq p'\leq0.24\)</span>; a <em>left</em> sample has <span class="math inline">\(\rho=(1-p')/0.8\)</span>, inside the band when <span class="math inline">\(0.04\leq p'\leq0.36\)</span>.</p>
+<div class="pg-demo" data-demo="clipping">
+<p>The PPO objective of one sample from the corridor batch, as a function of the new probability p′.</p>
+</div>
+</section>
+<section id="what-clipping-does-and-does-not-bound" class="level4">
+<h4 class="anchored" data-anchor-id="what-clipping-does-and-does-not-bound">What clipping does and does not bound</h4>
+<p>Pointwise <span class="math inline">\(\ell(\rho,\hat A)\leq\rho\hat A\)</span>, so <span class="math inline">\(L^{\rm CLIP}\)</span> is a lower bound on the unclipped surrogate built from the same advantages and data. It is not a lower bound on the true return, whose gap from the surrogate also contains the change of visited states, critic error and sampling error.</p>
+<p><strong>Clipping is not a constraint on the policy.</strong> It does not force <span class="math inline">\(\rho\)</span> into <span class="math inline">\([1-\epsilon,1+\epsilon]\)</span> and does not bound the KL. A sample on a flat branch stops pushing, but other samples sharing the same parameters keep moving <span class="math inline">\(\theta\)</span>, and in the corridor all samples share the single <span class="math inline">\(\theta\)</span>.</p>
+</section>
+<section id="many-steps-on-one-frozen-batch" class="level4">
+<h4 class="anchored" data-anchor-id="many-steps-on-one-frozen-batch">Many steps on one frozen batch</h4>
+<p>Collect 8 episodes at <span class="math inline">\(p=0.2\)</span>, compute their advantages once as <span class="math inline">\(\hat A_t=G_t-V(s_t)\)</span> with the exact values <span class="math inline">\(V\)</span>, freeze them, and run 40 gradient steps on the batch objective, with and without clipping.</p>
+<div class="pg-demo" data-demo="frozen">
+<p>The policy, true return and KL during 40 gradient steps on one frozen batch of 8 episodes.</p>
+</div>
+<p>The batch’s advantages say “more <em>right</em>” because they were computed for <span class="math inline">\(p=0.2\)</span>. The unclipped objective obeys them without limit: with step size <span class="math inline">\(0.03\)</span>, <span class="math inline">\(p\)</span> climbs past the optimum to <span class="math inline">\(0.90\)</span> and the true return falls to <span class="math inline">\(-24.3\)</span>, worse than where it started. With clipping, the samples that favour <em>right</em> go flat as <span class="math inline">\(p\)</span> leaves the band; the remaining samples pull back, and <span class="math inline">\(p\)</span> stays near <span class="math inline">\(0.21\)</span> (true return <span class="math inline">\(-21.1\)</span>, a small improvement). With step size <span class="math inline">\(0.06\)</span> even the clipped run overshoots to <span class="math inline">\(p=0.37\)</span>: a single large step can jump past the band before the flat branches take effect. Clipping limits the incentive to move, not the move itself.</p>
+</section>
+</section>
+<section id="sec-pipeline" class="level3">
+<h3 class="anchored" data-anchor-id="sec-pipeline">The complete PPO training loop</h3>
+<section id="freeze-the-evidence-recompute-the-predictions" class="level4">
+<h4 class="anchored" data-anchor-id="freeze-the-evidence-recompute-the-predictions">Freeze the evidence, recompute the predictions</h4>
+<p>At the start of an iteration the current actor and critic become the “old” models. A batch is collected without changing them, and for every step we store the state, action, reward, termination and truncation flags, the old log-probability <span class="math inline">\(\log\pi_{\rm old}(a_t\mid s_t)\)</span> and the old value <span class="math inline">\(V_{\rm old}(s_t)\)</span>. Advantages and critic targets are computed once (Algorithm 4). Then the batch is optimized for several epochs of shuffled mini-batches, and finally discarded.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Fixed during the batch’s optimization</th>
+<th style="text-align: left;">Recomputed at every gradient step</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">States, actions, rewards, flags</td>
+<td style="text-align: left;">Current action probabilities at the stored states</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Old log-probabilities of the stored actions</td>
+<td style="text-align: left;">Current log-probabilities of those <strong>same</strong> actions</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Advantages and critic targets</td>
+<td style="text-align: left;">Ratios, losses, entropy, gradients</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Normalization statistics of the advantages</td>
+<td style="text-align: left;">KL to the old policy (as a diagnostic)</td>
+</tr>
+</tbody>
+</table>
+<p>Two mistakes break the method. Sampling new actions during optimization would pair them with advantages computed for the old actions. Using the current policy in the ratio’s denominator would make every ratio equal to one and remove the purpose of PPO.</p>
+</section>
+<section id="the-full-loss-and-its-stabilizers" class="level4">
+<h4 class="anchored" data-anchor-id="the-full-loss-and-its-stabilizers">The full loss and its stabilizers</h4>
+<p>PPO maximizes the clipped objective while training the critic and, optionally, rewarding entropy:</p>
+<p><span id="eq-ppo-total"><span class="math display">\[
+L(\theta,\phi)=\hat{\mathbb E}_t\Big[\ell\big(\rho_t(\theta),\tilde A_t\big)-c_V\big(V_\phi(s_t)-\hat R_t\big)^2+c_H\,\mathcal H\big(\pi_\theta(\cdot\mid s_t)\big)\Big],
+\tag{46}\]</span></span></p>
+<p>where <span class="math inline">\(\hat{\mathbb E}_t\)</span> is the average over a mini-batch, <span class="math inline">\(\mathcal H(\pi)=-\sum_a\pi(a)\log\pi(a)\)</span> is the entropy and <span class="math inline">\(c_V,c_H\ge0\)</span> weight the critic and entropy terms.</p>
+<ul>
+<li><strong>Ratio in log space.</strong> <span class="math inline">\(\rho_t=\exp\big(\log\pi_\theta(a_t\mid s_t)-\log\pi_{\rm old}(a_t\mid s_t)\big)\)</span> avoids dividing small probabilities.</li>
+<li><strong>Advantage normalization.</strong> <span class="math inline">\(\tilde A_t=(\hat A_t-\bar A)/(s_A+10^{-8})\)</span> over the batch rescales the actor’s gradient. It is a practical heuristic: the statistics depend on the batch, so the fixed-baseline argument of <a href="#sec-baselines">Part 2</a> does not cover it. Critic targets use the unnormalized <span class="math inline">\(\hat R_t\)</span>.</li>
+<li><strong>Entropy bonus.</strong> Rewards less concentrated policies and delays premature determinism; it is not an exploration strategy.</li>
+<li><strong>Gradient-norm clipping</strong> rescales a parameter gradient whose norm exceeds a threshold. It is unrelated to ratio clipping and to the optional <strong>value clipping</strong>, which limits how far the critic’s prediction may move from <span class="math inline">\(V_{\rm old}\)</span> within one batch; the three are not interchangeable.</li>
+</ul>
+</section>
+<section id="diagnostics-on-the-policy-actually-produced" class="level4">
+<h4 class="anchored" data-anchor-id="diagnostics-on-the-policy-actually-produced">Diagnostics on the policy actually produced</h4>
+<p>After each epoch, two quantities show how far the policy has moved from the data:</p>
+<p><span id="eq-kl-estimator"><span class="math display">\[
+\widehat{D}_{\rm KL}=\frac1B\sum_{i=1}^B\big[(\rho_i-1)-\log\rho_i\big],\qquad
+\text{clip fraction}=\frac1B\sum_{i=1}^B\mathbf 1\big\{|\rho_i-1|&gt;\epsilon\big\}.
+\tag{47}\]</span></span></p>
+<p>Each term of the KL estimator is non-negative and its expectation under the old policy is <span class="math inline">\(D_{\rm KL}(\pi_{\rm old}\|\pi_\theta)\)</span> at the sampled states. A common safeguard stops the remaining epochs once this estimate exceeds a target; it cannot undo the epoch already taken.</p>
+<div class="pg-algorithm">
+<p><span class="pg-algo-label">Algorithm 6</span> <span class="pg-algo-title">Proximal Policy Optimization, clipped objective <span class="citation" data-cites="ppo2017">[<a href="#ref-ppo2017" role="doc-biblioref">11</a>]</span></span></p>
+<p><strong>Input:</strong> actor <span class="math inline">\(\theta_0\)</span>, critic <span class="math inline">\(\phi_0\)</span>, clip threshold <span class="math inline">\(\epsilon\)</span>, epochs <span class="math inline">\(K\)</span>, mini-batch size <span class="math inline">\(M\)</span>, rollout length <span class="math inline">\(T\)</span>, discount <span class="math inline">\(\gamma\)</span>, trace <span class="math inline">\(\lambda\)</span>, coefficients <span class="math inline">\(c_V,c_H\)</span>, KL target <span class="math inline">\(d_{\rm targ}\)</span></p>
+<ol type="1">
+<li><strong>for</strong> <span class="math inline">\(k=0,1,2,\ldots\)</span> <strong>do</strong>
+<ol type="1">
+<li>Run <span class="math inline">\(\pi_{\theta_k}\)</span> for <span class="math inline">\(T\)</span> steps; store <span class="math inline">\(s_t,a_t,r_t\)</span>, flags, <span class="math inline">\(\omega_t=\log\pi_{\theta_k}(a_t\mid s_t)\)</span> and <span class="math inline">\(v_t=V_{\phi_k}(s_t)\)</span> <span class="pg-algo-comment">nothing below changes these</span></li>
+<li>Compute <span class="math inline">\(\hat A_t\)</span> and <span class="math inline">\(\hat R_t\)</span> with GAE (Algorithm 4); normalize <span class="math inline">\(\hat A_t\)</span> to <span class="math inline">\(\tilde A_t\)</span></li>
+<li><span class="math inline">\(\theta\leftarrow\theta_k\)</span>; <span class="math inline">\(\phi\leftarrow\phi_k\)</span></li>
+<li><strong>for</strong> epoch <span class="math inline">\(=1,\ldots,K\)</span> <strong>do</strong>
+<ol type="1">
+<li>Shuffle the <span class="math inline">\(T\)</span> steps and split them into mini-batches of size <span class="math inline">\(M\)</span></li>
+<li><strong>for</strong> each mini-batch <span class="math inline">\(\mathcal B\)</span> <strong>do</strong>
+<ol type="1">
+<li><span class="math inline">\(\rho_t\leftarrow\exp\big(\log\pi_\theta(a_t\mid s_t)-\omega_t\big)\)</span> for <span class="math inline">\(t\in\mathcal B\)</span> <span class="pg-algo-comment">same stored actions</span></li>
+<li><span class="math inline">\(L\leftarrow\frac1{|\mathcal B|}\sum_{t\in\mathcal B}\Big[\min\big(\rho_t\tilde A_t,\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\tilde A_t\big)-c_V\big(V_\phi(s_t)-\hat R_t\big)^2+c_H\mathcal H_t\Big]\)</span></li>
+<li>Take a gradient-ascent step on <span class="math inline">\(L\)</span> for <span class="math inline">\((\theta,\phi)\)</span> (e.g.&nbsp;Adam), with gradient-norm clipping</li>
+</ol></li>
+<li><strong>end for</strong></li>
+<li><strong>if</strong> <span class="math inline">\(\widehat D_{\rm KL}(\theta_k,\theta)&gt;d_{\rm targ}\)</span> <strong>then break</strong> <span class="pg-algo-comment">optional early stop</span></li>
+</ol></li>
+<li><strong>end for</strong></li>
+<li><span class="math inline">\(\theta_{k+1}\leftarrow\theta\)</span>; <span class="math inline">\(\phi_{k+1}\leftarrow\phi\)</span>; discard the batch</li>
+</ol></li>
+<li><strong>end for</strong></li>
+</ol>
+</div>
+<figure class="pg-fig figure" id="fig-ppo-flow">
+<ol class="pg-flow">
+  <li class="pg-flow-step pg-flow-1"><span class="pg-flow-num">1</span><strong>Collect</strong><span>Run the current policy, now called π<sub>old</sub>.</span><span>Store states, actions, rewards, log π<sub>old</sub>(a | s) and V<sub>old</sub>(s).</span></li>
+  <li class="pg-flow-step pg-flow-2"><span class="pg-flow-num">2</span><strong>Estimate</strong><span>TD errors, then GAE advantages backward in time.</span><span>Critic targets = advantages + old values. Freeze all of it.</span></li>
+  <li class="pg-flow-step pg-flow-3"><span class="pg-flow-num">3</span><strong>Optimize</strong><span>K epochs of clipped updates on mini-batches of the frozen data.</span><span>Recompute only current probabilities, ratios and values; stop early if KL grows too large.</span></li>
+</ol>
+<p class="pg-flow-return">↺ Discard the batch and collect fresh episodes with the updated policy.</p>
+<figcaption>One PPO iteration. The evidence is frozen once collected; only the current policy's view of it changes during optimization.</figcaption>
+</figure>
+</section>
+<section id="the-loop-on-the-corridor" class="level4">
+<h4 class="anchored" data-anchor-id="the-loop-on-the-corridor">The loop on the corridor</h4>
+<p>The same loop runs on the corridor. Each iteration collects 8 episodes, computes GAE advantages (<span class="math inline">\(\lambda=0.95\)</span>) with a three-number critic learned alongside, then either takes one gradient step, or reuses the batch for <span class="math inline">\(K\)</span> steps without clipping, or for <span class="math inline">\(K\)</span> clipped steps (PPO). Every run starts from <span class="math inline">\(p=0.2\)</span> with a zero critic.</p>
+<div class="pg-demo" data-demo="loop">
+<p>Median true return over 30 training runs for three update rules: one step per batch, unclipped reuse and PPO.</p>
+</div>
+<p>With step size <span class="math inline">\(0.01\)</span> and <span class="math inline">\(K=10\)</span>, reuse pays off: after 10 batches the median return is <span class="math inline">\(-11.8\)</span> with PPO and <span class="math inline">\(-12.1\)</span> with unclipped reuse, against <span class="math inline">\(-14.0\)</span> with one step per batch. At step size <span class="math inline">\(0.02\)</span>, unclipped reuse sends 27 of 30 runs into the cliff, where episodes stop only at the 500-step cut, while PPO converges in all 30 and one step per batch remains safe but slower. Reuse is what PPO buys; clipping is what makes reuse affordable.</p>
+<p>PPO is classified as on-policy: it reuses only the most recent batch, a few times, then collects again. Learning from a replay buffer filled by many older policies requires additional machinery.</p>
+<div class="pg-takeaway" role="note" aria-label="Takeaway">
+<p><span class="pg-takeaway-label">Takeaway</span></p>
+<p><strong>Clipping limits the incentive to move, not the policy itself.</strong></p>
+<p>PPO stops rewarding favourable ratio changes beyond <span class="math inline">\(1\pm\epsilon\)</span> while keeping the gradients that correct harmful ones. It does not enforce a ratio interval or a KL bound, so the number of epochs, the step size and the KL diagnostics still matter <span class="citation" data-cites="spinningup engstrom2020 huang2022">[<a href="#ref-spinningup" role="doc-biblioref">12</a>–<a href="#ref-huang2022" role="doc-biblioref">14</a>]</span>.</p>
+</div>
+</section>
+</section>
+</section>
+<section id="sec-evaluate" class="level2">
+<h2 class="anchored" data-anchor-id="sec-evaluate">Test PPO and its limits</h2>
+<p>The corridor isolated each mechanism with exact answers. A last test moves to a task with neural-network policies.</p>
+<section id="sec-cartpole" class="level3">
+<h3 class="anchored" data-anchor-id="sec-cartpole">A larger test: CartPole</h3>
+<figure class="pg-fig pg-fig-external pg-fig-gif figure" id="fig-cartpole-env">
+<img src="figures/external/cart_pole.gif" alt="Animation of the CartPole environment: a cart moves left and right along a track to keep a hinged pole upright." width="600" height="400" loading="lazy" class="figure-img">
+<figcaption>CartPole: push the cart left or right to keep the pole upright; each step it stays up earns +1, up to 500. <span class="pg-credit">Animation from the <a href="https://gymnasium.farama.org/environments/classic_control/cart_pole/">Gymnasium documentation</a>, Farama Foundation, project released under the MIT License.</span></figcaption>
+</figure>
+<p>Five training configurations were compared. Each is an algorithm from the article, and each row adds one idea to the previous one:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Configuration</th>
+<th style="text-align: left;">Algorithm</th>
+<th style="text-align: left;">Advantage estimate</th>
+<th style="text-align: left;">Update on each batch</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">REINFORCE</td>
+<td style="text-align: left;">REINFORCE with reward-to-go</td>
+<td style="text-align: left;"><span class="math inline">\(G_t\)</span></td>
+<td style="text-align: left;">One gradient step</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">REINFORCE + baseline</td>
+<td style="text-align: left;">REINFORCE with a learned baseline (Algorithm 2)</td>
+<td style="text-align: left;"><span class="math inline">\(G_t-V_\phi(s_t)\)</span></td>
+<td style="text-align: left;">One gradient step</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Actor-critic, TD</td>
+<td style="text-align: left;">Actor-critic (Algorithm 3)</td>
+<td style="text-align: left;"><span class="math inline">\(\delta_t\)</span>, i.e.&nbsp;GAE with <span class="math inline">\(\lambda=0\)</span></td>
+<td style="text-align: left;">One gradient step</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Actor-critic, GAE</td>
+<td style="text-align: left;">Actor-critic, advantages from GAE (Algorithm 4)</td>
+<td style="text-align: left;">GAE, <span class="math inline">\(\lambda=0.95\)</span></td>
+<td style="text-align: left;">One gradient step</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">PPO</td>
+<td style="text-align: left;">PPO-Clip (Algorithm 6)</td>
+<td style="text-align: left;">The <strong>same</strong> GAE, <span class="math inline">\(\lambda=0.95\)</span></td>
+<td style="text-align: left;">Several clipped steps on the frozen batch</td>
+</tr>
+</tbody>
+</table>
+<p>GAE is an advantage estimator, not an algorithm, and PPO uses it too: the last two configurations differ only in how each batch is used. Each configuration ran for 6,000 interactions with three seeds, the same two-layer networks, Adam with step size <span class="math inline">\(3\times10^{-4}\)</span> and <span class="math inline">\(\gamma=0.99\)</span>; PPO used four epochs of mini-batches of 64, <span class="math inline">\(\epsilon=0.2\)</span>, and stopped early when the KL estimate exceeded <span class="math inline">\(0.02\)</span>.</p>
+<figure class="pg-fig figure" id="fig-cartpole">
+<div class="pg-chart"><svg class="pg-plot" viewbox="0 0 600 340" role="img" aria-label="Mean evaluation return against training interactions on CartPole for five training configurations; PPO ends near 124, the others between 19 and 37."><path class="grid zero" d="M64 282.0H566"></path><text class="tick" x="56" y="287.0" text-anchor="end">0</text><path class="grid" d="M64 234.4H566"></path><text class="tick" x="56" y="239.4" text-anchor="end">50</text><path class="grid" d="M64 186.8H566"></path><text class="tick" x="56" y="191.8" text-anchor="end">100</text><path class="grid" d="M64 139.2H566"></path><text class="tick" x="56" y="144.2" text-anchor="end">150</text><path class="grid" d="M64 91.6H566"></path><text class="tick" x="56" y="96.6" text-anchor="end">200</text><path class="grid" d="M64 44.0H566"></path><text class="tick" x="56" y="49.0" text-anchor="end">250</text><path class="grid" d="M64.0 44V282"></path><text class="tick" x="64.0" y="304" text-anchor="middle">0</text><path class="grid" d="M147.7 44V282"></path><text class="tick" x="147.7" y="304" text-anchor="middle">1,000</text><path class="grid" d="M231.3 44V282"></path><text class="tick" x="231.3" y="304" text-anchor="middle">2,000</text><path class="grid" d="M315.0 44V282"></path><text class="tick" x="315.0" y="304" text-anchor="middle">3,000</text><path class="grid" d="M398.7 44V282"></path><text class="tick" x="398.7" y="304" text-anchor="middle">4,000</text><path class="grid" d="M482.3 44V282"></path><text class="tick" x="482.3" y="304" text-anchor="middle">5,000</text><path class="grid" d="M566.0 44V282"></path><text class="tick" x="566.0" y="304" text-anchor="middle">6,000</text><path d="M64.0,256.2 L72.4,256.2 L80.7,256.2 L89.1,256.2 L97.5,256.2 L105.8,256.2 L114.2,256.2 L122.6,256.2 L130.9,256.2 L139.3,256.2 L147.7,256.2 L156.0,256.2 L164.4,256.2 L172.8,256.2 L181.1,256.2 L189.5,256.2 L197.9,256.2 L206.2,256.2 L214.6,256.2 L223.0,256.2 L231.3,256.2 L239.7,258.4 L248.1,254.5 L256.4,254.5 L264.8,250.6 L273.2,250.6 L281.5,250.6 L289.9,250.6 L298.3,250.6 L306.6,250.6 L315.0,250.6 L323.4,250.6 L331.7,250.6 L340.1,250.6 L348.5,250.6 L356.8,250.6 L365.2,250.6 L373.6,250.6 L381.9,250.6 L390.3,250.6 L398.7,250.6 L407.0,252.4 L415.4,252.4 L423.8,254.6 L432.1,254.6 L440.5,254.6 L448.9,254.6 L457.2,254.6 L465.6,254.6 L474.0,254.6 L482.3,254.6 L490.7,254.6 L499.1,254.6 L507.4,254.6 L515.8,254.6 L524.2,254.6 L532.5,254.6 L540.9,254.6 L549.3,254.6 L557.6,254.6 L566.0,254.6" fill="none" stroke="var(--pg-muted)" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="7 4"></path><path d="M64.0,256.2 L72.4,256.2 L80.7,256.2 L89.1,256.2 L97.5,256.2 L105.8,256.2 L114.2,256.2 L122.6,256.2 L130.9,256.2 L139.3,256.2 L147.7,256.2 L156.0,256.2 L164.4,256.2 L172.8,256.2 L181.1,256.2 L189.5,256.2 L197.9,256.2 L206.2,256.2 L214.6,256.2 L223.0,256.2 L231.3,256.2 L239.7,256.2 L248.1,252.4 L256.4,253.9 L264.8,253.9 L273.2,253.9 L281.5,253.9 L289.9,253.9 L298.3,253.9 L306.6,253.9 L315.0,253.9 L323.4,253.9 L331.7,253.9 L340.1,253.9 L348.5,253.9 L356.8,253.9 L365.2,253.9 L373.6,253.9 L381.9,253.9 L390.3,253.9 L398.7,253.9 L407.0,253.3 L415.4,255.0 L423.8,255.0 L432.1,255.0 L440.5,255.0 L448.9,255.0 L457.2,255.0 L465.6,255.0 L474.0,255.0 L482.3,255.0 L490.7,255.0 L499.1,255.0 L507.4,255.0 L515.8,255.0 L524.2,255.0 L532.5,255.0 L540.9,255.0 L549.3,255.0 L557.6,255.0 L566.0,255.0" fill="none" stroke="var(--pg-muted)" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="2 4"></path><path d="M64.0,256.2 L72.4,256.2 L80.7,256.2 L89.1,256.2 L97.5,256.2 L105.8,256.2 L114.2,256.2 L122.6,256.2 L130.9,256.2 L139.3,256.2 L147.7,256.2 L156.0,256.2 L164.4,256.2 L172.8,256.2 L181.1,256.2 L189.5,256.2 L197.9,256.2 L206.2,256.2 L214.6,256.2 L223.0,256.2 L231.3,256.2 L239.7,261.7 L248.1,261.7 L256.4,261.7 L264.8,261.7 L273.2,261.7 L281.5,261.7 L289.9,261.7 L298.3,261.7 L306.6,261.7 L315.0,261.7 L323.4,261.7 L331.7,261.7 L340.1,261.7 L348.5,261.7 L356.8,261.7 L365.2,261.7 L373.6,261.7 L381.9,261.7 L390.3,261.7 L398.7,261.7 L407.0,260.5 L415.4,260.5 L423.8,260.5 L432.1,260.5 L440.5,260.5 L448.9,260.5 L457.2,260.5 L465.6,260.5 L474.0,260.5 L482.3,260.5 L490.7,260.5 L499.1,260.5 L507.4,260.5 L515.8,260.5 L524.2,260.5 L532.5,260.5 L540.9,260.5 L549.3,260.5 L557.6,260.5 L566.0,264.0" fill="none" stroke="var(--pg-muted)" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="12 4 2 4"></path><path d="M64.0,256.2 L72.4,256.2 L80.7,256.2 L89.1,256.2 L97.5,256.2 L105.8,256.2 L114.2,256.2 L122.6,256.2 L130.9,256.2 L139.3,256.2 L147.7,256.2 L156.0,256.2 L164.4,256.2 L172.8,256.2 L181.1,256.2 L189.5,256.2 L197.9,256.2 L206.2,256.2 L214.6,256.2 L223.0,256.2 L231.3,256.2 L239.7,259.2 L248.1,259.2 L256.4,259.2 L264.8,259.2 L273.2,259.2 L281.5,259.2 L289.9,259.2 L298.3,259.2 L306.6,259.2 L315.0,259.2 L323.4,259.2 L331.7,259.2 L340.1,259.2 L348.5,259.2 L356.8,259.2 L365.2,259.2 L373.6,259.2 L381.9,259.2 L390.3,259.2 L398.7,259.2 L407.0,255.6 L415.4,255.6 L423.8,255.6 L432.1,255.6 L440.5,255.6 L448.9,255.6 L457.2,255.6 L465.6,255.6 L474.0,255.6 L482.3,255.6 L490.7,255.6 L499.1,255.6 L507.4,255.6 L515.8,255.6 L524.2,255.6 L532.5,255.6 L540.9,255.6 L549.3,255.6 L557.6,255.6 L566.0,254.3" fill="none" stroke="var(--pg-ink)" stroke-width="2.6" stroke-linejoin="round"></path><polygon points="64.0,252.1 72.4,252.1 80.7,252.1 89.1,252.1 97.5,252.1 105.8,252.1 114.2,252.1 122.6,252.1 130.9,252.1 139.3,252.1 147.7,252.1 156.0,252.1 164.4,252.1 172.8,252.1 181.1,252.1 189.5,252.1 197.9,252.1 206.2,252.1 214.6,252.1 223.0,252.1 231.3,252.1 239.7,235.4 248.1,235.4 256.4,235.4 264.8,235.4 273.2,235.4 281.5,235.4 289.9,235.4 298.3,235.4 306.6,235.4 315.0,235.4 323.4,235.4 331.7,235.4 340.1,235.4 348.5,235.4 356.8,235.4 365.2,235.4 373.6,235.4 381.9,235.4 390.3,235.4 398.7,235.4 407.0,197.1 415.4,197.1 423.8,197.1 432.1,197.1 440.5,197.1 448.9,197.1 457.2,197.1 465.6,197.1 474.0,197.1 482.3,197.1 490.7,197.1 499.1,197.1 507.4,197.1 515.8,197.1 524.2,197.1 532.5,197.1 540.9,197.1 549.3,197.1 557.6,197.1 566.0,72.9 566.0,231.0 557.6,242.2 549.3,242.2 540.9,242.2 532.5,242.2 524.2,242.2 515.8,242.2 507.4,242.2 499.1,242.2 490.7,242.2 482.3,242.2 474.0,242.2 465.6,242.2 457.2,242.2 448.9,242.2 440.5,242.2 432.1,242.2 423.8,242.2 415.4,242.2 407.0,242.2 398.7,247.9 390.3,247.9 381.9,247.9 373.6,247.9 365.2,247.9 356.8,247.9 348.5,247.9 340.1,247.9 331.7,247.9 323.4,247.9 315.0,247.9 306.6,247.9 298.3,247.9 289.9,247.9 281.5,247.9 273.2,247.9 264.8,247.9 256.4,247.9 248.1,247.9 239.7,247.9 231.3,259.5 223.0,259.5 214.6,259.5 206.2,259.5 197.9,259.5 189.5,259.5 181.1,259.5 172.8,259.5 164.4,259.5 156.0,259.5 147.7,259.5 139.3,259.5 130.9,259.5 122.6,259.5 114.2,259.5 105.8,259.5 97.5,259.5 89.1,259.5 80.7,259.5 72.4,259.5 64.0,259.5" fill="var(--pg-blue)" opacity=".14"></polygon><path d="M64.0,256.2 L72.4,256.2 L80.7,256.2 L89.1,256.2 L97.5,256.2 L105.8,256.2 L114.2,256.2 L122.6,256.2 L130.9,256.2 L139.3,256.2 L147.7,256.2 L156.0,256.2 L164.4,256.2 L172.8,256.2 L181.1,256.2 L189.5,256.2 L197.9,256.2 L206.2,256.2 L214.6,256.2 L223.0,256.2 L231.3,256.2 L239.7,242.8 L248.1,242.8 L256.4,242.8 L264.8,242.8 L273.2,242.8 L281.5,242.8 L289.9,242.8 L298.3,242.8 L306.6,242.8 L315.0,242.8 L323.4,242.8 L331.7,242.8 L340.1,242.8 L348.5,242.8 L356.8,242.8 L365.2,242.8 L373.6,242.8 L381.9,242.8 L390.3,242.8 L398.7,242.8 L407.0,226.6 L415.4,226.6 L423.8,226.6 L432.1,226.6 L440.5,226.6 L448.9,226.6 L457.2,226.6 L465.6,226.6 L474.0,226.6 L482.3,226.6 L490.7,226.6 L499.1,226.6 L507.4,226.6 L515.8,226.6 L524.2,226.6 L532.5,226.6 L540.9,226.6 L549.3,226.6 L557.6,226.6 L566.0,163.9" fill="none" stroke="var(--pg-blue)" stroke-width="3.6" stroke-linejoin="round"></path><text class="annot" x="560.0" y="153.9" text-anchor="end" fill="var(--pg-blue)">PPO, mean of 3 seeds; band = seed range</text><text class="axis-label" x="315.0" y="334" text-anchor="middle">Training interactions with the environment</text><text class="axis-label" x="64" y="22">Mean evaluation return</text></svg></div>
+<div class="pg-legend"><span><svg width="26" height="12" aria-hidden="true"><path d="M2 6H24" stroke="var(--pg-muted)" stroke-width="3" stroke-dasharray="7 4"></path></svg>REINFORCE</span><span><svg width="26" height="12" aria-hidden="true"><path d="M2 6H24" stroke="var(--pg-muted)" stroke-width="3" stroke-dasharray="2 4"></path></svg>REINFORCE + baseline</span><span><svg width="26" height="12" aria-hidden="true"><path d="M2 6H24" stroke="var(--pg-muted)" stroke-width="3" stroke-dasharray="12 4 2 4"></path></svg>Actor-critic, TD</span><span><svg width="26" height="12" aria-hidden="true"><path d="M2 6H24" stroke="var(--pg-ink)" stroke-width="3"></path></svg>Actor-critic, GAE</span><span><svg width="26" height="12" aria-hidden="true"><path d="M2 6H24" stroke="var(--pg-blue)" stroke-width="3"></path></svg>PPO</span></div>
+<figcaption>CartPole pilot: mean evaluation return of the five training configurations over three seeds, each on 6,000 training interactions.</figcaption>
+</figure>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Configuration</th>
+<th style="text-align: right;">Final evaluation return (mean of 3 seeds)</th>
+<th style="text-align: left;">Seed range</th>
+<th style="text-align: right;">Gradient steps</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">REINFORCE</td>
+<td style="text-align: right;">34.4</td>
+<td style="text-align: left;">32.0 – 37.6</td>
+<td style="text-align: right;">29</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">REINFORCE + baseline</td>
+<td style="text-align: right;">36.7</td>
+<td style="text-align: left;">32.0 – 44.4</td>
+<td style="text-align: right;">29</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Actor-critic, TD</td>
+<td style="text-align: right;">18.9</td>
+<td style="text-align: left;">16.8 – 20.2</td>
+<td style="text-align: right;">12</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Actor-critic, GAE</td>
+<td style="text-align: right;">29.1</td>
+<td style="text-align: left;">20.8 – 35.4</td>
+<td style="text-align: right;">12</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>PPO</strong></td>
+<td style="text-align: right;"><strong>124.1</strong></td>
+<td style="text-align: left;">53.6 – 219.6</td>
+<td style="text-align: right;">376</td>
+</tr>
+</tbody>
+</table>
+<p>With the same number of environment interactions, PPO ends near 124 while the other configurations stay between 19 and 37. The informative comparison is actor-critic with GAE against PPO: same advantages, but PPO takes about 30 times more gradient steps from the same data, and clipping keeps that reuse from going wrong, as in the corridor. Three seeds and 6,000 interactions make this a pilot rather than a benchmark: the PPO range is wide, and the shaded band is a seed range, not a confidence interval.</p>
+</section>
+<section id="sec-limitations" class="level3">
+<h3 class="anchored" data-anchor-id="sec-limitations">What PPO solves and what remains</h3>
+<p>PPO combines an advantage estimator with lower variance (GAE), limited reuse of recent data, and a first-order objective that removes the incentive for large favourable moves. Each part answers a specific failure seen in the corridor. None removes the need for informative experience.</p>
+<p>Sparse rewards can leave both actor and critic without a signal. Entropy keeps the policy random but is not an exploration strategy. An inaccurate critic biases bootstrapped advantages. Large step sizes, many epochs, badly scaled rewards or small batches can still cause instability. PPO-Clip has no general monotonic-improvement guarantee.</p>
+<p>The ideas of the article are of four kinds: <strong>algorithms</strong> (complete training procedures), <strong>variance-reduction techniques</strong> that any of them can use, an <strong>advantage estimator</strong>, and an <strong>objective</strong> for reusing data.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Idea</th>
+<th style="text-align: left;">Kind</th>
+<th style="text-align: left;">Problem addressed</th>
+<th style="text-align: left;">Limitation carried forward</th>
+<th style="text-align: left;">Seen in the corridor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">REINFORCE</td>
+<td style="text-align: left;">Algorithm</td>
+<td style="text-align: left;">Estimate the gradient from sampled episodes</td>
+<td style="text-align: left;">High variance</td>
+<td style="text-align: left;">About half the one-episode estimates have the wrong sign</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Reward-to-go</td>
+<td style="text-align: left;">Variance reduction</td>
+<td style="text-align: left;">Past rewards add noise</td>
+<td style="text-align: left;">Future randomness remains</td>
+<td style="text-align: left;">Variance divided by 2.7</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Baseline</td>
+<td style="text-align: left;">Variance reduction</td>
+<td style="text-align: left;">Common reward level</td>
+<td style="text-align: left;">Future randomness remains</td>
+<td style="text-align: left;">Variance divided by a further 2.3</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">One-step actor-critic</td>
+<td style="text-align: left;">Algorithm</td>
+<td style="text-align: left;">Learn from single transitions</td>
+<td style="text-align: left;">Bias from the critic’s next-state errors</td>
+<td style="text-align: left;">An error on V(s₂) shifts two advantages by ±6</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">GAE</td>
+<td style="text-align: left;">Advantage estimator</td>
+<td style="text-align: left;">Choose between bias and variance</td>
+<td style="text-align: left;">Best λ depends on the critic</td>
+<td style="text-align: left;">Best λ moves with the critic’s error</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Frozen-visit surrogate</td>
+<td style="text-align: left;">Objective</td>
+<td style="text-align: left;">Reuse data from the old policy</td>
+<td style="text-align: left;">Wrong far from the old policy</td>
+<td style="text-align: left;">Predicts +14.9 where the truth is −11.7</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">TRPO</td>
+<td style="text-align: left;">Algorithm</td>
+<td style="text-align: left;">Limit the change of behaviour (KL)</td>
+<td style="text-align: left;">Second-order solver</td>
+<td style="text-align: left;">κ decides whether the step overshoots</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">PPO-Clip</td>
+<td style="text-align: left;">Algorithm</td>
+<td style="text-align: left;">Reuse a batch for several epochs without large moves</td>
+<td style="text-align: left;">No hard constraint on the policy</td>
+<td style="text-align: left;">Reuse without collapse</td>
+</tr>
+</tbody>
+</table>
+<section id="five-objects-to-keep-apart-in-language-model-training" class="level4">
+<h4 class="anchored" data-anchor-id="five-objects-to-keep-apart-in-language-model-training">Five objects to keep apart in language-model training</h4>
+<p>For token generation the score is <span class="math inline">\(\nabla_\theta\log\pi_\theta(y_t\mid x,y_{&lt;t})\)</span>, and the PPO ratio compares the probability of the <strong>same sampled token</strong> under the current and the rollout policy. The stored prefix is part of the state; optimization re-evaluates that prefix and token rather than generating new ones.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Object</th>
+<th style="text-align: left;">Role</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Current policy</td>
+<td style="text-align: left;">The language model being updated now</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Old rollout policy</td>
+<td style="text-align: left;">The snapshot that generated the current responses; it supplies the ratio’s denominator</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Fixed reference policy</td>
+<td style="text-align: left;">A separate anchor, often used in a KL penalty against drift over the whole training run</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Value function</td>
+<td style="text-align: left;">Predicts the expected future reward from a prefix</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Reward model or checker</td>
+<td style="text-align: left;">Scores complete responses; it is not the value function</td>
+</tr>
+</tbody>
+</table>
+<p>The reference policy stays fixed for the whole run while the old policy is refreshed every batch: a KL penalty against the reference limits long-term drift, whereas the ratio against the old policy limits each optimization step. The same issues as in the corridor reappear at scale: one sampled response is noisy evidence, the critic and GAE help interpret it, the surrogate allows only limited reuse, and clipping limits the incentive to move without making the resulting policy reliable by itself.</p>
+</section>
+</section>
+</section>
+<section id="references" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="references">References</h2>
+<p>For a second reading: Sutton and Barto <span class="citation" data-cites="sutton2018">[<a href="#ref-sutton2018" role="doc-biblioref">1</a>]</span> for foundations and the corridor (Chapter 13), Williams <span class="citation" data-cites="williams1992">[<a href="#ref-williams1992" role="doc-biblioref">2</a>]</span> and Sutton et al. <span class="citation" data-cites="sutton1999">[<a href="#ref-sutton1999" role="doc-biblioref">4</a>]</span> for the two forms of the policy gradient, Kakade <span class="citation" data-cites="kakade2001">[<a href="#ref-kakade2001" role="doc-biblioref">10</a>]</span> and Kakade and Langford <span class="citation" data-cites="kakade2002">[<a href="#ref-kakade2002" role="doc-biblioref">8</a>]</span> for policy geometry and conservative improvement, then TRPO <span class="citation" data-cites="trpo2015">[<a href="#ref-trpo2015" role="doc-biblioref">9</a>]</span>, GAE <span class="citation" data-cites="gae2016">[<a href="#ref-gae2016" role="doc-biblioref">7</a>]</span> and PPO <span class="citation" data-cites="ppo2017">[<a href="#ref-ppo2017" role="doc-biblioref">11</a>]</span>. Engstrom et al. <span class="citation" data-cites="engstrom2020">[<a href="#ref-engstrom2020" role="doc-biblioref">13</a>]</span> and Huang et al. <span class="citation" data-cites="huang2022">[<a href="#ref-huang2022" role="doc-biblioref">14</a>]</span> show how much implementation details matter.</p>
+<div id="refs" class="references csl-bib-body" data-entry-spacing="0" role="list">
+<div id="ref-sutton2018" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[1] </div><div class="csl-right-inline">R. S. Sutton, and A. G. Barto, <em>Reinforcement learning: An introduction</em>. 2 ed., MIT Press, 2018. <a href="http://incompleteideas.net/book/the-book-2nd.html">http://incompleteideas.net/book/the-book-2nd.html</a>.</div>
+</div>
+<div id="ref-williams1992" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[2] </div><div class="csl-right-inline">R. J. Williams, <span>“Simple statistical gradient-following algorithms for connectionist reinforcement learning.”</span> <em>Machine Learning</em>, vol. 8, pp. 229–256, 1992. <a href="https://doi.org/10.1007/BF00992696">https://doi.org/10.1007/BF00992696</a>.</div>
+</div>
+<div id="ref-greensmith2004" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[3] </div><div class="csl-right-inline">E. Greensmith, P. L. Bartlett, and J. Baxter, <span>“Variance reduction techniques for gradient estimates in reinforcement learning.”</span> <em>Journal of Machine Learning Research</em>, vol. 5, pp. 1471–1530, 2004. <a href="https://www.jmlr.org/papers/v5/greensmith04a.html">https://www.jmlr.org/papers/v5/greensmith04a.html</a>.</div>
+</div>
+<div id="ref-sutton1999" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[4] </div><div class="csl-right-inline">R. S. Sutton, D. A. McAllester, S. P. Singh, and Y. Mansour, <span>“Policy gradient methods for reinforcement learning with function approximation.”</span> in <em>Advances in neural information processing systems</em>, vol. 12, 1999. <a href="https://proceedings.neurips.cc/paper/1999/hash/464d828b85b0bed98e80ade0a5c43b0f-Abstract.html">https://proceedings.neurips.cc/paper/1999/hash/464d828b85b0bed98e80ade0a5c43b0f-Abstract.html</a>.</div>
+</div>
+<div id="ref-pinto2018" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[5] </div><div class="csl-right-inline">L. Pinto, M. Andrychowicz, P. Welinder, W. Zaremba, and P. Abbeel, <span>“Asymmetric actor critic for image-based robot learning.”</span> in <em>Robotics: Science and systems</em>, 2018. <a href="https://arxiv.org/abs/1710.06542">https://arxiv.org/abs/1710.06542</a>.</div>
+</div>
+<div id="ref-gymnasium" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[6] </div><div class="csl-right-inline">Farama Foundation, <span>“Handling time limits.”</span> Gymnasium Documentation. <a href="https://gymnasium.farama.org/tutorials/gymnasium_basics/handling_time_limits/">https://gymnasium.farama.org/tutorials/gymnasium_basics/handling_time_limits/</a>.</div>
+</div>
+<div id="ref-gae2016" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[7] </div><div class="csl-right-inline">J. Schulman, P. Moritz, S. Levine, M. Jordan, and P. Abbeel, <span>“High-dimensional continuous control using generalized advantage estimation.”</span> in <em>International conference on learning representations</em>, 2016. <a href="https://arxiv.org/abs/1506.02438">https://arxiv.org/abs/1506.02438</a>.</div>
+</div>
+<div id="ref-kakade2002" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[8] </div><div class="csl-right-inline">S. Kakade, and J. Langford, <span>“Approximately optimal approximate reinforcement learning.”</span> in <em>Proceedings of the international conference on machine learning</em>, pp. 267–274, 2002. <a href="https://people.eecs.berkeley.edu/~pabbeel/cs287-fa09/readings/KakadeLangford-icml2002.pdf">https://people.eecs.berkeley.edu/~pabbeel/cs287-fa09/readings/KakadeLangford-icml2002.pdf</a>.</div>
+</div>
+<div id="ref-trpo2015" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[9] </div><div class="csl-right-inline">J. Schulman, S. Levine, P. Abbeel, M. Jordan, and P. Moritz, <span>“Trust region policy optimization.”</span> in <em>Proceedings of the international conference on machine learning</em>, vol. 37, pp. 1889–1897, 2015. <a href="https://proceedings.mlr.press/v37/schulman15.html">https://proceedings.mlr.press/v37/schulman15.html</a>.</div>
+</div>
+<div id="ref-kakade2001" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[10] </div><div class="csl-right-inline">S. M. Kakade, <span>“A natural policy gradient.”</span> in <em>Advances in neural information processing systems</em>, vol. 14, 2001. <a href="https://proceedings.neurips.cc/paper/2001/hash/4b86abe48d358ecf194c56c69108433e-Abstract.html">https://proceedings.neurips.cc/paper/2001/hash/4b86abe48d358ecf194c56c69108433e-Abstract.html</a>.</div>
+</div>
+<div id="ref-ppo2017" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[11] </div><div class="csl-right-inline">J. Schulman, F. Wolski, P. Dhariwal, A. Radford, and O. Klimov, <span>“Proximal policy optimization algorithms.”</span> <em>arXiv preprint arXiv:1707.06347</em>, 2017. <a href="https://arxiv.org/abs/1707.06347">https://arxiv.org/abs/1707.06347</a>.</div>
+</div>
+<div id="ref-spinningup" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[12] </div><div class="csl-right-inline">OpenAI, <span>“Proximal policy optimization.”</span> Spinning Up. <a href="https://spinningup.openai.com/en/latest/algorithms/ppo.html">https://spinningup.openai.com/en/latest/algorithms/ppo.html</a>.</div>
+</div>
+<div id="ref-engstrom2020" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[13] </div><div class="csl-right-inline">L. Engstrom, A. Ilyas, S. Santurkar, D. Tsipras, F. Janoos, L. Rudolph, and A. Madry, <span>“Implementation matters in deep policy gradients: A case study on <span>PPO</span> and <span>TRPO</span>.”</span> in <em>International conference on learning representations</em>, 2020. <a href="https://arxiv.org/abs/2005.12729">https://arxiv.org/abs/2005.12729</a>.</div>
+</div>
+<div id="ref-huang2022" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[14] </div><div class="csl-right-inline">S. Huang, R. F. J. Dossa, A. Raffin, A. Kanervisto, and W. Wang, <span>“The 37 implementation details of proximal policy optimization.”</span> ICLR Blog Track, 2022. <a href="https://iclr-blog-track.github.io/2022/03/25/ppo-implementation-details/">https://iclr-blog-track.github.io/2022/03/25/ppo-implementation-details/</a>.</div>
+</div>
+</div>
+</section>
+<section id="image-credits" class="level2 unnumbered pg-credits">
+<h2 class="unnumbered pg-credits anchored" data-anchor-id="image-credits">Image credits</h2>
+<ul>
+<li>Reinforcement-learning loop: “Reinforcement learning diagram” by Megajuice, <a href="https://commons.wikimedia.org/wiki/File:Reinforcement_learning_diagram.svg">Wikimedia Commons</a>, released under CC0 1.0 (public domain dedication).</li>
+<li>CartPole animation: <a href="https://gymnasium.farama.org/environments/classic_control/cart_pole/">Gymnasium documentation</a>, Farama Foundation; Gymnasium is released under the MIT License (© 2016 OpenAI, © 2022 Farama Foundation).</li>
+<li>Example 13.1 figure: R. S. Sutton and A. G. Barto, <em>Reinforcement Learning: An Introduction</em>, 2nd ed., MIT Press, p.&nbsp;323, © 2018, 2020 Richard S. Sutton and Andrew G. Barto, <a href="https://creativecommons.org/licenses/by-nc-nd/2.0/">CC BY-NC-ND 2.0</a>, reproduced without modification from the <a href="http://incompleteideas.net/book/the-book-2nd.html">authors’ PDF</a>.</li>
+<li>The corridor diagram that opens the running example is redrawn after the same Example 13.1.</li>
+<li>All other figures, charts and interactive demonstrations were made for this article.</li>
+</ul>
+<div class="changelog">
+<p>Changelog</p>
+<ul>
+<li><span class="date">2026-11-25</span> First version.</li>
+<li><span class="date">2026-11-26</span> Redesigned the interactive demos and grounded the running example; reworked the figures, removed the appendix and restyled the page.</li>
+<li><span class="date">2026-11-26</span> Rebuilt the article around Sutton and Barto’s short corridor.</li>
+<li><span class="date">2026-11-27</span> Tightened the terminology and reduced the colour palette; showed the corridor problem and matched it to Sutton and Barto’s Example 13.1.</li>
+<li><span class="date">2026-12-01</span> The table of contents now stays beside the article while reading, as a minimal rail with one line per section.</li>
+</ul>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+
+// Table of contents: short labels and full-title tooltips.
+
+// A heading written as  ## A long title {toc-label="Short"}  shows "Short" in the TOC.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  document.querySelectorAll("#TOC a.nav-link").forEach((link) => {
+
+    const id = decodeURIComponent((link.getAttribute("href") || "").replace(/^#/, ""));
+
+    const target = id ? document.getElementById(id) : null;
+
+    const label = target?.dataset.tocLabel || target?.querySelector("h1, h2, h3, h4")?.dataset.tocLabel;
+
+    link.title = link.textContent.trim();
+
+    if (label) link.textContent = label;
+
+  });
+
+});
+
+</script>
+
+<script>
+
+// Wide tables scroll sideways inside their own box instead of widening the whole page on phones.
+
+// Tables already inside a scrolling container (.pg-table, .a1-table) are left alone.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  const boxes = [];
+
+  document.querySelectorAll("main.content table").forEach((table) => {
+
+    const parent = table.parentElement;
+
+    if (["auto", "scroll"].includes(getComputedStyle(parent).overflowX)) return;
+
+    const box = document.createElement("div");
+
+    box.className = "table-scroll";
+
+    box.dataset.label = table.querySelector("caption")?.textContent.trim() || "Table";
+
+    parent.insertBefore(box, table);
+
+    box.append(table);
+
+    boxes.push(box);
+
+  });
+
+  if (!boxes.length) return;
+
+  // A box joins the tab order only while it actually scrolls, so keyboard users can scroll it.
+
+  const update = () => boxes.forEach((box) => {
+
+    if (box.scrollWidth > box.clientWidth + 1) {
+
+      box.tabIndex = 0;
+
+      box.setAttribute("role", "region");
+
+      box.setAttribute("aria-label", box.dataset.label + " (scrolls sideways)");
+
+    } else {
+
+      box.removeAttribute("tabindex");
+
+      box.removeAttribute("role");
+
+      box.removeAttribute("aria-label");
+
+    }
+
+  });
+
+  update();
+
+  // Widths change with the window and when MathJax typesets the formulas inside a table.
+
+  const observer = new ResizeObserver(update);
+
+  boxes.forEach((box) => { observer.observe(box); observer.observe(box.firstElementChild); });
+
+});
+
+</script>
+
+<script type="module" src="demos/explorers.mjs"></script>
+
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const a = window.document.createElement('a');
+      a.classList.add('top-right');
+      a.classList.add('quarto-color-scheme-toggle');
+      a.href = "";
+      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      a.appendChild(i);
+      window.document.body.appendChild(a);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/desire-del\.github\.io\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>© 2026 Désiré Soussou</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/desire-del">
+      <i class="bi bi-github" role="img" aria-label="GitHub">
+</i> 
+    </a>
+  </li>  
+    <li class="nav-item compact">
+    <a class="nav-link" href="https://www.linkedin.com/in/desiresoussou">
+      <i class="bi bi-linkedin" role="img" aria-label="LinkedIn">
+</i> 
+    </a>
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://huggingface.co/autodidacte228">
+<p>Hugging Face</p>
+</a>
+  </li>  
+    <li class="nav-item compact">
+    <a class="nav-link" href="../../index.xml">
+      <i class="bi bi-rss" role="img" aria-label="RSS feed">
+</i> 
+    </a>
+  </li>  
+</ul>
+    </div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

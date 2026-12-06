@@ -42,14 +42,14 @@ ul.task-list li input[type="checkbox"] {
 <script src="site_libs/quarto-html/popper.min.js"></script>
 <script src="site_libs/quarto-html/tippy.umd.min.js"></script>
 <link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-b626d73c4c936ccc3cb08be7d45d1df6.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-43475237f2d03ad90b30e041b1f3d13b.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-cb32cf05f2b4f720cf57c311d7e9d04e.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-43475237f2d03ad90b30e041b1f3d13b.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-755238ac27ec9cf58a66b66762caf844.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="site_libs/bootstrap/bootstrap-dark-e84c362ed27097d911a2beda2b0570c7.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="site_libs/bootstrap/bootstrap-755238ac27ec9cf58a66b66762caf844.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-f1a97ae3651efd1d271a5291f816266a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-04413b65d4b0871791671c57ec36ac8d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-f1a97ae3651efd1d271a5291f816266a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -267,7 +267,11 @@ ul.task-list li input[type="checkbox"] {
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
     <a class="nav-link" href="./writing.html"> 
-<span class="menu-text">Posts</span></a>
+<span class="menu-text">Writing</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./topics.html"> 
+<span class="menu-text">Topics</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="./projects.html"> 
@@ -276,10 +280,6 @@ ul.task-list li input[type="checkbox"] {
   <li class="nav-item">
     <a class="nav-link active" href="./about.html" aria-current="page"> 
 <span class="menu-text">About</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="./index.xml"> 
-<span class="menu-text">RSS</span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
@@ -331,6 +331,100 @@ ul.task-list li input[type="checkbox"] {
 </div>
 </div>
  <!-- /main -->
+<script>
+
+// Table of contents: short labels and full-title tooltips.
+
+// A heading written as  ## A long title {toc-label="Short"}  shows "Short" in the TOC.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  document.querySelectorAll("#TOC a.nav-link").forEach((link) => {
+
+    const id = decodeURIComponent((link.getAttribute("href") || "").replace(/^#/, ""));
+
+    const target = id ? document.getElementById(id) : null;
+
+    const label = target?.dataset.tocLabel || target?.querySelector("h1, h2, h3, h4")?.dataset.tocLabel;
+
+    link.title = link.textContent.trim();
+
+    if (label) link.textContent = label;
+
+  });
+
+});
+
+</script>
+
+<script>
+
+// Wide tables scroll sideways inside their own box instead of widening the whole page on phones.
+
+// Tables already inside a scrolling container (.pg-table, .a1-table) are left alone.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  const boxes = [];
+
+  document.querySelectorAll("main.content table").forEach((table) => {
+
+    const parent = table.parentElement;
+
+    if (["auto", "scroll"].includes(getComputedStyle(parent).overflowX)) return;
+
+    const box = document.createElement("div");
+
+    box.className = "table-scroll";
+
+    box.dataset.label = table.querySelector("caption")?.textContent.trim() || "Table";
+
+    parent.insertBefore(box, table);
+
+    box.append(table);
+
+    boxes.push(box);
+
+  });
+
+  if (!boxes.length) return;
+
+  // A box joins the tab order only while it actually scrolls, so keyboard users can scroll it.
+
+  const update = () => boxes.forEach((box) => {
+
+    if (box.scrollWidth > box.clientWidth + 1) {
+
+      box.tabIndex = 0;
+
+      box.setAttribute("role", "region");
+
+      box.setAttribute("aria-label", box.dataset.label + " (scrolls sideways)");
+
+    } else {
+
+      box.removeAttribute("tabindex");
+
+      box.removeAttribute("role");
+
+      box.removeAttribute("aria-label");
+
+    }
+
+  });
+
+  update();
+
+  // Widths change with the window and when MathJax typesets the formulas inside a table.
+
+  const observer = new ResizeObserver(update);
+
+  boxes.forEach((box) => { observer.observe(box); observer.observe(box.firstElementChild); });
+
+});
+
+</script>
+
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
     // Ensure there is a toggle, if there isn't float one in the top right
@@ -738,6 +832,43 @@ ul.task-list li input[type="checkbox"] {
   });
   </script>
 </div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>© 2026 Désiré Soussou</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/desire-del">
+      <i class="bi bi-github" role="img" aria-label="GitHub">
+</i> 
+    </a>
+  </li>  
+    <li class="nav-item compact">
+    <a class="nav-link" href="https://www.linkedin.com/in/desiresoussou">
+      <i class="bi bi-linkedin" role="img" aria-label="LinkedIn">
+</i> 
+    </a>
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://huggingface.co/autodidacte228">
+<p>Hugging Face</p>
+</a>
+  </li>  
+    <li class="nav-item compact">
+    <a class="nav-link" href="./index.xml">
+      <i class="bi bi-rss" role="img" aria-label="RSS feed">
+</i> 
+    </a>
+  </li>  
+</ul>
+    </div>
+  </div>
+</footer>
 
 
 

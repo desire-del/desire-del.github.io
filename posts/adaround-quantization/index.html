@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.19">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="SOUSSOU Koffi Désiré">
+<meta name="description" content="Build AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET.">
+
+<title>Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch – soussou.</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../assets/soussou.svg" rel="icon" type="image/svg+xml">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-43475237f2d03ad90b30e041b1f3d13b.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-cb32cf05f2b4f720cf57c311d7e9d04e.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-43475237f2d03ad90b30e041b1f3d13b.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-0b589ad27a416b2e45ee3edb5b402359.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-73ce110d2cb5ba0c789c277c8e9bfa0a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-0b589ad27a416b2e45ee3edb5b402359.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+</head>
+
+<body class="nav-fixed journal-post quarto-light"><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+      // Hack to workaround the fact that safari doesn't
+      // properly recolor the scrollbar when toggling (#1455)
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const darkModeDefault = authorPrefersDark;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="../../index.html" class="navbar-brand navbar-brand-logo">
+    <img src="../../assets/soussou.svg" alt="soussou. home" class="navbar-logo light-content">
+    <img src="../../assets/soussou.svg" alt="soussou. home" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">soussou.</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../writing.html"> 
+<span class="menu-text">Writing</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../topics.html"> 
+<span class="menu-text">Topics</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../projects.html"> 
+<span class="menu-text">Projects</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../about.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode"><i class="bi"></i></a>
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul class="collapse">
+  <li><a href="#is-rounding-to-the-nearest-value-always-optimal" id="toc-is-rounding-to-the-nearest-value-always-optimal" class="nav-link active" data-scroll-target="#is-rounding-to-the-nearest-value-always-optimal">1. Is rounding to the nearest value always optimal?</a></li>
+  <li><a href="#understanding-uniform-quantization" id="toc-understanding-uniform-quantization" class="nav-link" data-scroll-target="#understanding-uniform-quantization">2. Understanding uniform quantization</a></li>
+  <li><a href="#why-round-to-nearest-fails" id="toc-why-round-to-nearest-fails" class="nav-link" data-scroll-target="#why-round-to-nearest-fails">3. Why round-to-nearest fails</a></li>
+  <li><a href="#the-mathematical-motivation-behind-adaround" id="toc-the-mathematical-motivation-behind-adaround" class="nav-link" data-scroll-target="#the-mathematical-motivation-behind-adaround">4. The mathematical motivation behind AdaRound</a></li>
+  <li><a href="#from-binary-decisions-to-differentiable-rounding" id="toc-from-binary-decisions-to-differentiable-rounding" class="nav-link" data-scroll-target="#from-binary-decisions-to-differentiable-rounding">5. From binary decisions to differentiable rounding</a></li>
+  <li><a href="#rounding-regularization-and-annealing" id="toc-rounding-regularization-and-annealing" class="nav-link" data-scroll-target="#rounding-regularization-and-annealing">6. Rounding regularization and annealing</a></li>
+  <li><a href="#implementing-adaround-from-scratch" id="toc-implementing-adaround-from-scratch" class="nav-link" data-scroll-target="#implementing-adaround-from-scratch">7. Implementing AdaRound from scratch</a></li>
+  <li><a href="#asymmetric-reconstruction-and-the-complete-algorithm" id="toc-asymmetric-reconstruction-and-the-complete-algorithm" class="nav-link" data-scroll-target="#asymmetric-reconstruction-and-the-complete-algorithm">8. Asymmetric reconstruction and the complete algorithm</a></li>
+  <li><a href="#a-small-experimental-study" id="toc-a-small-experimental-study" class="nav-link" data-scroll-target="#a-small-experimental-study">9. A small experimental study</a></li>
+  <li><a href="#hands-on-adaround-with-aimet" id="toc-hands-on-adaround-with-aimet" class="nav-link" data-scroll-target="#hands-on-adaround-with-aimet">10. Hands-on: AdaRound with AIMET</a></li>
+  <li><a href="#what-the-original-paper-demonstrated" id="toc-what-the-original-paper-demonstrated" class="nav-link" data-scroll-target="#what-the-original-paper-demonstrated">11. What the original paper demonstrated</a></li>
+  <li><a href="#conclusion" id="toc-conclusion" class="nav-link" data-scroll-target="#conclusion">12. Conclusion</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch</h1>
+<p class="subtitle lead">Why rounding every weight to its nearest grid point is not optimal, and how to learn better rounding decisions.</p>
+  <div class="quarto-categories">
+    <div class="quarto-category">Quantization</div>
+    <div class="quarto-category">Model compression</div>
+    <div class="quarto-category">PyTorch</div>
+  </div>
+  </div>
+
+<div>
+  <div class="description">
+    Build AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>SOUSSOU Koffi Désiré </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">Dec 1, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>A neural network trained in 32-bit floating point rarely needs all that precision to make good predictions. Storing its weights with 4 bits instead of 32 makes the model eight times smaller. Every weight then has to be moved onto a coarse grid of allowed values, and the natural way to do it is to round each one to its nearest grid point.</p>
+<p><strong>AdaRound</strong> <span class="citation" data-cites="nagel2020">(<a href="#ref-nagel2020" role="doc-biblioref">Nagel et al. 2020</a>)</span> starts from a surprising observation: rounding to nearest is not the best choice. Sometimes rounding a weight in the <em>other</em> direction gives a more accurate network. This article explains why, and turns the observation into an algorithm. We follow a single neuron with two weights from the first question to the final method:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Section</th>
+<th style="text-align: left;">What the neuron shows</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">1–3. The problem</td>
+<td style="text-align: left;">Rounding errors of different weights interact, so the nearest grid point can be the wrong choice</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">4. The objective</td>
+<td style="text-align: left;">Why preserving each layer’s <em>outputs</em> is the right target</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">5–7. The method</td>
+<td style="text-align: left;">How to optimize binary up/down decisions by gradient descent</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">8. The full algorithm</td>
+<td style="text-align: left;">How a layer compensates for errors made by the layers before it</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">9–11. Evidence</td>
+<td style="text-align: left;">A small ablation study, a hands-on guide with AIMET, and the paper’s results</td>
+</tr>
+</tbody>
+</table>
+<section id="is-rounding-to-the-nearest-value-always-optimal" class="level2" data-toc-label="1. Is nearest rounding best?">
+<h2 data-toc-label="1. Is nearest rounding best?" class="anchored" data-anchor-id="is-rounding-to-the-nearest-value-always-optimal">1. Is rounding to the nearest value always optimal?</h2>
+<p>There are two ways to quantize a network. <strong>Quantization-aware training (QAT)</strong> simulates quantization while training or fine-tuning, so the network learns to tolerate it. It is accurate, but it needs the training pipeline, labeled data and a lot of compute. <strong>Post-training quantization (PTQ)</strong> quantizes an already trained network, using at most a small set of unlabeled <em>calibration</em> samples and no end-to-end training. AdaRound is a PTQ method.</p>
+<p>Our running example is the smallest network that shows the problem: one linear neuron <span class="math inline">\(y = w_1 x_1 + w_2 x_2\)</span>, with weights <span class="math inline">\(w_1 = 0.24\)</span> and <span class="math inline">\(w_2 = 0.245\)</span> (<a href="#fig-neuron" class="quarto-xref">Figure&nbsp;1</a>). We quantize it on a grid with step <span class="math inline">\(s = 0.1\)</span>, so each weight has to become either <span class="math inline">\(0.2\)</span> or <span class="math inline">\(0.3\)</span>. To judge the result, we have four calibration inputs, and they are correlated: the pattern <span class="math inline">\((1, 1)\)</span> appears three times as often as <span class="math inline">\((1, -1)\)</span>.</p>
+<div id="fig-neuron" class="excalidraw quarto-float quarto-figure quarto-figure-center anchored" alt="A box lists the four calibration inputs (1, 1), (1, 1), (1, 1) and (1, -1); arrows feed them into two input nodes x1 and x2, connected to a summation node by edges labeled w1 = 0.24 and w2 = 0.245, producing the output y. A note says that with grid step 0.1 each weight becomes 0.2 or 0.3.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-neuron-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig-neuron.svg" class="lightbox" data-gallery="quarto-lightbox-gallery-1" title="Figure&nbsp;1: The reference neuron used throughout the article. Both weights lie between the grid points 0.2 and 0.3, closer to 0.2, and the calibration inputs are correlated."><img src="figures/fig-neuron.svg" class="img-fluid figure-img" alt="A box lists the four calibration inputs (1, 1), (1, 1), (1, 1) and (1, -1); arrows feed them into two input nodes x1 and x2, connected to a summation node by edges labeled w1 = 0.24 and w2 = 0.245, producing the output y. A note says that with grid step 0.1 each weight becomes 0.2 or 0.3."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-neuron-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: The reference neuron used throughout the article. Both weights lie between the grid points 0.2 and 0.3, closer to 0.2, and the calibration inputs are correlated.
+</figcaption>
+</figure>
+</div>
+<p>Both weights are closer to <span class="math inline">\(0.2\)</span>, so round-to-nearest (RTN) maps both of them to <span class="math inline">\(0.2\)</span>. Let us compare this with a less obvious choice: round the first weight down to <span class="math inline">\(0.2\)</span> and the second one <em>up</em> to <span class="math inline">\(0.3\)</span>.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;">input <span class="math inline">\(x\)</span></th>
+<th style="text-align: center;">FP32 output <span class="math inline">\(Wx\)</span></th>
+<th style="text-align: center;">RTN, <span class="math inline">\(\hat W = (0.2, 0.2)\)</span></th>
+<th style="text-align: center;">adaptive, <span class="math inline">\(\hat W = (0.2, 0.3)\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;"><span class="math inline">\((1, 1)\)</span>, three times</td>
+<td style="text-align: center;"><span class="math inline">\(+0.485\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(+0.400\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(+0.500\)</span></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><span class="math inline">\((1, -1)\)</span>, once</td>
+<td style="text-align: center;"><span class="math inline">\(-0.005\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(\phantom{+}0.000\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(-0.100\)</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;"><strong>weight error</strong> <span class="math inline">\(\lVert W - \hat W\rVert^2\)</span></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"><span class="math inline">\(0.003625\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(0.004625\)</span></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><strong>mean squared output error</strong></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"><span class="math inline">\(0.005425\)</span></td>
+<td style="text-align: center;"><span class="math inline">\(0.002425\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The adaptive choice moves the second weight <em>further</em> from its original value, so its weight error is larger. Yet its outputs are more than twice as accurate. <a href="#fig-intro" class="quarto-xref">Figure&nbsp;2</a> shows why. With RTN, both weights are rounded down, and on the frequent input <span class="math inline">\((1, 1)\)</span> their two errors add up. With the adaptive choice, one error is negative and the other positive, and they largely cancel.</p>
+<div id="fig-intro" class="plot quarto-float quarto-figure quarto-figure-center anchored" alt="Left: number line between 0.2 and 0.3 with the two weights; RTN arrows send both to 0.2, adaptive arrows send the first to 0.2 and the second to 0.3. Right: bar chart of signed output errors; on (1, 1) RTN gives -0.085 and adaptive +0.015; on (1, -1) RTN gives +0.005 and adaptive -0.095.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-intro-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig1_intro.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2" title="Figure&nbsp;2: Left: RTN rounds both weights down, while the adaptive choice rounds the second one up. Right: signed output error per input pattern. On the frequent pattern (1, 1), the RTN errors add up while the adaptive errors cancel."><img src="figures/fig1_intro.png" class="plot img-fluid figure-img" alt="Left: number line between 0.2 and 0.3 with the two weights; RTN arrows send both to 0.2, adaptive arrows send the first to 0.2 and the second to 0.3. Right: bar chart of signed output errors; on (1, 1) RTN gives -0.085 and adaptive +0.015; on (1, -1) RTN gives +0.005 and adaptive -0.095."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-intro-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Left: RTN rounds both weights down, while the adaptive choice rounds the second one up. Right: signed output error per input pattern. On the frequent pattern (1, 1), the RTN errors add up while the adaptive errors cancel.
+</figcaption>
+</figure>
+</div>
+<p>A worse approximation of each weight produced a better approximation of the function, because rounding errors <strong>interact through the inputs</strong>. The rest of the article turns this observation into an algorithm.</p>
+</section>
+<section id="understanding-uniform-quantization" class="level2" data-toc-label="2. Uniform quantization">
+<h2 data-toc-label="2. Uniform quantization" class="anchored" data-anchor-id="understanding-uniform-quantization">2. Understanding uniform quantization</h2>
+<p>Before choosing between floor and ceil, we need to know what the grid is. <strong>Symmetric uniform integer quantization</strong> represents a floating-point tensor <span class="math inline">\(W\)</span> with integers <span class="math inline">\(Q\)</span> and a single floating-point <strong>scale</strong> <span class="math inline">\(s &gt; 0\)</span>:</p>
+<p><span class="math display">\[
+Q = \operatorname{clip}\!\left(\operatorname{round}(W/s),\, q_{\min},\, q_{\max}\right),
+\qquad
+\hat W = sQ.
+\]</span></p>
+<ul>
+<li><span class="math inline">\(Q\)</span> are the integer codes that a low-bit model stores. For <span class="math inline">\(b\)</span>-bit signed integers, <span class="math inline">\(q_{\min} = -2^{b-1}\)</span> and <span class="math inline">\(q_{\max} = 2^{b-1}-1\)</span>, i.e.&nbsp;<span class="math inline">\([-8, 7]\)</span> for INT4.</li>
+<li>The <strong>grid</strong> is the set of values <span class="math inline">\(s\,q\)</span> for every integer <span class="math inline">\(q\)</span> in that range: evenly spaced points with step <span class="math inline">\(s\)</span>.</li>
+<li><strong>Clipping</strong> maps weights outside <span class="math inline">\([s\,q_{\min}, s\,q_{\max}]\)</span> to the nearest end of the grid.</li>
+<li><strong>Quantization</strong> maps <span class="math inline">\(W\)</span> to <span class="math inline">\(Q\)</span>; <strong>dequantization</strong> maps <span class="math inline">\(Q\)</span> back to <span class="math inline">\(\hat W = sQ\)</span>.</li>
+</ul>
+<p>Four bits do not determine the grid. <strong>INT4</strong> has 16 evenly spaced levels, while <strong>FP4</strong> (E2M1) spaces its 16 codes like a floating-point number, <span class="math inline">\(\{0, \pm0.5, \pm1, \pm1.5, \pm2, \pm3, \pm4, \pm6\}\)</span> times a scale (<a href="#fig-grid" class="quarto-xref">Figure&nbsp;3</a>). AdaRound, and this article, use uniform integer quantization. For our neuron, <span class="math inline">\(W/s = (2.4, 2.45)\)</span>, so both weights get the integer code <span class="math inline">\(2\)</span>.</p>
+<div id="fig-grid" class="plot quarto-float quarto-figure quarto-figure-center anchored" alt="Two number lines from -1 to 1. The INT4 line has 16 evenly spaced ticks from -0.8 to 0.7 labeled with codes -8 to 7, clipped regions shaded on both sides, and both weights marked near code 2. The FP4 line has ticks dense near zero and sparse towards the ends.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-grid-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig2_grid.png" class="lightbox" data-gallery="quarto-lightbox-gallery-3" title="Figure&nbsp;3: Top: the INT4 grid with s = 0.1 has 16 evenly spaced levels between -0.8 and 0.7; values outside are clipped, and both reference weights round to the integer code 2. Bottom: an FP4 (E2M1) grid with the same maximum magnitude uses its 16 codes very differently."><img src="figures/fig2_grid.png" class="plot img-fluid figure-img" alt="Two number lines from -1 to 1. The INT4 line has 16 evenly spaced ticks from -0.8 to 0.7 labeled with codes -8 to 7, clipped regions shaded on both sides, and both weights marked near code 2. The FP4 line has ticks dense near zero and sparse towards the ends."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-grid-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: Top: the INT4 grid with s = 0.1 has 16 evenly spaced levels between -0.8 and 0.7; values outside are clipped, and both reference weights round to the integer code 2. Bottom: an FP4 (E2M1) grid with the same maximum magnitude uses its 16 codes very differently.
+</figcaption>
+</figure>
+</div>
+<p>In PyTorch, the quantizer is a few lines:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> int_bounds(bits):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">-</span>(<span class="dv">2</span> <span class="op">**</span> (bits <span class="op">-</span> <span class="dv">1</span>)), <span class="dv">2</span> <span class="op">**</span> (bits <span class="op">-</span> <span class="dv">1</span>) <span class="op">-</span> <span class="dv">1</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> quantize(W, s, bits<span class="op">=</span><span class="dv">4</span>):</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    q_min, q_max <span class="op">=</span> int_bounds(bits)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> torch.clamp(torch.<span class="bu">round</span>(W <span class="op">/</span> s), q_min, q_max).to(torch.int64)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> dequantize(Q, s, dtype<span class="op">=</span>torch.float32):</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> s <span class="op">*</span> Q.to(dtype)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="choosing-the-quantization-scale" class="level3">
+<h3 class="anchored" data-anchor-id="choosing-the-quantization-scale">Choosing the quantization scale</h3>
+<p>The scale is fixed before any rounding decision. The simplest choice, <strong>AbsMax</strong>, sets <span class="math inline">\(s = \max|W| / q_{\max}\)</span>: nothing is clipped, but a single outlier makes the grid coarse for every other weight. A better choice minimizes the error of the rounded weights:</p>
+<p><span class="math display">\[
+s^* = \arg\min_{s&gt;0}\, \bigl\|W - \hat W_{\mathrm{RTN}}(s)\bigr\|_F^2 .
+\]</span></p>
+<p>A smaller scale means less rounding error but more clipping, and a grid search finds the balance:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mse_scale(W, bits<span class="op">=</span><span class="dv">4</span>, n_grid<span class="op">=</span><span class="dv">200</span>):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    _, q_max <span class="op">=</span> int_bounds(bits)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    s_absmax <span class="op">=</span> W.<span class="bu">abs</span>().<span class="bu">max</span>().item() <span class="op">/</span> q_max</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    candidates <span class="op">=</span> (s_absmax <span class="op">*</span> torch.linspace(<span class="fl">0.02</span>, <span class="fl">1.0</span>, n_grid)).tolist()</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    errors <span class="op">=</span> [((W <span class="op">-</span> dequantize(quantize(W, c, bits), c, W.dtype)) <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>() <span class="cf">for</span> c <span class="kw">in</span> candidates]</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> candidates[<span class="bu">int</span>(torch.stack(errors).argmin())]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Two weights are too few to show this trade-off, so for <a href="#fig-scale" class="quarto-xref">Figure&nbsp;4</a> imagine that our neuron belongs to a layer of 4,096 heavy-tailed weights, which is typical of trained networks.</p>
+<div id="fig-scale" class="plot quarto-float quarto-figure quarto-figure-center anchored" alt="Log-scale plot against the scale s: rounding error rises with s, clipping error falls, and their sum is minimal at the MSE-optimal scale 0.0342, well below the AbsMax scale 0.0625.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-scale-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig3_scale.png" class="lightbox" data-gallery="quarto-lightbox-gallery-4" title="Figure&nbsp;4: A synthetic layer of 4,096 Laplace-distributed weights, quantized to INT4. Rounding error grows with the scale while clipping error shrinks; the MSE-optimal scale clips a few outliers to obtain a much finer grid. Total error: 1.30 with the AbsMax scale, 0.55 with the MSE-optimal scale."><img src="figures/fig3_scale.png" class="plot img-fluid figure-img" alt="Log-scale plot against the scale s: rounding error rises with s, clipping error falls, and their sum is minimal at the MSE-optimal scale 0.0342, well below the AbsMax scale 0.0625."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-scale-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4: A synthetic layer of 4,096 Laplace-distributed weights, quantized to INT4. Rounding error grows with the scale while clipping error shrinks; the MSE-optimal scale clips a few outliers to obtain a much finer grid. Total error: 1.30 with the AbsMax scale, 0.55 with the MSE-optimal scale.
+</figcaption>
+</figure>
+</div>
+<p>The paper fixes each layer’s scale with this weight-MSE criterion <em>before</em> optimizing the rounding (Section 5), and AdaRound never changes it. For our neuron we keep the <strong>pedagogical scale <span class="math inline">\(s = 0.1\)</span></strong>. It is not optimal for these two weights (AbsMax would give <span class="math inline">\(0.245/7 = 0.035\)</span> and almost no error); it is deliberately coarse so that every rounding decision has a visible effect.</p>
+</section>
+</section>
+<section id="why-round-to-nearest-fails" class="level2" data-toc-label="3. Why round-to-nearest fails">
+<h2 data-toc-label="3. Why round-to-nearest fails" class="anchored" data-anchor-id="why-round-to-nearest-fails">3. Why round-to-nearest fails</h2>
+<p>With the scale fixed, each weight goes either to the grid point below it (floor) or above it (ceil). Two weights give only four configurations, so we can try them all and find the exact optimum. We write <span class="math inline">\(B_i = 0\)</span> for floor and <span class="math inline">\(B_i = 1\)</span> for ceil, and measure two errors: the <strong>weight error</strong> <span class="math inline">\(\|W - \hat W\|_F^2\)</span> and the <strong>output error</strong> <span class="math inline">\(\mathbb{E}_x\bigl[\|Wx - \hat Wx\|_2^2\bigr]\)</span>, averaged over the calibration inputs.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: center;">rounding <span class="math inline">\((B_1, B_2)\)</span></th>
+<th style="text-align: center;"><span class="math inline">\(\hat W\)</span></th>
+<th style="text-align: center;">weight error</th>
+<th style="text-align: center;">output error</th>
+<th style="text-align: center;"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;"><span class="math inline">\((0, 0)\)</span></td>
+<td style="text-align: center;"><span class="math inline">\((0.2, 0.2)\)</span></td>
+<td style="text-align: center;"><strong>0.003625</strong></td>
+<td style="text-align: center;">0.005425</td>
+<td style="text-align: center;">RTN</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><span class="math inline">\((0, 1)\)</span></td>
+<td style="text-align: center;"><span class="math inline">\((0.2, 0.3)\)</span></td>
+<td style="text-align: center;">0.004625</td>
+<td style="text-align: center;"><strong>0.002425</strong></td>
+<td style="text-align: center;">best outputs</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;"><span class="math inline">\((1, 0)\)</span></td>
+<td style="text-align: center;"><span class="math inline">\((0.3, 0.2)\)</span></td>
+<td style="text-align: center;">0.005625</td>
+<td style="text-align: center;">0.002925</td>
+<td style="text-align: center;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><span class="math inline">\((1, 1)\)</span></td>
+<td style="text-align: center;"><span class="math inline">\((0.3, 0.3)\)</span></td>
+<td style="text-align: center;">0.006625</td>
+<td style="text-align: center;">0.009925</td>
+<td style="text-align: center;"></td>
+</tr>
+</tbody>
+</table>
+<p>RTN is, by construction, the best configuration for the weight error. For the output error it is only third out of four (<a href="#fig-errors" class="quarto-xref">Figure&nbsp;5</a>).</p>
+<div id="fig-errors" class="plot quarto-float quarto-figure quarto-figure-center anchored" alt="Scatter plot of output error against weight error for the four configurations. RTN (0, 0) has the smallest weight error but an output error of about 0.0054; configuration (0, 1) has a larger weight error and the smallest output error, about 0.0024.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-errors-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig4_weight_vs_output_error.png" class="lightbox" data-gallery="quarto-lightbox-gallery-5" title="Figure&nbsp;5: The four floor/ceil configurations of the reference neuron. The configuration with the smallest weight error (RTN) is not the one with the smallest output error."><img src="figures/fig4_weight_vs_output_error.png" class="plot img-fluid figure-img" alt="Scatter plot of output error against weight error for the four configurations. RTN (0, 0) has the smallest weight error but an output error of about 0.0054; configuration (0, 1) has a larger weight error and the smallest output error, about 0.0024."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-errors-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;5: The four floor/ceil configurations of the reference neuron. The configuration with the smallest weight error (RTN) is not the one with the smallest output error.
+</figcaption>
+</figure>
+</div>
+<p>Why? Write the weight perturbation as <span class="math inline">\(\Delta w = \hat W - W\)</span>. For a linear neuron, the output error is a quadratic form in <span class="math inline">\(\Delta w\)</span>:</p>
+<p><span class="math display">\[
+\mathbb{E}_x\bigl[(\Delta w\, x)^2\bigr] = \Delta w\, \mathbb{E}\bigl[x x^\top\bigr]\, \Delta w^\top,
+\qquad
+\mathbb{E}\bigl[x x^\top\bigr] = \begin{bmatrix} 1 &amp; 0.5 \\ 0.5 &amp; 1 \end{bmatrix}.
+\]</span></p>
+<p>The off-diagonal <span class="math inline">\(0.5\)</span> comes from the correlation between the two inputs. It adds the cross term <span class="math inline">\(2 \cdot 0.5\, \Delta w_1 \Delta w_2\)</span>, which <em>penalizes</em> errors of the same sign and <em>rewards</em> errors of opposite signs. RTN rounds both weights down, so both errors are negative and the cross term hurts. The weight error has no such term, so it cannot see this. This formula reproduces the four output errors of the table exactly.</p>
+<p>This is the central observation of the paper: rounding each weight independently ignores how errors combine. The paper shows the same effect at scale (Section 2, Table 1). With only ResNet-18’s first layer quantized to 4 bits, nearest rounding reaches 52.29% ImageNet accuracy, while the best of 100 <em>random</em> stochastic roundings reaches 63.06%. In a real network, though, we cannot try <span class="math inline">\(2^N\)</span> configurations, and we first need to know which quantity to preserve.</p>
+</section>
+<section id="the-mathematical-motivation-behind-adaround" class="level2" data-toc-label="4. Mathematical motivation">
+<h2 data-toc-label="4. Mathematical motivation" class="anchored" data-anchor-id="the-mathematical-motivation-behind-adaround">4. The mathematical motivation behind AdaRound</h2>
+<p>What we really want is the rounding perturbation <span class="math inline">\(\Delta w\)</span> that increases the task loss <span class="math inline">\(\mathcal{L}\)</span> the least:</p>
+<p><span class="math display">\[
+\min_{\Delta w}\;
+\mathbb{E}_{x,y}\bigl[\mathcal{L}(x, y, w + \Delta w) - \mathcal{L}(x, y, w)\bigr].
+\]</span></p>
+<p>A second-order Taylor expansion around the pretrained weights gives</p>
+<p><span class="math display">\[
+\Delta\mathcal{L} \approx g^\top \Delta w + \tfrac{1}{2}\, \Delta w^\top H\, \Delta w,
+\]</span></p>
+<p>with <span class="math inline">\(g\)</span> the expected gradient and <span class="math inline">\(H\)</span> the expected Hessian of the loss. For a network trained to convergence, <span class="math inline">\(g \approx 0\)</span>, and the objective becomes <span class="math inline">\(\Delta w^\top H\, \Delta w\)</span>.</p>
+<p>This is the general version of Section 3. The <strong>off-diagonal terms of <span class="math inline">\(H\)</span> couple the errors of different weights</strong>, whereas RTN minimizes <span class="math inline">\(\sum_i \Delta w_i^2\)</span>, as if <span class="math inline">\(H\)</span> were the identity. For our neuron with a squared-error loss, <span class="math inline">\(H\)</span> is proportional to exactly the matrix <span class="math inline">\(\mathbb{E}[xx^\top]\)</span> above.</p>
+<p>The full Hessian of a network is far too large to compute, so the paper simplifies it in three steps (<a href="#fig-approximations" class="quarto-xref">Figure&nbsp;6</a>; Sections 3.1 and 3.2 of the paper). It ignores interactions between layers, so each layer can be optimized on its own. It approximates the Hessian of the loss with respect to each layer’s pre-activations as diagonal. And it assumes that this diagonal does not depend on the data sample and is positive, so it only rescales each output and does not change the minimizer. What remains is a <strong>local output reconstruction</strong> problem:</p>
+<p><span class="math display">\[
+\min_{\hat W}\; \mathbb{E}_x\bigl[\|Wx - \hat Wx\|_2^2\bigr].
+\]</span></p>
+<div id="fig-approximations" class="excalidraw quarto-float quarto-figure quarto-figure-center anchored" alt="Four stacked boxes linked by downward arrows: task loss, the whole-network quadratic form, the per-layer quadratic form, and the local output MSE. The arrows are labeled: second-order Taylor expansion with gradient near zero; ignore interactions between layers; pre-activation Hessian diagonal, sample-independent and positive. Side notes say that off-diagonal entries of H couple the errors of different weights, and that the last box is what AdaRound minimizes.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-approximations-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig-approximations.svg" class="lightbox" data-gallery="quarto-lightbox-gallery-6" title="Figure&nbsp;6: From the task loss to the objective that AdaRound optimizes: each arrow is one approximation made by the paper."><img src="figures/fig-approximations.svg" class="img-fluid figure-img" alt="Four stacked boxes linked by downward arrows: task loss, the whole-network quadratic form, the per-layer quadratic form, and the local output MSE. The arrows are labeled: second-order Taylor expansion with gradient near zero; ignore interactions between layers; pre-activation Hessian diagonal, sample-independent and positive. Side notes say that off-diagonal entries of H couple the errors of different weights, and that the last box is what AdaRound minimizes."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-approximations-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;6: From the task loss to the objective that AdaRound optimizes: each arrow is one approximation made by the paper.
+</figcaption>
+</figure>
+</div>
+<p>These are <strong>approximations</strong>, not properties of arbitrary networks, and they are justified by experiments. On ResNet-18’s first layer, the local objective even slightly outperforms the Hessian-based one (Table 2 of the paper). The Hessian also only <strong>motivates</strong> the method: it is never computed. The algorithm needs nothing but each layer’s inputs and outputs on unlabeled data. The full derivation is in Sections 2, 3.1, 3.2 and Appendix B of the paper.</p>
+</section>
+<section id="from-binary-decisions-to-differentiable-rounding" class="level2" data-toc-label="5. Differentiable rounding">
+<h2 data-toc-label="5. Differentiable rounding" class="anchored" data-anchor-id="from-binary-decisions-to-differentiable-rounding">5. From binary decisions to differentiable rounding</h2>
+<p>With the scale fixed, the only freedom is to round each weight down or up. Let <span class="math inline">\(B_{ij} \in \{0, 1\}\)</span> be that decision:</p>
+<p><span class="math display">\[
+\hat W = s \cdot \operatorname{clip}\!\left(\left\lfloor W/s \right\rfloor + B,\; q_{\min},\, q_{\max}\right).
+\]</span></p>
+<p>Choosing all the <span class="math inline">\(B_{ij}\)</span> jointly is a <strong>combinatorial</strong> problem: a layer with <span class="math inline">\(N\)</span> weights has <span class="math inline">\(2^N\)</span> configurations. Written out, it is a <em>quadratic unconstrained binary optimization</em> (QUBO) problem, which is NP-hard in general, and generic solvers could only handle small layers in the paper’s experiments (Appendix A). Gradient descent does not apply either, because <span class="math inline">\(B\)</span> is discrete and rounding has zero derivative almost everywhere.</p>
+<p>AdaRound’s idea is to let each decision become <strong>continuous</strong> for a while. Instead of jumping between floor and ceil, each weight can slide between them (<a href="#fig-soft-rounding" class="quarto-xref">Figure&nbsp;7</a>). Every weight gets its own auxiliary parameter <span class="math inline">\(V_{ij} \in \mathbb{R}\)</span>, and the decision becomes the continuous value <span class="math inline">\(h(V_{ij}) \in [0, 1]\)</span>:</p>
+<p><span id="eq-soft"><span class="math display">\[
+h(V) = \operatorname{clip}\!\left(1.2\,\sigma(V) - 0.1,\; 0,\; 1\right),
+\qquad
+\tilde W(V) = s \cdot \operatorname{clip}\!\left(\left\lfloor W/s \right\rfloor + h(V),\; q_{\min},\, q_{\max}\right).
+\tag{1}\]</span></span></p>
+<div id="fig-soft-rounding" class="excalidraw quarto-float quarto-figure quarto-figure-center anchored" alt="A number line with the floor 0.2 and the ceil 0.3 marked, and the weight w2 = 0.245 between them, where h(V) starts at 0.45. An arrow to the left reads h(V) to 0: round down; an arrow to the right reads h(V) to 1: round up. Below: soft weight w-tilde equals s times floor of w over s plus h(V), with h(V) between 0 and 1.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-soft-rounding-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig-soft-rounding.svg" class="lightbox" data-gallery="quarto-lightbox-gallery-7" title="Figure&nbsp;7: Soft rounding of one weight: h(V) is the fraction of a grid step added to the floor. Optimization pushes it to 0 (round down) or 1 (round up)."><img src="figures/fig-soft-rounding.svg" class="img-fluid figure-img" alt="A number line with the floor 0.2 and the ceil 0.3 marked, and the weight w2 = 0.245 between them, where h(V) starts at 0.45. An arrow to the left reads h(V) to 0: round down; an arrow to the right reads h(V) to 1: round up. Below: soft weight w-tilde equals s times floor of w over s plus h(V), with h(V) between 0 and 1."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-soft-rounding-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7: Soft rounding of one weight: <span class="math inline">\(h(V)\)</span> is the fraction of a grid step added to the floor. Optimization pushes it to 0 (round down) or 1 (round up).
+</figcaption>
+</figure>
+</div>
+<ul>
+<li>The original weights <span class="math inline">\(W\)</span>, their floor and the scale <span class="math inline">\(s\)</span> stay <strong>frozen</strong>. AdaRound does not learn new weights; it only learns in which direction to round them, so gradients flow into <span class="math inline">\(V\)</span> only.</li>
+<li>During optimization, <span class="math inline">\(h\)</span> may take <strong>intermediate values</strong>, so <span class="math inline">\(\tilde W\)</span> is not yet on the grid. This is what makes the problem differentiable, and it lets the optimizer feel how several decisions interact before committing to any of them.</li>
+<li>The <strong>rectified sigmoid</strong> <span class="math inline">\(h\)</span> is a sigmoid stretched to <span class="math inline">\([-0.1, 1.1]\)</span> and clipped to <span class="math inline">\([0, 1]\)</span> (stretch parameters <span class="math inline">\(\zeta = 1.1\)</span> and <span class="math inline">\(\gamma = -0.1\)</span> in the paper). Unlike a plain sigmoid, it reaches exactly <span class="math inline">\(0\)</span> and <span class="math inline">\(1\)</span> for finite <span class="math inline">\(V\)</span>, and its gradient is still large when it gets there (<a href="#fig-rect-sigmoid" class="quarto-xref">Figure&nbsp;8</a>). The paper finds it slightly better than a plain sigmoid (Table 3).</li>
+</ul>
+<div id="fig-rect-sigmoid" class="plot quarto-float quarto-figure quarto-figure-center anchored" alt="Left: the sigmoid and the rectified sigmoid against V; the rectified one reaches 0 and 1 at about V = ±2.4. Right: their derivatives; the rectified sigmoid's stays near 0.09 until it drops to zero at the clip points, while the sigmoid's decays smoothly.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-rect-sigmoid-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig6_rect_sigmoid.png" class="lightbox" data-gallery="quarto-lightbox-gallery-8" title="Figure&nbsp;8: Left: the rectified sigmoid reaches exactly 0 and 1 at V ≈ ±2.4, while the ordinary sigmoid only approaches them asymptotically. Right: near the endpoints, the rectified sigmoid’s gradient stays large until the clip, whereas the sigmoid’s gradient decays to zero."><img src="figures/fig6_rect_sigmoid.png" class="plot img-fluid figure-img" alt="Left: the sigmoid and the rectified sigmoid against V; the rectified one reaches 0 and 1 at about V = ±2.4. Right: their derivatives; the rectified sigmoid's stays near 0.09 until it drops to zero at the clip points, while the sigmoid's decays smoothly."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-rect-sigmoid-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;8: Left: the rectified sigmoid reaches exactly 0 and 1 at V ≈ ±2.4, while the ordinary sigmoid only approaches them asymptotically. Right: near the endpoints, the rectified sigmoid’s gradient stays large until the clip, whereas the sigmoid’s gradient decays to zero.
+</figcaption>
+</figure>
+</div>
+<p><strong>Initialization.</strong> <span class="math inline">\(V\)</span> starts where the soft weights equal the original weights exactly. If <span class="math inline">\(r = W/s - \lfloor W/s \rfloor\)</span> is the position of a weight between its two grid points, solving <span class="math inline">\(h(V) = r\)</span> gives</p>
+<p><span class="math display">\[
+V_{\mathrm{init}} = \log\!\left(\frac{r + 0.1}{1.1 - r}\right).
+\]</span></p>
+<p>For our neuron, <span class="math inline">\(r = (0.4, 0.45)\)</span>, and <span class="math inline">\(\tilde W(V_{\mathrm{init}}) = (0.24, 0.245)\)</span> is exactly <span class="math inline">\(W\)</span>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>ZETA, GAMMA <span class="op">=</span> <span class="fl">1.1</span>, <span class="op">-</span><span class="fl">0.1</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rect_sigmoid(V):</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> torch.clamp(torch.sigmoid(V) <span class="op">*</span> (ZETA <span class="op">-</span> GAMMA) <span class="op">+</span> GAMMA, <span class="dv">0</span>, <span class="dv">1</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> soft_quantize(W_floor, V, s, bits<span class="op">=</span><span class="dv">4</span>):</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    q_min, q_max <span class="op">=</span> int_bounds(bits)</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> s <span class="op">*</span> torch.clamp(W_floor <span class="op">+</span> rect_sigmoid(V), q_min, q_max)</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> init_V(W, s):</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> W <span class="op">/</span> s <span class="op">-</span> torch.floor(W <span class="op">/</span> s)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> torch.log((r <span class="op">-</span> GAMMA) <span class="op">/</span> (ZETA <span class="op">-</span> r))  <span class="co"># h(V_init) = r</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The reconstruction error therefore starts at zero. That is a good starting point, but it also reveals a problem.</p>
+</section>
+<section id="rounding-regularization-and-annealing" class="level2" data-toc-label="6. Annealed regularization">
+<h2 data-toc-label="6. Annealed regularization" class="anchored" data-anchor-id="rounding-regularization-and-annealing">6. Rounding regularization and annealing</h2>
+<p>If we only minimized the reconstruction error <span class="math inline">\(\mathbb{E}_x\|Wx - \tilde W(V)x\|^2\)</span>, the optimizer would have nothing to do: <span class="math inline">\(V_{\mathrm{init}}\)</span> already reaches its global minimum, zero, by reproducing the floating-point weights. The relaxed problem allows continuous weights, so its best solution is not to quantize at all. A second term has to push every <span class="math inline">\(h(V_{ij})\)</span> to <span class="math inline">\(0\)</span> or <span class="math inline">\(1\)</span>:</p>
+<p><span id="eq-reg"><span class="math display">\[
+f_{\mathrm{reg}}(V) = \sum_{i,j} \left(1 - \left|2h(V_{ij}) - 1\right|^{\beta}\right).
+\tag{2}\]</span></span></p>
+<p>Each term is <span class="math inline">\(0\)</span> when <span class="math inline">\(h \in \{0, 1\}\)</span> and maximal at <span class="math inline">\(h = 0.5\)</span>, so the regularizer is minimized exactly by binary decisions. The loss becomes</p>
+<p><span class="math display">\[
+\mathcal{L}(V) = \mathbb{E}_x\|Wx - \tilde W(V)x\|_2^2 + \lambda\, f_{\mathrm{reg}}(V),
+\]</span></p>
+<p>with two hyperparameters. <strong><span class="math inline">\(\lambda\)</span></strong> sets how strongly binarization competes with reconstruction, and a suitable value depends on the scale of the reconstruction loss. <strong><span class="math inline">\(\beta\)</span></strong> sets the <em>shape</em> of each term: with a large <span class="math inline">\(\beta\)</span>, the term is nearly flat at <span class="math inline">\(1\)</span> and drops sharply near <span class="math inline">\(0\)</span> and <span class="math inline">\(1\)</span> (<a href="#fig-regularizer" class="quarto-xref">Figure&nbsp;9</a>).</p>
+<p>What matters is the regularizer’s <strong>gradient</strong>, not its <strong>value</strong>. With a large <span class="math inline">\(\beta\)</span>, the value is large, but its gradient is almost zero in the interior: only weights that are already near <span class="math inline">\(0\)</span> or <span class="math inline">\(1\)</span> are pulled to the end, and all the others remain free to follow the reconstruction loss. As <span class="math inline">\(\beta\)</span> decreases, the gradient reaches into the interior and eventually pushes every <span class="math inline">\(h\)</span> to its nearer endpoint. This is why <span class="math inline">\(\beta\)</span> is <strong>annealed from a large to a small value</strong>: first let reconstruction choose the direction of each weight, then force a commitment.</p>
+<div id="fig-regularizer" class="plot quarto-float quarto-figure quarto-figure-center anchored" alt="Left: the regularizer term against h for β = 20, 8, 4 and 2; all are zero at h = 0 and 1 and equal to 1 at h = 0.5, larger β giving a flatter top. Right: gradient magnitude on a log scale; for large β it is negligible in the middle of the interval and large only near the ends.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-regularizer-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig7_regularizer.png" class="lightbox" data-gallery="quarto-lightbox-gallery-9" title="Figure&nbsp;9: Left: one term of the rounding regularizer as a function of h. Right: magnitude of its gradient. Large β (start of annealing) only acts near 0 and 1; small β (end of annealing) pulls every value towards its nearest endpoint."><img src="figures/fig7_regularizer.png" class="plot img-fluid figure-img" alt="Left: the regularizer term against h for β = 20, 8, 4 and 2; all are zero at h = 0 and 1 and equal to 1 at h = 0.5, larger β giving a flatter top. Right: gradient magnitude on a log scale; for large β it is negligible in the middle of the interval and large only near the ends."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-regularizer-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9: Left: one term of the rounding regularizer as a function of h. Right: magnitude of its gradient. Large β (start of annealing) only acts near 0 and 1; small β (end of annealing) pulls every value towards its nearest endpoint.
+</figcaption>
+</figure>
+</div>
+<p>The paper illustrates annealing (its Figure 2) but does not list the schedule. We use the defaults of AIMET’s implementation <span class="citation" data-cites="aimet">(<a href="#ref-aimet" role="doc-biblioref">Qualcomm Innovation Center 2026</a>)</span>, which Section 10 also uses: <span class="math inline">\(\lambda = 0.01\)</span>, <span class="math inline">\(\beta\)</span> decayed from 20 to 2 with a cosine schedule, and no regularization during a warm-up over the first 20% of the iterations.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rounding_reg(V, beta):</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (<span class="dv">1</span> <span class="op">-</span> (<span class="dv">2</span> <span class="op">*</span> rect_sigmoid(V) <span class="op">-</span> <span class="dv">1</span>).<span class="bu">abs</span>().<span class="bu">pow</span>(beta)).<span class="bu">sum</span>()</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> beta_schedule(t, n_iters, beta_range<span class="op">=</span>(<span class="fl">20.0</span>, <span class="fl">2.0</span>), warm_start<span class="op">=</span><span class="fl">0.2</span>):</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> t <span class="op">&lt;</span> warm_start <span class="op">*</span> n_iters:</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">None</span>  <span class="co"># warm-up: no regularization</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    start, end <span class="op">=</span> beta_range</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    progress <span class="op">=</span> (t <span class="op">-</span> warm_start <span class="op">*</span> n_iters) <span class="op">/</span> ((<span class="dv">1</span> <span class="op">-</span> warm_start) <span class="op">*</span> n_iters)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> end <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> (start <span class="op">-</span> end) <span class="op">*</span> (<span class="dv">1</span> <span class="op">+</span> math.cos(math.pi <span class="op">*</span> progress))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="implementing-adaround-from-scratch" class="level2" data-toc-label="7. AdaRound from scratch">
+<h2 data-toc-label="7. AdaRound from scratch" class="anchored" data-anchor-id="implementing-adaround-from-scratch">7. Implementing AdaRound from scratch</h2>
+<p>We now have every component. The function below assembles them into AdaRound for one linear layer. It keeps four objects apart: the original weights <span class="math inline">\(W\)</span> (frozen), the rounding parameters <span class="math inline">\(V\)</span> (the only trainable tensor), the soft weights <span class="math inline">\(\tilde W(V)\)</span> (used during optimization), and the integer weights <span class="math inline">\(Q\)</span> (the result). Its two optional arguments, <code>X_hat</code> and <code>act</code>, are explained in Section 8; without them, the loss is exactly the one of Section 6.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> adaround(W, s, X, bits<span class="op">=</span><span class="dv">4</span>, <span class="op">*</span>, b<span class="op">=</span><span class="va">None</span>, X_hat<span class="op">=</span><span class="va">None</span>, act<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>             lam<span class="op">=</span><span class="fl">0.01</span>, n_iters<span class="op">=</span><span class="dv">2000</span>, lr<span class="op">=</span><span class="fl">1e-2</span>):</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    q_min, q_max <span class="op">=</span> int_bounds(bits)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    W_floor <span class="op">=</span> torch.floor(W <span class="op">/</span> s)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    V <span class="op">=</span> init_V(W, s).requires_grad_(<span class="va">True</span>)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    optimizer <span class="op">=</span> torch.optim.Adam([V], lr<span class="op">=</span>lr)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    X_hat <span class="op">=</span> X <span class="cf">if</span> X_hat <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> X_hat</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    act <span class="op">=</span> act <span class="kw">or</span> (<span class="kw">lambda</span> z: z)</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> torch.no_grad():</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>        target <span class="op">=</span> act(F.linear(X, W, b))</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(n_iters):</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>        W_soft <span class="op">=</span> soft_quantize(W_floor, V, s, bits)</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>        recon <span class="op">=</span> ((act(F.linear(X_hat, W_soft, b)) <span class="op">-</span> target) <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(dim<span class="op">=</span><span class="dv">1</span>).mean()</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>        beta <span class="op">=</span> beta_schedule(t, n_iters)</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>        loss <span class="op">=</span> recon <span class="cf">if</span> beta <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> recon <span class="op">+</span> lam <span class="op">*</span> rounding_reg(V, beta)</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>        optimizer.zero_grad()</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>        loss.backward()</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>        optimizer.step()</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    B <span class="op">=</span> (rect_sigmoid(V) <span class="op">&gt;=</span> <span class="fl">0.5</span>).to(W.dtype)  <span class="co"># hard decision: floor or ceil</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> torch.clamp(W_floor <span class="op">+</span> B, q_min, q_max).to(torch.int64)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>We run it on the reference neuron, with 2,000 Adam iterations, a learning rate of <span class="math inline">\(10^{-2}\)</span> and <span class="math inline">\(\lambda = 0.01\)</span>:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">method</th>
+<th style="text-align: center;">integer weights <span class="math inline">\(Q\)</span></th>
+<th style="text-align: center;"><span class="math inline">\(\hat W\)</span></th>
+<th style="text-align: center;">weight error</th>
+<th style="text-align: center;">output error</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">RTN</td>
+<td style="text-align: center;"><span class="math inline">\((2, 2)\)</span></td>
+<td style="text-align: center;"><span class="math inline">\((0.2, 0.2)\)</span></td>
+<td style="text-align: center;">0.003625</td>
+<td style="text-align: center;">0.005425</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">AdaRound</td>
+<td style="text-align: center;"><span class="math inline">\((2, 3)\)</span></td>
+<td style="text-align: center;"><span class="math inline">\((0.2, 0.3)\)</span></td>
+<td style="text-align: center;">0.004625</td>
+<td style="text-align: center;"><strong>0.002425</strong></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">optimum, by trying all four</td>
+<td style="text-align: center;"><span class="math inline">\((2, 3)\)</span></td>
+<td style="text-align: center;"><span class="math inline">\((0.2, 0.3)\)</span></td>
+<td style="text-align: center;">0.004625</td>
+<td style="text-align: center;"><strong>0.002425</strong></td>
+</tr>
+</tbody>
+</table>
+<p>AdaRound finds the optimum. <a href="#fig-trajectories" class="quarto-xref">Figure&nbsp;10</a> shows how it gets there.</p>
+<div id="fig-trajectories" class="plot quarto-float quarto-figure quarto-figure-center anchored" alt="Three panels over 2,000 iterations. Left: h(V1) stays at 0.40 and h(V2) at 0.45 until about iteration 1,550, then h(V1) drops to 0 and h(V2) rises to 1. Middle: the weighted regularizer is about 0.02 until it collapses near iteration 1,640, while the reconstruction loss rises to about 0.0024. Right: β decays from 20 to 2 after the warm-up.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-trajectories-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig8_trajectories.png" class="lightbox" data-gallery="quarto-lightbox-gallery-10" title="Figure&nbsp;10: The optimization of the reference neuron. Left: h(V) of both weights, starting at their fractional parts 0.40 and 0.45. Middle: reconstruction loss and weighted regularization λ·f_reg (log scale). Right: β schedule. The shaded area is the warm-up without regularization."><img src="figures/fig8_trajectories.png" class="plot img-fluid figure-img" alt="Three panels over 2,000 iterations. Left: h(V1) stays at 0.40 and h(V2) at 0.45 until about iteration 1,550, then h(V1) drops to 0 and h(V2) rises to 1. Middle: the weighted regularizer is about 0.02 until it collapses near iteration 1,640, while the reconstruction loss rises to about 0.0024. Right: β decays from 20 to 2 after the warm-up."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-trajectories-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;10: The optimization of the reference neuron. Left: h(V) of both weights, starting at their fractional parts 0.40 and 0.45. Middle: reconstruction loss and weighted regularization λ·f_reg (log scale). Right: β schedule. The shaded area is the warm-up without regularization.
+</figcaption>
+</figure>
+</div>
+<p>During the warm-up, reconstruction is perfect and nothing moves. Once <span class="math inline">\(\beta\)</span> is small enough for the regularizer to act, <span class="math inline">\(h(V_1)\)</span> heads to its nearer endpoint, <span class="math inline">\(0\)</span>. This makes the first weight’s error negative, and the reconstruction loss, through the input correlation, pushes the second weight <em>up</em> to compensate. Because it started closer to the midpoint (<span class="math inline">\(r = 0.45\)</span>), <span class="math inline">\(h(V_2)\)</span> crosses <span class="math inline">\(0.5\)</span> and ends at <span class="math inline">\(1\)</span>. Gradient descent has found the configuration <span class="math inline">\((0, 1)\)</span> that we found by trying all four. Both values end exactly binary, so the soft and hard weights coincide and <span class="math inline">\(\lambda f_{\mathrm{reg}}\)</span> drops to zero.</p>
+<p>A relaxation is not guaranteed to find the global optimum, so we varied <span class="math inline">\(\lambda\)</span>:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;"><span class="math inline">\(\lambda\)</span></th>
+<th style="text-align: center;">final <span class="math inline">\(h(V)\)</span></th>
+<th style="text-align: center;">binary?</th>
+<th style="text-align: center;">hard decision <span class="math inline">\(B\)</span></th>
+<th style="text-align: center;">output error</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;"><span class="math inline">\(0\)</span></td>
+<td style="text-align: center;"><span class="math inline">\((0.400, 0.450)\)</span></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;"><span class="math inline">\((0, 0)\)</span>, RTN</td>
+<td style="text-align: center;">0.005425</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><span class="math inline">\(10^{-4}\)</span></td>
+<td style="text-align: center;"><span class="math inline">\((0.396, 0.450)\)</span></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;"><span class="math inline">\((0, 0)\)</span>, RTN</td>
+<td style="text-align: center;">0.005425</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;"><span class="math inline">\(10^{-3}\)</span></td>
+<td style="text-align: center;"><span class="math inline">\((0.273, 0.523)\)</span></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;"><span class="math inline">\((0, 1)\)</span></td>
+<td style="text-align: center;">0.002425</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><span class="math inline">\(10^{-2}\)</span>, <span class="math inline">\(10^{-1}\)</span>, <span class="math inline">\(1\)</span></td>
+<td style="text-align: center;"><span class="math inline">\((0, 1)\)</span></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;"><span class="math inline">\((0, 1)\)</span></td>
+<td style="text-align: center;">0.002425</td>
+</tr>
+</tbody>
+</table>
+<p>With <span class="math inline">\(\lambda \ge 10^{-2}\)</span>, the optimization converges to binary decisions and to the optimum. A learning rate of <span class="math inline">\(10^{-3}\)</span> with 10,000 iterations gives the same results. With <span class="math inline">\(\lambda \le 10^{-4}\)</span>, the regularizer is too weak: <span class="math inline">\(h\)</span> stays near its initial value, and the final threshold at <span class="math inline">\(0.5\)</span> falls back to RTN. At <span class="math inline">\(\lambda = 10^{-3}\)</span>, the hard decision is optimal but <span class="math inline">\(h\)</span> is not binary, so the soft loss would be a misleading estimate of the final error.</p>
+<p>The initialization matters too. Starting from 50 random values of <span class="math inline">\(V\)</span> instead of <span class="math inline">\(V_{\mathrm{init}}\)</span>, 40 runs find the optimum, 9 end in <span class="math inline">\((1, 0)\)</span>, the second-best configuration, and one ends in <span class="math inline">\((1, 1)\)</span>, the worst. <span class="math inline">\((1, 0)\)</span> is a local minimum: once <span class="math inline">\(w_1\)</span> has been rounded up, rounding <span class="math inline">\(w_2\)</span> down is the best response. Starting from the exact FP32 weights avoids these failures here; on real layers, it is a good default rather than a guarantee.</p>
+</section>
+<section id="asymmetric-reconstruction-and-the-complete-algorithm" class="level2" data-toc-label="8. Asymmetric reconstruction">
+<h2 data-toc-label="8. Asymmetric reconstruction" class="anchored" data-anchor-id="asymmetric-reconstruction-and-the-complete-algorithm">8. Asymmetric reconstruction and the complete algorithm</h2>
+<p>So far our neuron was a network of its own. In a real network, AdaRound quantizes the layers one after another, and <strong>once the earlier layers are quantized, the inputs of the current layer change</strong>. We write <span class="math inline">\(x\)</span> for the inputs of a layer in the original FP32 network, <span class="math inline">\(\hat x\)</span> for its inputs in the network whose previous layers are already quantized, and <span class="math inline">\(f_a\)</span> for the activation function that follows it. The paper’s final objective compares the two networks after the activation:</p>
+<p><span id="eq-final"><span class="math display">\[
+\mathcal{L}(V) = \bigl\|f_a(Wx) - f_a\bigl(\tilde W(V)\hat x\bigr)\bigr\|_F^2 + \lambda\, f_{\mathrm{reg}}(V).
+\tag{3}\]</span></span></p>
+<p>It is called <strong>asymmetric</strong> because the two sides receive different inputs. The quantized layer is no longer asked to imitate the FP32 layer on FP32 inputs, a situation that never happens at inference. It is asked to produce the FP32 <em>outputs</em> from the inputs it will actually receive, so it can compensate for the errors of the layers before it. Comparing <strong>after the activation</strong> focuses the effort on errors that propagate: with a ReLU, an output that is negative in both networks is <span class="math inline">\(0\)</span> in both, and its error does not matter.</p>
+<p>To see this on our neuron, we give it a preceding layer that multiplies each raw input <span class="math inline">\(u\)</span> by a gain of <span class="math inline">\(1.15\)</span>, and a ReLU after it (<a href="#fig-asymmetric" class="quarto-xref">Figure&nbsp;11</a>). Quantized with a step of <span class="math inline">\(0.25\)</span>, the gain becomes <span class="math inline">\(1.25\)</span>: in the partially quantized network, every input of our neuron arrives about 8.7% too large.</p>
+<div id="fig-asymmetric" class="excalidraw quarto-float quarto-figure quarto-figure-center anchored" alt="Two parallel chains. Top, FP32 network: previous layer with gain 1.15, producing x, then the neuron W = (0.24, 0.245), then ReLU, giving the target f(Wx). Bottom, partially quantized network: quantized previous layer with gain 1.25, producing x-hat, about 1.087 x and 8.7 percent too large, then the soft-quantized weights W-tilde(V) being optimized, then ReLU, giving f(W-tilde x-hat). A double arrow between the two outputs reads: minimize the squared norm over V.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-asymmetric-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig-asymmetric.svg" class="lightbox" data-gallery="quarto-lightbox-gallery-11" title="Figure&nbsp;11: Asymmetric reconstruction on the extended example. The optimized layer receives the inputs \hat x produced by the already quantized previous layer, and must reproduce the outputs of the FP32 network."><img src="figures/fig-asymmetric.svg" class="img-fluid figure-img" alt="Two parallel chains. Top, FP32 network: previous layer with gain 1.15, producing x, then the neuron W = (0.24, 0.245), then ReLU, giving the target f(Wx). Bottom, partially quantized network: quantized previous layer with gain 1.25, producing x-hat, about 1.087 x and 8.7 percent too large, then the soft-quantized weights W-tilde(V) being optimized, then ReLU, giving f(W-tilde x-hat). A double arrow between the two outputs reads: minimize the squared norm over V."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-asymmetric-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;11: Asymmetric reconstruction on the extended example. The optimized layer receives the inputs <span class="math inline">\(\hat x\)</span> produced by the already quantized previous layer, and must reproduce the outputs of the FP32 network.
+</figcaption>
+</figure>
+</div>
+<p>Each column below is what one version of the objective would minimize. The last one is also the true error of this small network, since it compares its final outputs with those of the FP32 network.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;"><span class="math inline">\(B\)</span></th>
+<th style="text-align: center;">symmetric <span class="math inline">\(\mathbb{E}\lVert Wx-\hat Wx\rVert^2\)</span></th>
+<th style="text-align: center;">asymmetric <span class="math inline">\(\mathbb{E}\lVert Wx-\hat W\hat x\rVert^2\)</span></th>
+<th style="text-align: center;">asymmetric + ReLU (<a href="#eq-final" class="quarto-xref">Equation&nbsp;3</a>)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;"><span class="math inline">\((0, 0)\)</span></td>
+<td style="text-align: center;">0.005425</td>
+<td style="text-align: center;"><strong>0.001898</strong></td>
+<td style="text-align: center;"><strong>0.001891</strong></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><span class="math inline">\((0, 1)\)</span></td>
+<td style="text-align: center;"><strong>0.002425</strong></td>
+<td style="text-align: center;">0.005253</td>
+<td style="text-align: center;">0.002565</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;"><span class="math inline">\((1, 0)\)</span></td>
+<td style="text-align: center;">0.002925</td>
+<td style="text-align: center;">0.005796</td>
+<td style="text-align: center;">0.005518</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><span class="math inline">\((1, 1)\)</span></td>
+<td style="text-align: center;">0.009925</td>
+<td style="text-align: center;">0.020967</td>
+<td style="text-align: center;">0.020960</td>
+</tr>
+</tbody>
+</table>
+<p>The symmetric objective still selects <span class="math inline">\((0, 1)\)</span>, the optimum of Section 3. But the inputs now arrive too large, and the best response is to round <strong>both</strong> weights down, which shrinks the output back towards its FP32 value. Both asymmetric objectives see this and select <span class="math inline">\((0, 0)\)</span>: the best rounding of a layer depends on what happens before it. The ReLU column differs from the pre-activation one, too. On the input <span class="math inline">\((1, -1)\)</span>, the FP32 output <span class="math inline">\(-0.005\)</span> becomes <span class="math inline">\(0\)</span>, so a configuration whose quantized output is also negative there pays nothing for that input, and the error of <span class="math inline">\((0, 1)\)</span> drops. Here this does not change the winner. Called with <code>X_hat</code> and <code>act=torch.relu</code>, our <code>adaround</code> function finds <span class="math inline">\((0, 0)\)</span>, with a true error of 0.001891 against 0.002565 for the symmetric choice.</p>
+<p>The paper describes the complete procedure in prose (Sections 3.3 and 5) without an algorithm box; Algorithm 1 summarizes it.</p>
+<div class="algorithm">
+<p><span class="algo-label">Algorithm 1</span> <span class="algo-title">Layer-wise AdaRound, following <span class="citation" data-cites="nagel2020">Nagel et al. (<a href="#ref-nagel2020" role="doc-biblioref">2020</a>)</span></span></p>
+<p><strong>Input:</strong> pretrained weights <span class="math inline">\(W_1, \ldots, W_L\)</span>; unlabeled calibration set <span class="math inline">\(\mathcal{D}\)</span>; bit width <span class="math inline">\(b\)</span>; iterations <span class="math inline">\(T\)</span>; regularization weight <span class="math inline">\(\lambda\)</span>; decreasing schedule <span class="math inline">\(\beta_1, \ldots, \beta_T\)</span></p>
+<p><strong>Output:</strong> integer weights <span class="math inline">\(Q_1, \ldots, Q_L\)</span> and scales <span class="math inline">\(s_1, \ldots, s_L\)</span></p>
+<ol type="1">
+<li><strong>for</strong> <span class="math inline">\(\ell = 1, \ldots, L\)</span> <strong>do</strong> <span class="algo-comment">layers in forward order</span>
+<ol type="1">
+<li><span class="math inline">\(s_\ell \leftarrow \arg\min_{s}\, \lVert W_\ell - s\,\operatorname{clip}(\operatorname{round}(W_\ell/s), q_{\min}, q_{\max}) \rVert_F^2\)</span> <span class="algo-comment">fixed from now on</span></li>
+<li>On <span class="math inline">\(\mathcal{D}\)</span>, collect the inputs <span class="math inline">\(x\)</span> of layer <span class="math inline">\(\ell\)</span> in the FP32 network and its inputs <span class="math inline">\(\hat x\)</span> when layers <span class="math inline">\(1, \ldots, \ell-1\)</span> are quantized</li>
+<li><span class="math inline">\(r \leftarrow W_\ell/s_\ell - \lfloor W_\ell/s_\ell \rfloor\)</span>, <span class="math inline">\(\;V \leftarrow \log\frac{r + 0.1}{1.1 - r}\)</span> <span class="algo-comment">so that <span class="math inline">\(\tilde W(V) = W_\ell\)</span></span></li>
+<li><strong>for</strong> <span class="math inline">\(t = 1, \ldots, T\)</span> <strong>do</strong>
+<ol type="1">
+<li>Sample a mini-batch of pairs <span class="math inline">\((x, \hat x)\)</span></li>
+<li><span class="math inline">\(\tilde W \leftarrow s_\ell\, \operatorname{clip}(\lfloor W_\ell/s_\ell \rfloor + h(V), q_{\min}, q_{\max})\)</span> <span class="algo-comment"><a href="#eq-soft" class="quarto-xref">Equation&nbsp;1</a></span></li>
+<li><span class="math inline">\(\mathcal{L} \leftarrow \lVert f_a(W_\ell x) - f_a(\tilde W \hat x) \rVert_F^2 + \lambda\, f_{\mathrm{reg}}(V; \beta_t)\)</span> <span class="algo-comment"><a href="#eq-final" class="quarto-xref">Equation&nbsp;3</a></span></li>
+<li><span class="math inline">\(V \leftarrow \operatorname{Adam}(V, \nabla_V \mathcal{L})\)</span> <span class="algo-comment"><span class="math inline">\(W_\ell\)</span> and <span class="math inline">\(s_\ell\)</span> stay frozen</span></li>
+</ol></li>
+<li><strong>end for</strong></li>
+<li><span class="math inline">\(Q_\ell \leftarrow \operatorname{clip}(\lfloor W_\ell/s_\ell \rfloor + \mathbb{1}[h(V) \ge 0.5], q_{\min}, q_{\max})\)</span> <span class="algo-comment"><span class="math inline">\(h(V)\)</span> has converged to 0 or 1</span></li>
+<li>Replace <span class="math inline">\(W_\ell\)</span> by <span class="math inline">\(s_\ell Q_\ell\)</span> and discard <span class="math inline">\(V\)</span> <span class="algo-comment">nothing is added at inference</span></li>
+</ol></li>
+<li><strong>end for</strong></li>
+</ol>
+</div>
+<p>The paper only states that <span class="math inline">\(h(V)\)</span> converges to <span class="math inline">\(0\)</span> or <span class="math inline">\(1\)</span>; the explicit threshold in line 11 follows AIMET’s implementation and makes the final step well defined when a few values have not fully converged. The paper uses 1,024 unlabeled images, a batch size of 32 and 10,000 Adam iterations per layer (Section 5).</p>
+</section>
+<section id="a-small-experimental-study" class="level2" data-toc-label="9. Experimental study">
+<h2 data-toc-label="9. Experimental study" class="anchored" data-anchor-id="a-small-experimental-study">9. A small experimental study</h2>
+<p>Four configurations are too few to compare design choices, so we scale the same setting up while keeping its key property, correlated inputs. The network is a two-layer MLP (<span class="math inline">\(16 \to 64 \to \text{ReLU} \to 8\)</span>), pretrained on a synthetic regression task whose 16 input features are generated from only 4 latent factors. Its weights are quantized to INT4, with one MSE-optimal scale per layer, using 256 unlabeled calibration inputs and the settings of Section 7.</p>
+<p>We measure the error of the final <em>hard-quantized</em> network on 4,096 held-out inputs, relative to the FP32 network: <span class="math inline">\(\mathbb{E}\|f(x) - \hat f(x)\|^2 / \sum_k \operatorname{Var}[f_k(x)]\)</span>. A value of <span class="math inline">\(0.01\)</span> means that quantization changes 1% of the output variance. The full method uses asymmetric reconstruction with the ReLU and an annealed <span class="math inline">\(\beta\)</span>; each other row changes one component of it. Every experiment is repeated with 5 seeds, each with a new pretrained network and new data.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">variant</th>
+<th style="text-align: center;">relative output error</th>
+<th style="text-align: center;">vs.&nbsp;RTN</th>
+<th style="text-align: center;">decisions ≠ RTN</th>
+<th style="text-align: center;"><span class="math inline">\(h(V)\)</span> not binary at the end</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">RTN</td>
+<td style="text-align: center;">0.0252 ± 0.0033</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">0%</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>AdaRound, full</strong></td>
+<td style="text-align: center;"><strong>0.0021 ± 0.0006</strong></td>
+<td style="text-align: center;">11.8× lower</td>
+<td style="text-align: center;">17.4%</td>
+<td style="text-align: center;">0%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">no regularization (<span class="math inline">\(\lambda = 0\)</span>)</td>
+<td style="text-align: center;">0.0085 ± 0.0022</td>
+<td style="text-align: center;">3.0× lower</td>
+<td style="text-align: center;">12.6%</td>
+<td style="text-align: center;">84.8%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">fixed <span class="math inline">\(\beta = 2\)</span></td>
+<td style="text-align: center;">0.0128 ± 0.0029</td>
+<td style="text-align: center;">2.0× lower</td>
+<td style="text-align: center;">10.1%</td>
+<td style="text-align: center;">0%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">symmetric objective</td>
+<td style="text-align: center;">0.0043 ± 0.0012</td>
+<td style="text-align: center;">5.8× lower</td>
+<td style="text-align: center;">14.9%</td>
+<td style="text-align: center;">0%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">asymmetric, no ReLU</td>
+<td style="text-align: center;">0.0020 ± 0.0005</td>
+<td style="text-align: center;">12.5× lower</td>
+<td style="text-align: center;">17.0%</td>
+<td style="text-align: center;">0%</td>
+</tr>
+</tbody>
+</table>
+<div id="fig-ablation" class="plot quarto-float quarto-figure quarto-figure-center anchored" alt="Dot plot of relative output error on a log scale for six variants over five seeds. RTN is around 0.025; full AdaRound and the asymmetric variant without ReLU are around 0.002; the symmetric variant around 0.004; no regularization around 0.0085; fixed β = 2 around 0.013.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ablation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig10_ablation.png" class="lightbox" data-gallery="quarto-lightbox-gallery-12" title="Figure&nbsp;12: Relative output error of the hard-quantized INT4 MLP on held-out inputs (lower is better, log scale). Dots are individual seeds; bars span their mean ± one standard deviation."><img src="figures/fig10_ablation.png" class="plot img-fluid figure-img" alt="Dot plot of relative output error on a log scale for six variants over five seeds. RTN is around 0.025; full AdaRound and the asymmetric variant without ReLU are around 0.002; the symmetric variant around 0.004; no regularization around 0.0085; fixed β = 2 around 0.013."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ablation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;12: Relative output error of the hard-quantized INT4 MLP on held-out inputs (lower is better, log scale). Dots are individual seeds; bars span their mean ± one standard deviation.
+</figcaption>
+</figure>
+</div>
+<p><strong>Adaptive vs.&nbsp;nearest rounding.</strong> With the same scales and the same integer range, changing the rounding direction of 17.4% of the weights reduces the output error of the INT4 network about 12 times, consistently across seeds.</p>
+<p><strong>Regularization.</strong> Without <span class="math inline">\(f_{\mathrm{reg}}\)</span>, nothing forces a decision: 84.8% of the <span class="math inline">\(h(V)\)</span> values are still fractional at the end, so the final threshold at <span class="math inline">\(0.5\)</span> is a step the optimizer never evaluated. This variant still beats RTN, because the reconstruction loss moves some <span class="math inline">\(h\)</span> across <span class="math inline">\(0.5\)</span> in useful directions, but its error is about four times that of the full method.</p>
+<p><strong>Annealing.</strong> A fixed <span class="math inline">\(\beta = 2\)</span> is the worst AdaRound variant. Its gradient is strong everywhere (<a href="#fig-regularizer" class="quarto-xref">Figure&nbsp;9</a>), so as soon as the warm-up ends, every <span class="math inline">\(h\)</span> is pushed to its <em>nearest</em> endpoint before the reconstruction loss can steer it. It changes only 10.1% of the decisions relative to RTN, against 17.4% with annealing.</p>
+<p><strong>Asymmetric reconstruction.</strong> Feeding the second layer the inputs it will actually receive halves the error compared with the symmetric objective, because it compensates for the first layer. <strong>Comparing after the ReLU</strong> makes no measurable difference here (within one standard deviation); in the paper, its gain on ResNet-18 is also small (68.37% → 68.60%, Table 4).</p>
+<p>These measurements come from a small synthetic network, so their magnitudes do not transfer to real models; their directions agree with the paper’s ablations on ResNet-18.</p>
+</section>
+<section id="hands-on-adaround-with-aimet" class="level2" data-toc-label="10. Hands-on with AIMET">
+<h2 data-toc-label="10. Hands-on with AIMET" class="anchored" data-anchor-id="hands-on-adaround-with-aimet">10. Hands-on: AdaRound with AIMET</h2>
+<p>Our function handles one linear layer whose inputs we already have. A real network needs more: collecting every layer’s inputs in both the FP32 and the partially quantized network, handling convolutions, folding batch normalization into the weights, matching the quantizer settings to the target hardware, and exporting the result. <strong>AIMET</strong> (AI Model Efficiency Toolkit, from Qualcomm, where AdaRound was developed) does all of this <span class="citation" data-cites="aimet">(<a href="#ref-aimet" role="doc-biblioref">Qualcomm Innovation Center 2026</a>)</span>. Its AdaRound defaults are the choices of Section 6: <span class="math inline">\(\lambda = 0.01\)</span>, <span class="math inline">\(\beta\)</span> from 20 to 2, a 20% warm-up, and asymmetric reconstruction with each layer’s activation.</p>
+<p>The workflow has four steps, shown below for a pretrained ResNet-18 with 4-bit weights and 8-bit activations (API of <code>aimet-torch</code> 2.44):</p>
+<ol type="1">
+<li><strong>Prepare the model</strong> for AIMET and <strong>fold batch normalization</strong> into the convolutions, as in the paper.</li>
+<li><strong>Run AdaRound.</strong> <code>Adaround.apply_adaround</code> optimizes the rounding of every convolutional and linear layer on unlabeled calibration images, writes the result into the weights and saves the weight encodings (scales and offsets) to a JSON file.</li>
+<li><strong>Build a quantization simulation</strong> of the rounded model and <strong>freeze the AdaRound encodings</strong> before calibrating. Otherwise, calibration would recompute the weight scales and lose the learned rounding.</li>
+<li><strong>Calibrate the activations</strong> on the same images; the simulated model can then be evaluated or exported.</li>
+</ol>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aimet_torch.adaround.adaround_weight <span class="im">import</span> Adaround, AdaroundParameters</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aimet_torch.batch_norm_fold <span class="im">import</span> fold_all_batch_norms</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aimet_torch.common.defs <span class="im">import</span> QuantScheme</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aimet_torch.model_preparer <span class="im">import</span> prepare_model</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aimet_torch.quantsim <span class="im">import</span> QuantizationSimModel</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> torchvision.models <span class="im">import</span> ResNet18_Weights, resnet18</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> prepare_model(resnet18(weights<span class="op">=</span>ResNet18_Weights.IMAGENET1K_V1).<span class="bu">eval</span>())</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>fold_all_batch_norms(model, input_shapes<span class="op">=</span>(<span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">224</span>, <span class="dv">224</span>))</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>dummy_input <span class="op">=</span> torch.rand(<span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">224</span>, <span class="dv">224</span>)</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>scheme <span class="op">=</span> QuantScheme.post_training_tf_enhanced</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="co"># calib_loader yields batches of unlabeled, preprocessed images</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>params <span class="op">=</span> AdaroundParameters(data_loader<span class="op">=</span>calib_loader, num_batches<span class="op">=</span><span class="bu">len</span>(calib_loader),</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>                            default_num_iterations<span class="op">=</span><span class="dv">10_000</span>)</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>ada_model <span class="op">=</span> Adaround.apply_adaround(model, dummy_input, params, path<span class="op">=</span><span class="st">"out"</span>,</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>                                    filename_prefix<span class="op">=</span><span class="st">"adaround"</span>, default_param_bw<span class="op">=</span><span class="dv">4</span>,</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>                                    default_quant_scheme<span class="op">=</span>scheme)</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>sim <span class="op">=</span> QuantizationSimModel(ada_model, dummy_input, quant_scheme<span class="op">=</span>scheme,</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>                           default_param_bw<span class="op">=</span><span class="dv">4</span>, default_output_bw<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>sim.set_and_freeze_param_encodings(encoding_path<span class="op">=</span><span class="st">"out/adaround.encodings"</span>)</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> calibrate(sim_model):</span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> torch.no_grad():</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> images <span class="kw">in</span> calib_loader:</span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a>            sim_model(images)</span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a>sim.compute_encodings(calibrate)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Three details matter when using it:</p>
+<ul>
+<li><strong>A fair baseline.</strong> An RTN baseline is the same <code>QuantizationSimModel</code> built on the original model. With the same quantization scheme (<code>post_training_tf_enhanced</code>, a search for the weight range that minimizes quantization noise, in the spirit of Section 2), it uses exactly the same scales as AdaRound, so only the rounding differs.</li>
+<li><strong>Per-channel scales.</strong> Unlike the paper, AIMET’s default configuration gives each output channel its own scale. This makes RTN much stronger than with one scale per layer, so expect a smaller gap than the paper reports.</li>
+<li><strong>Simulation is not deployment.</strong> <code>QuantizationSimModel</code> computes in floating point with weights rounded to the values a 4-bit model would use. It measures accuracy, not size or speed. Real memory savings and speedups come from exporting the model and its encodings (<code>sim.export</code>) to a runtime with low-bit integer kernels.</li>
+</ul>
+</section>
+<section id="what-the-original-paper-demonstrated" class="level2" data-toc-label="11. Results of the paper">
+<h2 data-toc-label="11. Results of the paper" class="anchored" data-anchor-id="what-the-original-paper-demonstrated">11. What the original paper demonstrated</h2>
+<p>The numbers below are <strong>published results</strong> from <span class="citation" data-cites="nagel2020">Nagel et al. (<a href="#ref-nagel2020" role="doc-biblioref">2020</a>)</span>, not results of this article. They are ImageNet top-1 accuracies (%), with 4-bit weights and one scale per layer, activations in FP32 unless stated otherwise, and AdaRound results given as mean ± standard deviation over 5 seeds.</p>
+<p><strong>AdaRound recovers most of the FP32 accuracy</strong> (Table 7, with 2,048 unlabeled images):</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Model</th>
+<th style="text-align: center;">FP32</th>
+<th style="text-align: center;">Nearest, W4A32</th>
+<th style="text-align: center;">AdaRound, W4A32</th>
+<th style="text-align: center;">AdaRound, W4A8</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ResNet-18</td>
+<td style="text-align: center;">69.68</td>
+<td style="text-align: center;">23.99</td>
+<td style="text-align: center;">68.71 ± 0.06</td>
+<td style="text-align: center;">68.55 ± 0.01</td>
+</tr>
+<tr class="even">
+<td>ResNet-50</td>
+<td style="text-align: center;">76.07</td>
+<td style="text-align: center;">35.60</td>
+<td style="text-align: center;">75.23 ± 0.04</td>
+<td style="text-align: center;">75.01 ± 0.05</td>
+</tr>
+</tbody>
+</table>
+<p>The same table shows similarly large recoveries for InceptionV3 (1.67 → 75.76) and MobileNetV2 (8.09 → 69.78, with cross-layer equalization as preprocessing), and Table 9 extends the method to semantic segmentation with DeepLabV3+.</p>
+<p><strong>Each component contributes</strong> (ResNet-18, Tables 2 to 6):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Experiment</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Local MSE vs.&nbsp;task-loss Hessian objective, first layer only (Table 2)</td>
+<td>69.39 ± 0.04 vs.&nbsp;68.62 ± 0.17</td>
+</tr>
+<tr class="even">
+<td>Layer-wise → asymmetric → asymmetric + ReLU reconstruction (Table 4)</td>
+<td>66.56 → 68.37 → 68.60</td>
+</tr>
+<tr class="odd">
+<td>Straight-through estimator on the same objective, without <span class="math inline">\(f_{\mathrm{reg}}\)</span> (Table 5)</td>
+<td>66.63 ± 0.06 vs.&nbsp;68.60 ± 0.09 for AdaRound</td>
+</tr>
+<tr class="even">
+<td>Scale from Min-Max / weight MSE / output MSE, nearest rounding (Table 6)</td>
+<td>0.23 / 23.99 / 42.89</td>
+</tr>
+<tr class="odd">
+<td>The same three scales with AdaRound (Table 6)</td>
+<td>61.96 / 68.60 / 68.62</td>
+</tr>
+</tbody>
+</table>
+<p>Asymmetric reconstruction is the largest gain after the relaxation itself, and the ReLU adds a little more, consistent with our ablation. The scale matters for both methods: on a poor Min-Max grid, AdaRound loses more than 6 points, while it barely depends on which MSE-based grid is used. AdaRound optimizes the rounding <em>given</em> a grid; it does not fix a bad one.</p>
+<p><strong>Calibration data</strong> (Section 5.1 and Figure 4 of the paper). With only 256 images, AdaRound is within 2% of FP32 accuracy, and images from other datasets (Pascal VOC, MS COCO) cost less than 0.2% on average. The method needs representative inputs, but neither labels nor exactly the training distribution.</p>
+</section>
+<section id="conclusion" class="level2">
+<h2 class="anchored" data-anchor-id="conclusion">12. Conclusion</h2>
+<p>Ordinary PTQ rounds each weight to its nearest grid point. AdaRound starts from the fact that weights act <strong>together</strong>: their rounding errors interact through correlated inputs, so the rounding decisions should be chosen jointly, to preserve each layer’s <em>outputs</em>. A second-order view of the task loss justifies this objective, a rectified-sigmoid relaxation makes it differentiable, and an annealed regularizer turns the relaxed solution back into binary decisions.</p>
+<p><strong>Strengths.</strong> The rounding is <em>data-aware</em>, driven by each layer’s input statistics. It needs <em>no labels</em>: a few hundred to a few thousand unlabeled samples are enough. There is <em>no end-to-end retraining</em> and <em>no explicit Hessian</em>. And there is <em>no inference overhead</em>: <span class="math inline">\(V\)</span> is discarded, and the result is an ordinary quantized model.</p>
+<p><strong>Limitations.</strong> The <em>scale is fixed</em>: only the two nearest grid points are considered, so the scale must be chosen well beforehand. The optimization is <em>local</em>, one layer at a time with a reconstruction proxy instead of the task loss; asymmetric reconstruction compensates for earlier layers, but not for later ones, and follow-up work such as BRECQ <span class="citation" data-cites="li2021brecq">(<a href="#ref-li2021brecq" role="doc-biblioref">Li et al. 2021</a>)</span> reconstructs whole blocks instead. Calibration <em>costs more</em> than RTN, with thousands of iterations per layer, though far less than QAT. And the relaxation has <em>no global guarantee</em>: it can end in a local minimum.</p>
+<section id="cheat-sheet" class="level3">
+<h3 class="anchored" data-anchor-id="cheat-sheet">Cheat sheet</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>Formula</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Scale selection (fixed)</td>
+<td><span class="math inline">\(s^* = \arg\min_{s&gt;0} \lVert W - s\,\operatorname{clip}(\operatorname{round}(W/s), q_{\min}, q_{\max})\rVert_F^2\)</span></td>
+</tr>
+<tr class="even">
+<td>Initialization</td>
+<td><span class="math inline">\(r = W/s - \lfloor W/s\rfloor, \quad V_{\mathrm{init}} = \log\frac{r + 0.1}{1.1 - r}\)</span></td>
+</tr>
+<tr class="odd">
+<td>Rectified sigmoid</td>
+<td><span class="math inline">\(h(V) = \operatorname{clip}(1.2\,\sigma(V) - 0.1,\, 0,\, 1)\)</span></td>
+</tr>
+<tr class="even">
+<td>Soft quantization</td>
+<td><span class="math inline">\(\tilde W(V) = s\,\operatorname{clip}(\lfloor W/s\rfloor + h(V),\, q_{\min},\, q_{\max})\)</span></td>
+</tr>
+<tr class="odd">
+<td>Reconstruction loss</td>
+<td><span class="math inline">\(\lVert Wx - \tilde W(V)\,x\rVert_F^2\)</span></td>
+</tr>
+<tr class="even">
+<td>Rounding regularization</td>
+<td><span class="math inline">\(f_{\mathrm{reg}}(V) = \sum_{i,j} 1 - \lvert 2h(V_{ij}) - 1\rvert^{\beta}\)</span>, with <span class="math inline">\(\beta\)</span> annealed from 20 to 2</td>
+</tr>
+<tr class="odd">
+<td>Asymmetric objective</td>
+<td><span class="math inline">\(\lVert f_a(Wx) - f_a(\tilde W(V)\,\hat x)\rVert_F^2 + \lambda\, f_{\mathrm{reg}}(V)\)</span></td>
+</tr>
+<tr class="even">
+<td>Hard quantization</td>
+<td><span class="math inline">\(Q = \operatorname{clip}(\lfloor W/s\rfloor + \mathbb{1}[h(V) \ge 0.5],\, q_{\min},\, q_{\max}), \quad \hat W = sQ\)</span></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-li2021brecq" class="csl-entry" role="listitem">
+Li, Yuhang, Ruihao Gong, Xu Tan, et al. 2021. <span>“<span>BRECQ</span>: Pushing the Limit of Post-Training Quantization by Block Reconstruction.”</span> <em>International Conference on Learning Representations (<span>ICLR</span>)</em>. <a href="https://arxiv.org/abs/2102.05426">https://arxiv.org/abs/2102.05426</a>.
+</div>
+<div id="ref-nagel2020" class="csl-entry" role="listitem">
+Nagel, Markus, Rana Ali Amjad, Mart van Baalen, Christos Louizos, and Tijmen Blankevoort. 2020. <span>“Up or down? <span>Adaptive</span> Rounding for Post-Training Quantization.”</span> <em>Proceedings of the 37th International Conference on Machine Learning (<span>ICML</span>)</em>. <a href="https://arxiv.org/abs/2004.10568">https://arxiv.org/abs/2004.10568</a>.
+</div>
+<div id="ref-aimet" class="csl-entry" role="listitem">
+Qualcomm Innovation Center. 2026. <em><span>AIMET</span>: <span>AI</span> Model Efficiency Toolkit</em>. <a href="https://github.com/quic/aimet">https://github.com/quic/aimet</a>.
+</div>
+</div>
+<div class="changelog">
+<p>Changelog</p>
+<ul>
+<li><span class="date">2026-12-01</span> First version.</li>
+</ul>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+
+// Table of contents: short labels and full-title tooltips.
+
+// A heading written as  ## A long title {toc-label="Short"}  shows "Short" in the TOC.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  document.querySelectorAll("#TOC a.nav-link").forEach((link) => {
+
+    const id = decodeURIComponent((link.getAttribute("href") || "").replace(/^#/, ""));
+
+    const target = id ? document.getElementById(id) : null;
+
+    const label = target?.dataset.tocLabel || target?.querySelector("h1, h2, h3, h4")?.dataset.tocLabel;
+
+    link.title = link.textContent.trim();
+
+    if (label) link.textContent = label;
+
+  });
+
+});
+
+</script>
+
+<script>
+
+// Wide tables scroll sideways inside their own box instead of widening the whole page on phones.
+
+// Tables already inside a scrolling container (.pg-table, .a1-table) are left alone.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  const boxes = [];
+
+  document.querySelectorAll("main.content table").forEach((table) => {
+
+    const parent = table.parentElement;
+
+    if (["auto", "scroll"].includes(getComputedStyle(parent).overflowX)) return;
+
+    const box = document.createElement("div");
+
+    box.className = "table-scroll";
+
+    box.dataset.label = table.querySelector("caption")?.textContent.trim() || "Table";
+
+    parent.insertBefore(box, table);
+
+    box.append(table);
+
+    boxes.push(box);
+
+  });
+
+  if (!boxes.length) return;
+
+  // A box joins the tab order only while it actually scrolls, so keyboard users can scroll it.
+
+  const update = () => boxes.forEach((box) => {
+
+    if (box.scrollWidth > box.clientWidth + 1) {
+
+      box.tabIndex = 0;
+
+      box.setAttribute("role", "region");
+
+      box.setAttribute("aria-label", box.dataset.label + " (scrolls sideways)");
+
+    } else {
+
+      box.removeAttribute("tabindex");
+
+      box.removeAttribute("role");
+
+      box.removeAttribute("aria-label");
+
+    }
+
+  });
+
+  update();
+
+  // Widths change with the window and when MathJax typesets the formulas inside a table.
+
+  const observer = new ResizeObserver(update);
+
+  boxes.forEach((box) => { observer.observe(box); observer.observe(box.firstElementChild); });
+
+});
+
+</script>
+
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const a = window.document.createElement('a');
+      a.classList.add('top-right');
+      a.classList.add('quarto-color-scheme-toggle');
+      a.href = "";
+      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      a.appendChild(i);
+      window.document.body.appendChild(a);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/desire-del\.github\.io\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>© 2026 Désiré Soussou</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/desire-del">
+      <i class="bi bi-github" role="img" aria-label="GitHub">
+</i> 
+    </a>
+  </li>  
+    <li class="nav-item compact">
+    <a class="nav-link" href="https://www.linkedin.com/in/desiresoussou">
+      <i class="bi bi-linkedin" role="img" aria-label="LinkedIn">
+</i> 
+    </a>
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://huggingface.co/autodidacte228">
+<p>Hugging Face</p>
+</a>
+  </li>  
+    <li class="nav-item compact">
+    <a class="nav-link" href="../../index.xml">
+      <i class="bi bi-rss" role="img" aria-label="RSS feed">
+</i> 
+    </a>
+  </li>  
+</ul>
+    </div>
+  </div>
+</footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+</body></html>

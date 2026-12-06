@@ -2,11 +2,19 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://desire-del.github.io/writing.html</loc>
-    <lastmod>2026-10-25T14:33:54.458Z</lastmod>
+    <lastmod>2026-12-06T07:14:28.062Z</lastmod>
   </url>
   <url>
-    <loc>https://desire-del.github.io/projects.html</loc>
-    <lastmod>2026-10-25T14:33:54.453Z</lastmod>
+    <loc>https://desire-del.github.io/projects/cs336-assignment-1/index.html</loc>
+    <lastmod>2026-12-06T07:14:28.054Z</lastmod>
+  </url>
+  <url>
+    <loc>https://desire-del.github.io/posts/instruction-fine-tuning/index.html</loc>
+    <lastmod>2026-12-06T07:14:28.047Z</lastmod>
+  </url>
+  <url>
+    <loc>https://desire-del.github.io/posts/adaround-quantization/index.html</loc>
+    <lastmod>2026-12-06T07:14:28.022Z</lastmod>
   </url>
   <url>
     <loc>https://desire-del.github.io/about.html</loc>
@@ -14,10 +22,18 @@
   </url>
   <url>
     <loc>https://desire-del.github.io/index.html</loc>
-    <lastmod>2026-10-25T14:37:23.829Z</lastmod>
+    <lastmod>2026-12-06T07:14:27.991Z</lastmod>
+  </url>
+  <url>
+    <loc>https://desire-del.github.io/posts/from-policy-gradients-to-ppo/index.html</loc>
+    <lastmod>2026-12-06T07:14:28.035Z</lastmod>
+  </url>
+  <url>
+    <loc>https://desire-del.github.io/projects.html</loc>
+    <lastmod>2026-12-06T07:14:28.048Z</lastmod>
   </url>
   <url>
     <loc>https://desire-del.github.io/topics.html</loc>
-    <lastmod>2026-10-25T14:33:54.457Z</lastmod>
+    <lastmod>2026-12-06T07:14:28.060Z</lastmod>
   </url>
 </urlset>
