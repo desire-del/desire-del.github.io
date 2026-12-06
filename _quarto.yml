@@ -7,6 +7,7 @@ project:
     - '!posts/scientific-test/'
   resources:
     - assets/soussou.svg
+    - assets/social-card.png
     - '!posts/welcome/**'
     - '!posts/post-with-code/**'
     - '!posts/scientific-test/**'
@@ -17,6 +18,12 @@ website:
   site-url: https://desire-del.github.io/
   title: "soussou."
   favicon: assets/soussou.svg
+  # Link previews on LinkedIn, X and chat apps. Articles set their own card with  image: social-card.png
+  # (node tools/social-cards.mjs makes them); every other page uses the site card below.
+  open-graph: true
+  twitter-card: true
+  image: assets/social-card.png
+  image-alt: "soussou.: Ideas, experiments, and things I'm learning."
   navbar:
     logo: assets/soussou.svg
     logo-alt: "soussou. home"
@@ -31,18 +38,16 @@ website:
         href: about.qmd
   page-footer:
     left: "© 2026 Désiré Soussou"
+    # Text links: Bootstrap Icons has no Hugging Face icon, and a mix of icons and text looks uneven.
     right:
-      - icon: github
+      - text: GitHub
         href: https://github.com/desire-del
-        aria-label: GitHub
-      - icon: linkedin
+      - text: LinkedIn
         href: https://www.linkedin.com/in/desiresoussou
-        aria-label: LinkedIn
       - text: Hugging Face
         href: https://huggingface.co/autodidacte228
-      - icon: rss
+      - text: RSS
         href: index.xml
-        aria-label: RSS feed
 format:
   html:
     theme:
@@ -52,6 +57,7 @@ format:
     include-after-body:
       - assets/toc-labels.html
       - assets/table-scroll.html
+      - assets/read-next.html
 
 
 

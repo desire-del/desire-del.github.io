@@ -1,0 +1,58 @@
+<script>
+// End of an article: the newer and older articles, the archive and the RSS feed.
+// The order, titles and descriptions come from the Writing page, which lists every published
+// article newest first, so nothing has to be kept up to date by hand.
+document.addEventListener("DOMContentLoaded", async () => {
+  const main = document.querySelector("main.content");
+  if (!main || !document.body.classList.contains("journal-post") || !location.pathname.includes("/posts/")) return;
+  const root = new URL(document.querySelector('meta[name="quarto:offset"]')?.content || "../../", location.href);
+  const page = (path) => new URL(path, root).href;
+  const clean = (url) => new URL(url, location.href).pathname.replace(/index\.html$/, "");
+
+  const nav = document.createElement("nav");
+  nav.className = "read-next";
+  nav.setAttribute("aria-label", "More articles");
+  const follow = document.createElement("p");
+  follow.className = "read-next-follow";
+  const archive = Object.assign(document.createElement("a"), { href: page("writing.html"), textContent: "All articles" });
+  const feed = Object.assign(document.createElement("a"), { href: page("index.xml"), textContent: "RSS" });
+  follow.append(archive, " · New articles by ", feed, ".");
+
+  try {
+    const response = await fetch(page("writing.html"));
+    if (response.ok) {
+      const writing = new DOMParser().parseFromString(await response.text(), "text/html");
+      const posts = [...writing.querySelectorAll(".article-preview")].map((row) => {
+        const link = row.querySelector(".listing-title a");
+        return link && {
+          href: new URL(link.getAttribute("href"), page("writing.html")).href,
+          title: link.textContent.trim(),
+          description: row.querySelector(".listing-description")?.textContent.trim() || "",
+        };
+      }).filter(Boolean);
+      const here = posts.findIndex((post) => clean(post.href) === clean(location.href));
+      if (here !== -1) {
+        const links = document.createElement("div");
+        links.className = "read-next-links";
+        [[posts[here - 1], "Newer", "newer"], [posts[here + 1], "Older", "older"]].forEach(([post, label, kind]) => {
+          if (!post) return;
+          const card = Object.assign(document.createElement("a"), { href: post.href, className: "read-next-card " + kind });
+          const parts = [["read-next-dir", label], ["read-next-title", post.title], ["read-next-desc", post.description]];
+          parts.forEach(([className, text]) => {
+            if (text) card.append(Object.assign(document.createElement("span"), { className, textContent: text }));
+          });
+          links.append(card);
+        });
+        if (links.children.length) {
+          const heading = Object.assign(document.createElement("p"), { className: "read-next-label", textContent: "Keep reading" });
+          nav.append(heading, links);
+        }
+      }
+    }
+  } catch (error) {
+    // Offline or blocked: the archive and RSS links below still work.
+  }
+  nav.append(follow);
+  main.append(nav);
+});
+</script>

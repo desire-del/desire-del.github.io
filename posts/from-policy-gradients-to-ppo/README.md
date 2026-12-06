@@ -2,6 +2,8 @@
 
 The article source is `index.qmd`. All browser demos are local ES modules without dependencies or backend requests. Serve the rendered site over HTTP (ES modules are not intended for `file://` previews).
 
+`social-card.png` is the link-preview card for LinkedIn and X, made from the title and categories by `node tools/social-cards.mjs policy-gradients` (run from the blog root). Regenerate it instead of editing it.
+
 ## Render
 
 From the blog root, using Quarto 1.10.19:

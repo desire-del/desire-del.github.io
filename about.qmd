@@ -24,4 +24,10 @@ Much of my work revolves around artificial intelligence, but my interests aren't
 
 This blog is my space to share what I learn, document my experiments, and write about ideas I find worth exploring.
 
-## Elsewhere
+## Now
+
+I'm building a small language model from scratch for Stanford's CS336 course and writing it up part by part on its [project page](projects/cs336-assignment-1/index.qmd). On the blog, I've been working through post-training and model compression: policy gradients and PPO, instruction fine-tuning, and AdaRound quantization.
+
+## Contact
+
+The easiest way to reach me is a message on [LinkedIn](https://www.linkedin.com/in/desiresoussou). To follow new articles, subscribe to the [RSS feed](index.xml).

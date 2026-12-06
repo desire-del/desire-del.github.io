@@ -1,6 +1,9 @@
 ---
 title: "Ideas, experiments, and *things I'm learning*."
-description: "I write about concepts I'm exploring, systems I'm building, and questions I find interesting. Much of my work revolves around artificial intelligence, mathematics, and computing, but my curiosity extends beyond any single field."
+description: "I explain machine learning methods from scratch. Each article follows one small problem from start to finish: the derivation step by step, an experiment to test it, and code you can run."
+# Without this, the link preview would use the first image on the page: the byline portrait.
+image: assets/social-card.png
+image-alt: "soussou.: Ideas, experiments, and things I'm learning."
 listing:
   # Mark one published article featured: true. Never promote fixtures or demos.
   - id: featured
@@ -112,7 +115,7 @@ New articles will appear here as they are published. [Browse the writing archive
 <script>
 // Quarto owns article selection and RSS. Turn its category labels into topic links.
 document.addEventListener("DOMContentLoaded", () => {
-  const labels = new Set();
+  const counts = new Map();
   const demoPaths = ["/posts/welcome/index.html", "/posts/post-with-code/index.html"];
   // List.js detaches rows on other pages; its items retain the complete collection.
   const feed = window["quarto-listings"]?.["listing-feed"];
@@ -121,18 +124,27 @@ document.addEventListener("DOMContentLoaded", () => {
   posts.forEach(post => {
     const href = post.querySelector(".listing-title a")?.href;
     if (!href || demoPaths.some(path => new URL(href).pathname.endsWith(path))) return;
-    post.querySelectorAll(".listing-category").forEach(tag => labels.add(tag.textContent.trim()));
+    post.querySelectorAll(".listing-category").forEach(tag => {
+      const label = tag.textContent.trim();
+      if (label) counts.set(label, (counts.get(label) || 0) + 1);
+    });
   });
-  const topicLink = label => {
+  const topicLink = (label, count) => {
     const link = document.createElement("a");
     // Quarto decodes once in parseHash and again when activating the category.
     link.href = "topics.html#category=" + encodeURIComponent(encodeURIComponent(label));
     link.textContent = label;
+    const number = document.createElement("span");
+    number.className = "topic-count";
+    number.textContent = count;
+    link.append(" ", number);
+    link.setAttribute("aria-label", label + ", " + count + (count === 1 ? " article" : " articles"));
     return link;
   };
   const topics = document.querySelector("#home-topic-links");
-  [...labels].filter(Boolean).sort((a, b) => a.localeCompare(b)).slice(0, 8)
-    .forEach(label => topics.append(topicLink(label)));
+  // Most-covered topics first, then alphabetical.
+  [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8)
+    .forEach(([label, count]) => topics.append(topicLink(label, count)));
 });
 </script>
 ```

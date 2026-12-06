@@ -5,7 +5,10 @@ description: "Build AdaRound from one two-weight neuron: uniform quantization, w
 author: "SOUSSOU Koffi Désiré"
 date: 2026-12-01
 draft: false
+featured: true   # the one article in the home page's Featured slot
 categories: [Quantization, Model compression, PyTorch]
+image: social-card.png   # link-preview card, made by tools/social-cards.mjs
+image-alt: "soussou. title card: Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch"
 toc: true
 toc-depth: 2
 bibliography: references.bib
@@ -500,7 +503,7 @@ Ordinary PTQ rounds each weight to its nearest grid point. AdaRound starts from 
 ### Cheat sheet
 
 | Step | Formula |
-|---|---|
+|------|------------------|
 | Scale selection (fixed) | $s^* = \arg\min_{s>0} \lVert W - s\,\operatorname{clip}(\operatorname{round}(W/s), q_{\min}, q_{\max})\rVert_F^2$ |
 | Initialization | $r = W/s - \lfloor W/s\rfloor, \quad V_{\mathrm{init}} = \log\frac{r + 0.1}{1.1 - r}$ |
 | Rectified sigmoid | $h(V) = \operatorname{clip}(1.2\,\sigma(V) - 0.1,\, 0,\, 1)$ |
@@ -519,4 +522,5 @@ Ordinary PTQ rounds each weight to its nearest grid point. AdaRound starts from 
 Changelog
 
 - [2026-12-01]{.date} First version.
+- [2026-12-06]{.date} The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. Each cheat-sheet formula fits on one line. The article ends with links to the other articles and the RSS feed.
 :::

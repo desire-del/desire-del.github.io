@@ -1,5 +1,5 @@
 <script>
-// Table of contents: short labels and full-title tooltips.
+// Table of contents: short labels, full-title tooltips, and a folding copy for narrow screens.
 // A heading written as  ## A long title {toc-label="Short"}  shows "Short" in the TOC.
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("#TOC a.nav-link").forEach((link) => {
@@ -9,5 +9,30 @@ document.addEventListener("DOMContentLoaded", () => {
     link.title = link.textContent.trim();
     if (label) link.textContent = label;
   });
+
+  // Quarto hides the margin rail below 992px. Under the title, a "Contents" box lists the
+  // top-level sections instead (and their sub-sections when there are fewer than three);
+  // styles.css shows it on narrow screens only.
+  const header = document.querySelector("main.content #title-block-header");
+  const top = document.querySelectorAll("#TOC > ul > li > a.nav-link");
+  const sections = top.length >= 3 ? top : document.querySelectorAll("#TOC a.nav-link");
+  if (!header || sections.length < 3) return;
+  const box = document.createElement("details");
+  box.className = "toc-mobile";
+  const summary = document.createElement("summary");
+  summary.textContent = "Contents";
+  const list = document.createElement("ol");
+  sections.forEach((section) => {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = section.getAttribute("href");
+    link.textContent = section.textContent.trim();
+    link.addEventListener("click", () => { box.open = false; });
+    if (section.closest("ul ul")) item.className = "toc-sub";
+    item.append(link);
+    list.append(item);
+  });
+  box.append(summary, list);
+  header.after(box);
 });
 </script>

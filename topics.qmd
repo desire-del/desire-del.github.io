@@ -14,9 +14,9 @@ listing:
   template: article-preview.ejs
   fields: [title, description, date, reading-time, categories]
   date-format: "MMM D, YYYY"
-  categories: unnumbered
+  categories: numbered
   sort-ui: false
-  filter-ui: true
+  filter-ui: false   # with only a few articles a search box is noise; set back to true when the archive grows
 page-layout: article
 title-block-banner: false
 body-classes: "editorial-page topics-page"
@@ -47,6 +47,10 @@ document.addEventListener("DOMContentLoaded", () => {
   target.hidden = false;
   sidebar.hidden = true;
   const controls = categories.querySelectorAll(".category");
+  // Article counts read "3", like the topic links on the home page, not Quarto's "(3)".
+  categories.querySelectorAll(".quarto-category-count").forEach(count => {
+    count.textContent = count.textContent.replace(/[()]/g, "");
+  });
   const updateSelection = () => {
     // Only an explicitly selected topic is marked; with no selection every article is listed.
     const active = categories.querySelector('.category.active:not([data-category=""])');
