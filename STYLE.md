@@ -41,7 +41,7 @@ This guide is for anyone, human or AI agent, who writes, reviews or illustrates 
 
 - A conclusion that retraces the path in one paragraph — not a repetition of the introduction.
 - For a method: **Strengths** and **Limitations** paragraphs, then optionally a cheat-sheet table of the key formulas or a summary table.
-- For a series, a pointer to the next part. An author card, then links to the newer and older articles, the archive and the RSS feed are added to the end of every article automatically (`assets/read-next.html`; project pages get the author card only).
+- For a series, a pointer to the next part. An author card, then links to the newer and older articles, the archive and the RSS feed are added to the end of every article automatically (`assets/read-next.html`; project pages get the author card only). A thin accent line at the top of the window shows how far the reader is through an article or project page (`assets/reading-aids.html`).
 - Then `## References {.unnumbered}` with `::: {#refs}`, `## Image credits {.unnumbered}` when external images are used, and the changelog (§11).
 
 **Length:** 2,000 to 10,000 words of prose, not counting code and equations. Long is fine when every section earns its place.
@@ -78,6 +78,7 @@ This guide is for anyone, human or AI agent, who writes, reviews or illustrates 
 - **External images:** only under a compatible license, credited in the caption and in "Image credits", and recorded in the post's attribution file.
 - **Interactive demos:** dependency-free ES modules in `demos/`, covered by Node tests.
 - Every figure has an id (`#fig-…`), a caption that states the takeaway in full sentences, and a detailed `fig-alt` describing what is shown (axes, values, labels). Refer to it in the text with `@fig-…`.
+- **Figure frame:** every figure (`![Caption](…){#fig-…}`, or a `::: {#fig-…}` block) is shown on a white card with a thin border, the caption under it, opening with a small accent label such as "FIGURE 2" in place of "Figure 2:". `styles.css` and `assets/reading-aids.html` do this for every article and project page; the article adds nothing. Figures an article builds in HTML (the PPO charts) keep the article's own style.
 - **Palette:** reduced. Warm paper background `#f7f5f0`, deep ink `#24221f`, one blue accent `#2a56a0`. Every figure must read well in both light and dark mode.
 - **Link-preview cards:** every published article and project page has a 1200×630 title card, `social-card.png` in its folder, made from its title and categories by `node tools/social-cards.mjs <slug>`. Run it again when the title or categories change. The front matter points to it (§9); other pages use the site card `assets/social-card.png`.
 - **Key figure:** the featured article shows one of its own figures above its title on the home page (`key-figure:` in the front matter, §9): the figure that states the article's idea best, drawn on white like every figure. Pick one that still reads at 700 pixels wide.
@@ -126,7 +127,8 @@ execute:
 - **Slug:** lowercase, hyphenated, naming the topic: `from-policy-gradients-to-ppo`, `adaround-quantization`.
 - **Featured:** `featured: true` on exactly one published article; it fills the home page's Featured slot (currently the AdaRound article). Give that article a `key-figure:`.
 - **Series:** the home page groups articles and project parts into reading paths: Post-training, Model compression, A language model from scratch. They are defined under `template-params` of the `series` listing in `index.qmd`, each with a one-line intro and an optional `next:` that names the coming part. An article joins one with `series:` and `series-part:`; a project page can add a short `series-title:` ("Part 1 · The tokenizer"). Start the article with the series marker of §3 ("*Post-training, part 1.*") and update `next:` when you publish the part it announced.
-- **Navigation:** the menu is Writing, Projects, About. The Topics page stays reachable from the tags, the Writing page and the home page's Series heading.
+- **Navigation:** the menu is Writing, Projects, About. The Topics page stays reachable from the tags, the Writing page and the home page's Series heading. The tags under an article's title open the Topics page filtered to that tag (`assets/reading-aids.html`): left to Quarto, they would often open the home page filtered, where the featured article and the Series disappear. A project page's tags are plain text, since Topics lists articles only.
+- **Missing pages:** `404.qmd` becomes `404.html`, which GitHub Pages shows for any address that does not exist. It points to Writing, Series, Projects and About; keep it in step with the menu.
 - **Project pages** also set `status:` (for example "In progress · Part 1 of 4 done") and `code:` (the repository URL), shown in the Projects listing. Keep `status` in step with the status list on the page.
 - Add `date-modified` when revising a published article.
 

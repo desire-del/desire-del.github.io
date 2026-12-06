@@ -270,6 +270,8 @@ div.quarto-about-jolla > :not(.about-image, #title-block-header) { grid-column: 
 .journal-post main.content div.sourceCode, .journal-post main.content pre.sourceCode { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .journal-post main.content pre.sourceCode { padding: .9rem 1.05rem; line-height: 1.55; font-size: .84rem; }
 .journal-post .quarto-float-caption, .journal-post figcaption { font-size: .88rem; line-height: 1.5; color: var(--ink-soft); }
+/* "Figure 2" / "Table 1" at the start of a caption (assets/reading-aids.html sets it apart). */
+.journal-post .float-label { font-family: var(--mono); font-size: .72rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
 .journal-post .callout { border-radius: 10px; font-size: 1rem; }
 /* The author's portrait beside the byline, as on the home page. profile.jpg sits next to this stylesheet. */
 .journal-post #title-block-header .quarto-title-meta { align-items: center; }
@@ -366,6 +368,15 @@ main.content pre code span:is(.al, .er) { color: var(--code-err); }
 .journal-post .algo-comment { color: var(--muted); font-size: .86em; font-style: italic; margin-left: .5rem; }
 .journal-post .algo-comment::before { content: '\25B7  '; font-style: normal; }
 
+/* ---------- Figures: a white card on the paper, the caption under it ----------
+   Figures are drawn on white. On the warm page a bare white rectangle has hard edges, so the image
+   sits in a card, like the featured article's figure on the home page. In dark mode the card takes
+   the charcoal of an inverted figure (.plot, .excalidraw, below), so card and figure blend. */
+.journal-post main.content .quarto-figure figure > div:has(> img, > a > img) { padding: 1rem 1.1rem; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.journal-post main.content .quarto-figure figure > div :is(img, a) { display: block; margin-inline: auto; }
+.journal-post main.content .quarto-figure .quarto-float-caption { margin-top: .75rem; padding-inline: .2rem; }
+body.quarto-dark.journal-post main.content .quarto-figure figure > div:has(> img, > a > img) { background: #141414; }
+
 /* ---------- Figures in dark mode ----------
    Diagrams and data figures are drawn once, on white. Dark mode inverts them with Excalidraw's own
    dark-theme filter, which turns white into the page's charcoal and keeps every hue:
@@ -383,6 +394,21 @@ body.quarto-dark main.content .quarto-figure img:is([src$=".png"], [src$=".jpg"]
 .journal-post .changelog ul { list-style: none; padding-left: 0; margin: 0; }
 .journal-post .changelog li { margin: .3rem 0; padding-left: 0; }
 .journal-post .changelog time, .journal-post .changelog .date { font-family: var(--mono); font-size: .8rem; color: var(--muted); margin-right: .6rem; }
+
+/* ---------- Reading progress (articles and project pages, built by assets/reading-aids.html) ----------
+   A 3px accent line across the top of the window, above the navbar, that fills as the page is read. */
+.reading-progress { position: fixed; top: 0; left: 0; right: 0; z-index: 1040; height: 3px; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; pointer-events: none; }
+@media print { .reading-progress { display: none; } }
+
+/* ---------- 404 page (404.qmd) ---------- */
+.not-found-links ul { list-style: none; margin: 2.25rem 0 0; padding: 0; border-top: 1px solid var(--line); }
+.not-found-links li { position: relative; margin: 0; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.not-found-links a { display: block; font-family: var(--serif); font-size: 1.35rem; line-height: 1.25; letter-spacing: -.01em; color: var(--ink-strong); text-decoration: none; }
+.not-found-links a::after { content: ''; position: absolute; inset: 0; }   /* the whole row is clickable */
+.not-found-links a::before { content: '\2192'; float: right; font-family: var(--sans); font-size: 1.1rem; color: var(--accent); transition: transform .15s ease; }
+.not-found-links li:hover a::before { transform: translateX(.25rem); }
+.not-found-links li:hover a { color: var(--accent); }
+.not-found-links .not-found-desc { display: block; margin-top: .2rem; font-size: .92rem; color: var(--ink-soft); }
 
 /* ---------- Author card (end of every article and project page, built by assets/read-next.html) ---------- */
 .author-card { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); column-gap: 1.1rem; margin-top: 3.5rem; padding: 1.25rem 1.4rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-family: var(--sans); }
@@ -424,6 +450,7 @@ body.quarto-dark main.content .quarto-figure img:is([src$=".png"], [src$=".jpg"]
   .article-preview .preview-top > * + *::before { content: '·'; margin-right: .6rem; }
   .article-preview.has-figure .preview-top { grid-row: auto; }
   .article-preview .listing-figure { padding: .6rem .7rem; margin-bottom: 1.1rem; }
+  .journal-post main.content .quarto-figure figure > div:has(> img, > a > img) { padding: .6rem .65rem; border-radius: 10px; }
   .series-row { grid-template-columns: minmax(0, 1fr); row-gap: .9rem; }
   .journal-post main.content :is(.roadmap, .pg-roadmap) ol { grid-template-columns: minmax(0, 1fr); }
   .author-card { grid-template-columns: 3rem minmax(0, 1fr); padding: 1.1rem 1.15rem; }

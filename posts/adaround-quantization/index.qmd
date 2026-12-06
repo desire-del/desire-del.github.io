@@ -527,4 +527,5 @@ Changelog
 
 - [2026-12-01]{.date} First version.
 - [2026-12-06]{.date} The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. Each cheat-sheet formula fits on one line. The article ends with links to the other articles and the RSS feed. The byline shows the author's name as on the rest of the site, with a portrait, and a short author card comes before those links.
+- [2026-12-07]{.date} Figures sit on a white card with a thin border, and each caption opens with a "Figure N" label. A thin line at the top of the window shows how far you are through the article. The tags under the title open the Topics page.
 :::
