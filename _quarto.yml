@@ -57,6 +57,7 @@ format:
       - assets/toc-labels.html
       - assets/table-scroll.html
       - assets/read-next.html
+      - assets/reading-aids.html   # reading progress line and "Figure 2" caption labels
 
 
 

@@ -1,0 +1,17 @@
+---
+title: "This page is *not here*."
+description: "The address may be mistyped, or the page may have moved since the link was made."
+# GitHub Pages serves 404.html for any missing address. Quarto makes its links absolute (from site-url),
+# so they work at every depth, and leaves the page out of the sitemap and the search index.
+page-layout: article
+title-block-banner: false
+body-classes: "editorial-page not-found-page"
+search: false
+---
+
+::: {.not-found-links}
+- [Writing](writing.qmd) [Every article, newest first.]{.not-found-desc}
+- [Series](index.qmd#home-series-title) [The reading paths on the home page, from the first part.]{.not-found-desc}
+- [Projects](projects.qmd) [What I am building, and how far along it is.]{.not-found-desc}
+- [About](about.qmd) [Who writes this blog, and how to reach me.]{.not-found-desc}
+:::

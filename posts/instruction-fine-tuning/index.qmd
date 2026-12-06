@@ -263,4 +263,5 @@ Changelog
 - [2026-12-01]{.date} Code blocks now use a monospace font and the site-wide syntax theme, in light and dark modes.
 - [2026-12-01]{.date} The table of contents now stays beside the article while reading, as a minimal rail with one line per section.
 - [2026-12-06]{.date} Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed. The byline shows the author's name as on the rest of the site, with a portrait, and a short author card comes before those links.
+- [2026-12-07]{.date} Figures sit on a white card with a thin border, and each caption opens with a "Figure N" label. A thin line at the top of the window shows how far you are through the article. The tags under the title open the Topics page.
 :::
