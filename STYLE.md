@@ -26,7 +26,7 @@ This guide is for anyone, human or AI agent, who writes, reviews or illustrates 
 
 - A one- or two-sentence hook that states a tension: "A policy gradient is easy to write down. Knowing when to trust it is much harder." / "A language model never sees text."
 - The problem and why it matters, then the running example.
-- A roadmap: a table "Part of the article | What the running example shows", or an arrow sequence "**choose demonstrations → serialize messages → supervise answer tokens → …**".
+- A roadmap: a reading guide (`::: {.roadmap role="navigation" aria-label="Article reading guide"}`: a bold label such as "**The path to PPO**", then a numbered list of links to the parts), a table "Part of the article | What the running example shows", or an arrow sequence "**choose demonstrations → serialize messages → supervise answer tokens → …**".
 - For a series, an italic marker first: "*Post-training, part 1.*", followed by the scope and status of the article (what is illustrative, what was run).
 
 **Body:**
@@ -34,13 +34,14 @@ This guide is for anyone, human or AI agent, who writes, reviews or illustrates 
 - Numbered H2 sections (`## 1. …`) for step-by-step articles; or H2 sections with ids (`{#sec-…}`) and a navigation roadmap for long multi-part articles.
 - H2 headings are imperative verbs or questions: "Derive the policy gradient", "Turn messages into Qwen tokens", "Is rounding to the nearest value always optimal?". The table of contents shows two lines per entry, about 60 characters; add `{toc-label="…"}` to a longer heading.
 - H3 for subsections; H4 only in long articles.
+- A long part can end with a takeaway box: `::: {.takeaway role="note" aria-label="Takeaway"}` holding `[Takeaway]{.takeaway-label}`, then one bold sentence, then a short paragraph. The reading guide and the takeaway are styled by `styles.css` for every article; an article stylesheet only styles what exists in that article alone (demos, charts, HTML figures), never fonts, headings or tags.
 - Symbol-heavy articles get a notation table in a collapsible `<details>` block near the top: "Every symbol is defined where it first appears. The table is a reference to come back to."
 
 **Ending:**
 
 - A conclusion that retraces the path in one paragraph — not a repetition of the introduction.
 - For a method: **Strengths** and **Limitations** paragraphs, then optionally a cheat-sheet table of the key formulas or a summary table.
-- For a series, a pointer to the next part. Links to the newer and older articles, the archive and the RSS feed are added to the end of every article automatically (`assets/read-next.html`).
+- For a series, a pointer to the next part. An author card, then links to the newer and older articles, the archive and the RSS feed are added to the end of every article automatically (`assets/read-next.html`; project pages get the author card only).
 - Then `## References {.unnumbered}` with `::: {#refs}`, `## Image credits {.unnumbered}` when external images are used, and the changelog (§11).
 
 **Length:** 2,000 to 10,000 words of prose, not counting code and equations. Long is fine when every section earns its place.
@@ -79,7 +80,8 @@ This guide is for anyone, human or AI agent, who writes, reviews or illustrates 
 - Every figure has an id (`#fig-…`), a caption that states the takeaway in full sentences, and a detailed `fig-alt` describing what is shown (axes, values, labels). Refer to it in the text with `@fig-…`.
 - **Palette:** reduced. Warm paper background `#f7f5f0`, deep ink `#24221f`, one blue accent `#2a56a0`. Every figure must read well in both light and dark mode.
 - **Link-preview cards:** every published article and project page has a 1200×630 title card, `social-card.png` in its folder, made from its title and categories by `node tools/social-cards.mjs <slug>`. Run it again when the title or categories change. The front matter points to it (§9); other pages use the site card `assets/social-card.png`.
-- **Cover images:** not used. Listings show no image. An AI-generated image, if any, is a conceptual illustration only — never a data figure or an exact diagram. It is credited as AI-generated, and its prompt and model are recorded in the post folder.
+- **Key figure:** the featured article shows one of its own figures above its title on the home page (`key-figure:` in the front matter, §9): the figure that states the article's idea best, drawn on white like every figure. Pick one that still reads at 700 pixels wide.
+- **Cover images:** not used. Apart from the featured article's key figure, listings show no image. An AI-generated image, if any, is a conceptual illustration only — never a data figure or an exact diagram. It is credited as AI-generated, and its prompt and model are recorded in the post folder.
 
 ## 8. Citations and sources
 
@@ -96,12 +98,16 @@ This guide is for anyone, human or AI agent, who writes, reviews or illustrates 
 title: "…"            # Title Case, a promise: "From X to Y", "X, Step by Step with Y", "Beyond X: Understanding Y from Scratch"
 subtitle: "…"         # optional: one sentence giving the article's arc; when set, the article header hides the description
 description: "…"      # 130-200 characters: what the reader will learn ("Derive …, …, and …"); used in listings, search and link previews
-author: "SOUSSOU Koffi Désiré"
+author: "Désiré Soussou"   # the same name as the home page, the footer and the author card
 date: YYYY-MM-DD
 draft: true           # set to false only after review (see §12)
 categories: [ …, … ]  # 2-3, sentence case, reuse existing ones
 image: social-card.png   # link-preview card, made by tools/social-cards.mjs (§7)
 image-alt: "soussou. title card: …"
+includes: [code, experiments]   # badges in the listings, only what the article really has: demos, code (blocks a reader can run), experiments (results that were run)
+key-figure: figures/x.png       # optional: the figure shown when the article is featured (§7)
+series: Post-training           # optional: a reading path on the home page (see below)
+series-part: 2
 toc: true
 toc-depth: 2          # 3 for long multi-part articles
 bibliography: references.bib
@@ -118,7 +124,9 @@ execute:
 
 - **Existing categories:** LLMs, Post-training, Instruction tuning, Reinforcement learning, Optimization, Quantization, Model compression, PyTorch, Language models, Tokenization, From scratch. Add a new one only when none fits.
 - **Slug:** lowercase, hyphenated, naming the topic: `from-policy-gradients-to-ppo`, `adaround-quantization`.
-- **Featured:** `featured: true` on exactly one published article; it fills the home page's Featured slot (currently the AdaRound article).
+- **Featured:** `featured: true` on exactly one published article; it fills the home page's Featured slot (currently the AdaRound article). Give that article a `key-figure:`.
+- **Series:** the home page groups articles and project parts into reading paths: Post-training, Model compression, A language model from scratch. They are defined under `template-params` of the `series` listing in `index.qmd`, each with a one-line intro and an optional `next:` that names the coming part. An article joins one with `series:` and `series-part:`; a project page can add a short `series-title:` ("Part 1 · The tokenizer"). Start the article with the series marker of §3 ("*Post-training, part 1.*") and update `next:` when you publish the part it announced.
+- **Navigation:** the menu is Writing, Projects, About. The Topics page stays reachable from the tags, the Writing page and the home page's Series heading.
 - **Project pages** also set `status:` (for example "In progress · Part 1 of 4 done") and `code:` (the repository URL), shown in the Projects listing. Keep `status` in step with the status list on the page.
 - Add `date-modified` when revising a published article.
 

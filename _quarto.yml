@@ -28,10 +28,9 @@ website:
     logo: assets/soussou.svg
     logo-alt: "soussou. home"
     right:
+      # Topics is not in the menu: tags, the Writing page and the home Series heading link to it.
       - text: Writing
         href: writing.qmd
-      - text: Topics
-        href: topics.qmd
       - text: Projects
         href: projects.qmd
       - text: About

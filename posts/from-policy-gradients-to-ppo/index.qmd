@@ -2,10 +2,13 @@
 title: "From Policy Gradients to PPO"
 subtitle: "One small, carefully chosen problem, followed from the first gradient to PPO: what each algorithm fixes, what it breaks, and why the next one exists."
 description: "Derive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO on Sutton and Barto's short corridor, with exact answers, interactive experiments and paper-style algorithms."
-author: "SOUSSOU Koffi Désiré"
+author: "Désiré Soussou"   # the same name as the home page and the footer
 date: 2026-11-25
 draft: false
 categories: [Reinforcement learning, Optimization, Post-training]
+includes: [demos, experiments]   # badges in the listings: demos, code, experiments
+series: Post-training   # reading paths on the home page; see index.qmd
+series-part: 2
 image: social-card.png   # link-preview card, made by tools/social-cards.mjs
 image-alt: "soussou. title card: From Policy Gradients to PPO"
 toc: true
@@ -1187,5 +1190,5 @@ Changelog
 - [2026-11-26]{.date} Rebuilt the article around Sutton and Barto's short corridor.
 - [2026-11-27]{.date} Tightened the terminology and reduced the colour palette; showed the corridor problem and matched it to Sutton and Barto's Example 13.1.
 - [2026-12-01]{.date} The table of contents now stays beside the article while reading, as a minimal rail with one line per section.
-- [2026-12-06]{.date} The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed.
+- [2026-12-06]{.date} The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed. The article now uses the site's fonts, headings, tags and code blocks, like the other articles. The byline shows the author's name as on the rest of the site, with a portrait, and a short author card comes before those links.
 :::

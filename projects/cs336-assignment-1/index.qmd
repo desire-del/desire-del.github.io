@@ -2,12 +2,15 @@
 title: "Building a Language Model from Scratch"
 subtitle: "My work on Assignment 1 of Stanford CS336: a byte-level BPE tokenizer, a Transformer, an optimizer and a training loop, written by hand and documented as I go."
 description: "A living project write-up of CS336 Assignment 1. Part 1 explains byte-level BPE: the algorithm, pre-tokenization, parallel counting on gigabyte files, and how my implementation works."
-author: "SOUSSOU Koffi Désiré"
+author: "Désiré Soussou"   # the same name as the home page and the footer
 date: 2026-11-27
 draft: false
 status: "In progress · Part 1 of 4 done"   # shown on the Projects page; keep in step with the status list below
 code: https://github.com/desire-del/llm-from-scratch
 categories: [Language models, Tokenization, From scratch]
+series: A language model from scratch   # reading paths on the home page; see index.qmd
+series-part: 1
+series-title: "Part 1 · The tokenizer"   # update when the next part is published
 image: social-card.png   # link-preview card, made by tools/social-cards.mjs
 image-alt: "soussou. title card: Building a Language Model from Scratch"
 toc: true

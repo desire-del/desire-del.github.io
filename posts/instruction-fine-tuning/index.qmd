@@ -1,11 +1,15 @@
 ---
 title: "Instruction Fine-Tuning, Step by Step with Qwen"
 description: "From demonstrations to assistant responses: Qwen's chat format, assistant-only loss, LoRA, and how to evaluate instruction following."
-author: "SOUSSOU Koffi Désiré"
+author: "Désiré Soussou"   # the same name as the home page and the footer
 date: 2026-11-07
 date-modified: 2026-11-08
 draft: false
 categories: [LLMs, Post-training, Instruction tuning]
+includes: [code]   # badges in the listings: demos, code, experiments
+key-figure: assets/assistant-loss.svg   # shown above the title when the article is featured
+series: Post-training   # reading paths on the home page; see index.qmd
+series-part: 1
 image: social-card.png   # link-preview card, made by tools/social-cards.mjs
 image-alt: "soussou. title card: Instruction Fine-Tuning, Step by Step with Qwen"
 toc: true
@@ -258,5 +262,5 @@ Changelog
 - [2026-11-08]{.date} Revised (details not recorded).
 - [2026-12-01]{.date} Code blocks now use a monospace font and the site-wide syntax theme, in light and dark modes.
 - [2026-12-01]{.date} The table of contents now stays beside the article while reading, as a minimal rail with one line per section.
-- [2026-12-06]{.date} Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed.
+- [2026-12-06]{.date} Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed. The byline shows the author's name as on the rest of the site, with a portrait, and a short author card comes before those links.
 :::

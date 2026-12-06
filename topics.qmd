@@ -12,7 +12,7 @@ listing:
     draft: true
   sort: "date desc"
   template: article-preview.ejs
-  fields: [title, description, date, reading-time, categories]
+  fields: [title, description, date, reading-time, categories, includes]
   date-format: "MMM D, YYYY"
   categories: numbered
   sort-ui: false
