@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="author" content="SOUSSOU Koffi Désiré">
+<meta name="author" content="Désiré Soussou">
 <meta name="description" content="Build AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET.">
 
 <title>Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch – soussou.</title>
@@ -373,10 +373,6 @@ window.Quarto = {
 <span class="menu-text">Writing</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../../topics.html"> 
-<span class="menu-text">Topics</span></a>
-  </li>  
-  <li class="nav-item">
     <a class="nav-link" href="../../projects.html"> 
 <span class="menu-text">Projects</span></a>
   </li>  
@@ -444,7 +440,7 @@ window.Quarto = {
     <div>
     <div class="quarto-title-meta-heading">Author</div>
     <div class="quarto-title-meta-contents">
-             <p>SOUSSOU Koffi Désiré </p>
+             <p>Désiré Soussou </p>
           </div>
   </div>
     
@@ -1314,7 +1310,7 @@ Qualcomm Innovation Center. 2026. <em><span>AIMET</span>: <span>AI</span> Model 
 <p>Changelog</p>
 <ul>
 <li><span class="date">2026-12-01</span> First version.</li>
-<li><span class="date">2026-12-06</span> The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. Each cheat-sheet formula fits on one line. The article ends with links to the other articles and the RSS feed.</li>
+<li><span class="date">2026-12-06</span> The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. Each cheat-sheet formula fits on one line. The article ends with links to the other articles and the RSS feed. The byline shows the author’s name as on the rest of the site, with a portrait, and a short author card comes before those links.</li>
 </ul>
 </div>
 
@@ -1468,23 +1464,45 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <script>
 
-// End of an article: the newer and older articles, the archive and the RSS feed.
+// End of an article or project page: a short author card, then (articles only) the newer and
 
-// The order, titles and descriptions come from the Writing page, which lists every published
+// older articles, the archive and the RSS feed. The order, titles and descriptions come from the
 
-// article newest first, so nothing has to be kept up to date by hand.
+// Writing page, which lists every published article newest first, so nothing has to be kept up
+
+// to date by hand. Change the author card's text here; it matches the home page byline.
 
 document.addEventListener("DOMContentLoaded", async () => {
 
   const main = document.querySelector("main.content");
 
-  if (!main || !document.body.classList.contains("journal-post") || !location.pathname.includes("/posts/")) return;
+  if (!main || !document.body.classList.contains("journal-post")) return;
 
   const root = new URL(document.querySelector('meta[name="quarto:offset"]')?.content || "../../", location.href);
 
   const page = (path) => new URL(path, root).href;
 
   const clean = (url) => new URL(url, location.href).pathname.replace(/index\.html$/, "");
+
+
+
+  const author = document.createElement("aside");
+
+  author.className = "author-card";
+
+  author.setAttribute("aria-label", "About the author");
+
+  author.innerHTML = `<img src="${page("profile.jpg")}" alt="" width="56" height="56">
+
+    <p class="author-name">Désiré Soussou</p>
+
+    <p class="author-bio">Data science engineering student at Télécom Paris and INPT. I explain machine learning methods from scratch, one small problem at a time.</p>
+
+    <p class="author-links"><a href="${page("about.html")}">About me</a><a href="https://www.linkedin.com/in/desiresoussou">LinkedIn</a></p>`;
+
+  main.append(author);
+
+  if (!location.pathname.includes("/posts/")) return;
 
 
 

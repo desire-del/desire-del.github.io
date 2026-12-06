@@ -91,9 +91,9 @@ ul.task-list li input[type="checkbox"] {
     }
 
     const options = {
-      valueNames: ['listing-title','listing-description','listing-date','listing-reading-time','listing-categories',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-date-sort'] },{ data: ['listing-date-modified-sort'] },{ data: ['listing-file-modified-sort'] },{ data: ['listing-reading-time-sort'] },{ data: ['listing-word-count-sort'] }],
+      valueNames: ['listing-title','listing-description','listing-date','listing-reading-time','listing-categories','listing-includes',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-date-sort'] },{ data: ['listing-date-modified-sort'] },{ data: ['listing-file-modified-sort'] },{ data: ['listing-reading-time-sort'] },{ data: ['listing-word-count-sort'] }],
       
-      searchColumns: ["listing-project","listing-website","listing-format","listing-engines","listing-language","listing-draft-mode","listing-freeze","listing-title-block-banner","listing-title-block-style","listing-date-format","listing-body-classes","listing-title","listing-subtitle","listing-description","listing-author","listing-date","listing-draft","listing-featured","listing-categories","listing-image","listing-image-alt","listing-toc","listing-toc-depth","listing-bibliography","listing-link-citations","listing-execute","listing-path","listing-outputHref","listing-date-modified","listing-filename","listing-file-modified","listing-reading-time","listing-word-count","listing-number-sections","listing-csl","listing-citations-hover","listing-resources"],
+      searchColumns: ["listing-project","listing-website","listing-format","listing-engines","listing-language","listing-draft-mode","listing-freeze","listing-title-block-banner","listing-title-block-style","listing-date-format","listing-body-classes","listing-title","listing-subtitle","listing-description","listing-author","listing-date","listing-draft","listing-featured","listing-categories","listing-includes","listing-key-figure","listing-series","listing-series-part","listing-image","listing-image-alt","listing-toc","listing-toc-depth","listing-bibliography","listing-link-citations","listing-execute","listing-path","listing-outputHref","listing-date-modified","listing-filename","listing-file-modified","listing-reading-time","listing-word-count","listing-number-sections","listing-csl","listing-citations-hover","listing-resources"],
     };
 
     window['quarto-listings'] = window['quarto-listings'] || {};
@@ -346,10 +346,6 @@ window.Quarto = {
 <span class="menu-text">Writing</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="./topics.html"> 
-<span class="menu-text">Topics</span></a>
-  </li>  
-  <li class="nav-item">
     <a class="nav-link" href="./projects.html"> 
 <span class="menu-text">Projects</span></a>
   </li>  
@@ -401,7 +397,7 @@ window.Quarto = {
 <p><a href="./topics.html">Browse by topic →</a></p>
 <div id="listing-archive" class="quarto-listing quarto-listing-container-custom">
 <div class="list article-previews">
-<div class="article-preview" data-index="0" data-categories="UXVhbnRpemF0aW9uJTJDTW9kZWwlMjBjb21wcmVzc2lvbiUyQ1B5VG9yY2g=" data-listing-date-sort="1796079600000" data-listing-file-modified-sort="1796572847434" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="35" data-listing-word-count-sort="6816">
+<div class="article-preview" data-index="0" data-categories="UXVhbnRpemF0aW9uJTJDTW9kZWwlMjBjb21wcmVzc2lvbiUyQ1B5VG9yY2g=" data-listing-date-sort="1796079600000" data-listing-file-modified-sort="1796596263331" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="35" data-listing-word-count-sort="6841">
 <div class="preview-top">
 <span class="listing-date">Dec 1, 2026</span>
 <span class="listing-reading-time">35 min read</span>
@@ -411,27 +407,33 @@ window.Quarto = {
 <div class="listing-description">
 <p>Build AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET.</p>
 </div>
+<ul class="listing-includes" aria-label="Also in this article">
+<li><i class="bi bi-code-slash" aria-hidden="true"></i>Code</li><li><i class="bi bi-graph-up" aria-hidden="true"></i>Experiments</li>
+</ul>
 <div class="listing-categories">
 <a class="listing-category" href="topics.html#category=Quantization">Quantization</a><a class="listing-category" href="topics.html#category=Model%20compression">Model compression</a><a class="listing-category" href="topics.html#category=PyTorch">PyTorch</a>
 </div>
 </section>
 </div>
-<div class="article-preview" data-index="1" data-categories="UmVpbmZvcmNlbWVudCUyMGxlYXJuaW5nJTJDT3B0aW1pemF0aW9uJTJDUG9zdC10cmFpbmluZw==" data-listing-date-sort="1795561200000" data-listing-file-modified-sort="1796572847438" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="51" data-listing-word-count-sort="10179">
+<div class="article-preview" data-index="1" data-categories="UmVpbmZvcmNlbWVudCUyMGxlYXJuaW5nJTJDT3B0aW1pemF0aW9uJTJDUG9zdC10cmFpbmluZw==" data-listing-date-sort="1795561200000" data-listing-file-modified-sort="1796596263336" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="52" data-listing-word-count-sort="10220">
 <div class="preview-top">
 <span class="listing-date">Nov 25, 2026</span>
-<span class="listing-reading-time">51 min read</span>
+<span class="listing-reading-time">52 min read</span>
 </div>
 <section id="from-policy-gradients-to-ppo" class="level3 listing-title no-anchor">
 <h3 class="listing-title no-anchor" data-anchor-id="from-policy-gradients-to-ppo"><a href="./posts/from-policy-gradients-to-ppo/index.html">From Policy Gradients to PPO</a></h3>
 <div class="listing-description">
 <p>Derive REINFORCE, baselines, Actor-Critic, GAE, TRPO and PPO on Sutton and Barto’s short corridor, with exact answers, interactive experiments and paper-style algorithms.</p>
 </div>
+<ul class="listing-includes" aria-label="Also in this article">
+<li><i class="bi bi-sliders" aria-hidden="true"></i>Interactive demos</li><li><i class="bi bi-graph-up" aria-hidden="true"></i>Experiments</li>
+</ul>
 <div class="listing-categories">
 <a class="listing-category" href="topics.html#category=Reinforcement%20learning">Reinforcement learning</a><a class="listing-category" href="topics.html#category=Optimization">Optimization</a><a class="listing-category" href="topics.html#category=Post-training">Post-training</a>
 </div>
 </section>
 </div>
-<div class="article-preview" data-index="2" data-categories="TExNcyUyQ1Bvc3QtdHJhaW5pbmclMkNJbnN0cnVjdGlvbiUyMHR1bmluZw==" data-listing-date-sort="1794006000000" data-listing-file-modified-sort="1796572847446" data-listing-date-modified-sort="1794092400000" data-listing-reading-time-sort="11" data-listing-word-count-sort="2119">
+<div class="article-preview" data-index="2" data-categories="TExNcyUyQ1Bvc3QtdHJhaW5pbmclMkNJbnN0cnVjdGlvbiUyMHR1bmluZw==" data-listing-date-sort="1794006000000" data-listing-file-modified-sort="1796596263343" data-listing-date-modified-sort="1794092400000" data-listing-reading-time-sort="11" data-listing-word-count-sort="2144">
 <div class="preview-top">
 <span class="listing-date">Nov 7, 2026</span>
 <span class="listing-reading-time">11 min read</span>
@@ -441,6 +443,9 @@ window.Quarto = {
 <div class="listing-description">
 <p>From demonstrations to assistant responses: Qwen’s chat format, assistant-only loss, LoRA, and how to evaluate instruction following.</p>
 </div>
+<ul class="listing-includes" aria-label="Also in this article">
+<li><i class="bi bi-code-slash" aria-hidden="true"></i>Code</li>
+</ul>
 <div class="listing-categories">
 <a class="listing-category" href="topics.html#category=LLMs">LLMs</a><a class="listing-category" href="topics.html#category=Post-training">Post-training</a><a class="listing-category" href="topics.html#category=Instruction%20tuning">Instruction tuning</a>
 </div>
@@ -600,23 +605,45 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <script>
 
-// End of an article: the newer and older articles, the archive and the RSS feed.
+// End of an article or project page: a short author card, then (articles only) the newer and
 
-// The order, titles and descriptions come from the Writing page, which lists every published
+// older articles, the archive and the RSS feed. The order, titles and descriptions come from the
 
-// article newest first, so nothing has to be kept up to date by hand.
+// Writing page, which lists every published article newest first, so nothing has to be kept up
+
+// to date by hand. Change the author card's text here; it matches the home page byline.
 
 document.addEventListener("DOMContentLoaded", async () => {
 
   const main = document.querySelector("main.content");
 
-  if (!main || !document.body.classList.contains("journal-post") || !location.pathname.includes("/posts/")) return;
+  if (!main || !document.body.classList.contains("journal-post")) return;
 
   const root = new URL(document.querySelector('meta[name="quarto:offset"]')?.content || "../../", location.href);
 
   const page = (path) => new URL(path, root).href;
 
   const clean = (url) => new URL(url, location.href).pathname.replace(/index\.html$/, "");
+
+
+
+  const author = document.createElement("aside");
+
+  author.className = "author-card";
+
+  author.setAttribute("aria-label", "About the author");
+
+  author.innerHTML = `<img src="${page("profile.jpg")}" alt="" width="56" height="56">
+
+    <p class="author-name">Désiré Soussou</p>
+
+    <p class="author-bio">Data science engineering student at Télécom Paris and INPT. I explain machine learning methods from scratch, one small problem at a time.</p>
+
+    <p class="author-links"><a href="${page("about.html")}">About me</a><a href="https://www.linkedin.com/in/desiresoussou">LinkedIn</a></p>`;
+
+  main.append(author);
+
+  if (!location.pathname.includes("/posts/")) return;
 
 
 

@@ -20,7 +20,7 @@
 <lastBuildDate>Mon, 30 Nov 2026 23:00:00 GMT</lastBuildDate>
 <item>
   <title>Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch</title>
-  <dc:creator>SOUSSOU Koffi Désiré</dc:creator>
+  <dc:creator>Désiré Soussou</dc:creator>
   <link>https://desire-del.github.io/posts/adaround-quantization/</link>
   <description><![CDATA[ 
 
@@ -1341,7 +1341,7 @@ Qualcomm Innovation Center. 2026. <em><span>AIMET</span>: <span>AI</span> Model 
 <p>Changelog</p>
 <ul>
 <li><span class="date">2026-12-01</span> First version.</li>
-<li><span class="date">2026-12-06</span> The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. Each cheat-sheet formula fits on one line. The article ends with links to the other articles and the RSS feed.</li>
+<li><span class="date">2026-12-06</span> The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. Each cheat-sheet formula fits on one line. The article ends with links to the other articles and the RSS feed. The byline shows the author’s name as on the rest of the site, with a portrait, and a short author card comes before those links.</li>
 </ul>
 </div>
 
@@ -1357,8 +1357,719 @@ Qualcomm Innovation Center. 2026. <em><span>AIMET</span>: <span>AI</span> Model 
   <media:content url="https://desire-del.github.io/posts/adaround-quantization/social-card.png" medium="image" type="image/png" height="76" width="144"/>
 </item>
 <item>
+  <title>Building a Language Model from Scratch</title>
+  <dc:creator>Désiré Soussou</dc:creator>
+  <link>https://desire-del.github.io/projects/cs336-assignment-1/</link>
+  <description><![CDATA[ 
+
+
+
+
+
+<p>A language model never sees text. It sees a list of integers, and someone has to decide how text becomes those integers. That decision is the first thing <a href="https://cs336.stanford.edu/">Assignment 1 of Stanford CS336</a> asks you to build, and it is where this project starts.</p>
+<p>The assignment asks for a complete, small language model written from scratch in PyTorch: a tokenizer, a Transformer, the loss, an AdamW optimizer, a training loop and text generation, then experiments on TinyStories and OpenWebText. I am working through it on my own and writing up each part when it is done. This page grows with the project: each part explains the concepts, the algorithm, the choices I made in <a href="https://github.com/desire-del/llm-from-scratch">my implementation</a>, and what the measurements say.</p>
+<div class="a1-status" aria-label="Project status">
+<p>Project status</p>
+<ul>
+<li><span class="a1-done">Done</span> <span class="a1-desc"><strong>Part 1 · Tokenizer.</strong> Byte-level BPE training and encoding; all 27 tokenizer tests pass.</span></li>
+<li><span class="a1-wip">In progress</span> <span class="a1-desc"><strong>Part 2 · Transformer.</strong> Embeddings, RMSNorm, RoPE, attention, SwiGLU, the full LM.</span></li>
+<li><span class="a1-wip">In progress</span> <span class="a1-desc"><strong>Part 3 · Training.</strong> Cross-entropy, AdamW, cosine schedule, gradient clipping, data loading, checkpoints.</span></li>
+<li><span class="a1-todo">Planned</span> <span class="a1-desc"><strong>Part 4 · Experiments.</strong> Learning rate, batch size, ablations, text generation, OpenWebText.</span></li>
+</ul>
+</div>
+<div class="a1-pipeline">
+<ol type="1">
+<li><strong>Text</strong> raw UTF-8 files</li>
+<li><strong>Tokenizer</strong> text → token IDs</li>
+<li><strong>Transformer</strong> IDs → next-token scores</li>
+<li><strong>Loss</strong> cross-entropy</li>
+<li><strong>Optimizer</strong> AdamW + schedule</li>
+<li><strong>Generation</strong> sample new text</li>
+</ol>
+<p><span class="figcaption">The pipeline the assignment builds. This page currently covers the first two boxes.</span></p>
+</div>
+<p>Assignment handouts, starter code and tests belong to the CS336 course staff. Examples marked “from the handout” are theirs; the implementation, measurements and demos are mine.</p>
+<details>
+<summary>
+Changelog
+</summary>
+<ul>
+<li><strong>2026-11-27.</strong> Part 1, sections 1.0 to 1.3: why bytes, the BPE algorithm, pre-tokenization and parallel counting.</li>
+</ul>
+</details>
+<section id="sec-tokenizer" class="level2">
+<h2 class="anchored" data-anchor-id="sec-tokenizer">Part 1 · The tokenizer</h2>
+<p>The tokenizer turns a string into a list of integer IDs and back. It is trained once, before the model, on the same corpus, and it fixes the vocabulary the model will ever be able to read or write.</p>
+<section id="sec-why-bytes" class="level3">
+<h3 class="anchored" data-anchor-id="sec-why-bytes">1.0 Why bytes, and why not only bytes</h3>
+<p>There are three obvious ways to turn text into integers, and each fails in its own way.</p>
+<ul>
+<li><strong>Words.</strong> A vocabulary of words is compact per token, but it is enormous and never complete: a new name, a typo or a word in another language has no ID.</li>
+<li><strong>Unicode characters.</strong> Every character has a number, its <em>code point</em> (<code>ord("é")</code> is 233). There are about 150,000 of them, most rare, so the vocabulary is still large and sparse.</li>
+<li><strong>Bytes.</strong> Encode the text in UTF-8 and use the bytes themselves. The vocabulary has exactly 256 entries and <em>nothing</em> is ever unknown. The price is length: the 22.5 MB TinyStories validation file is 22.5 million bytes, so a byte-level model would need 22.5 million prediction steps to read it.</li>
+</ul>
+<p>Unicode and UTF-8 are the ground this all stands on, so the assignment starts with them. A code point is an abstract number; an <em>encoding</em> turns it into bytes. UTF-8 spends one byte on ASCII characters and two to four on everything else, which is why it is the right choice here: English-heavy training data stays short, ASCII text is unchanged, and there is no byte-order question. UTF-16 and UTF-32 spend at least two or four bytes on every character.</p>
+<div class="a1-demo" data-demo="bytes">
+
+</div>
+<p>Two details from the assignment’s questions are worth keeping in mind for later. First, invisible characters are still characters: <code>chr(0)</code> is the NUL control character, <code>print</code> shows nothing for it, but it is part of the string and counts towards its length. Second, a UTF-8 character is a <em>sequence</em> of bytes, so bytes cannot be decoded one at a time. The handout’s broken decoder does exactly that:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">def</span> decode_utf8_bytes_to_str_wrong(bytestring: <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">bytes</span>):</span>
+<span id="cb1-2">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">return</span> <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">""</span>.join([<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">bytes</span>([b]).decode(<span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"utf-8"</span>) <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> b <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> bytestring])</span>
+<span id="cb1-3"></span>
+<span id="cb1-4">decode_utf8_bytes_to_str_wrong(<span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"é"</span>.encode(<span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"utf-8"</span>))  <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># UnicodeDecodeError: b'\xc3' alone is not valid</span></span></code></pre></div></div>
+<p>Some byte sequences are not valid UTF-8 at all: <code>b'\xff\xff'</code> cannot be decoded, because <code>0xFF</code> never appears in UTF-8. That will matter for decoding: a model can output any sequence of token IDs, and not every sequence of bytes is text.</p>
+<p>So bytes solve the coverage problem and create a length problem. <strong>Subword tokenization</strong> sits in between: start from the 256 bytes, then add new vocabulary entries for byte sequences that occur often. If <code>the</code> appears everywhere, giving it its own ID turns three tokens into one. Byte-pair encoding is the algorithm that chooses those entries.</p>
+</section>
+<section id="sec-bpe" class="level3">
+<h3 class="anchored" data-anchor-id="sec-bpe">1.1 Byte-pair encoding, on paper</h3>
+<p>Byte-pair encoding (BPE) began as a compression algorithm (Gage, 1994): find the most frequent pair of adjacent symbols, replace it with a new symbol, repeat. Sennrich et al.&nbsp;<a href="https://arxiv.org/abs/1508.07909">(2016)</a> used it to build subword vocabularies for translation, and GPT-2 made the <em>byte-level</em> version standard: the starting symbols are the 256 bytes, so any text can be encoded.</p>
+<p>Training a BPE tokenizer means deciding, in order, which pairs to merge. The output is two things: the <strong>vocabulary</strong>, a map from ID to the bytes it stands for, and the <strong>list of merges</strong> in the order they were learned. The order matters, because encoding new text will replay the merges in that same order.</p>
+<div class="a1-algorithm">
+<p>Algorithm 1 · Naive byte-level BPE training</p>
+<ol type="1">
+<li><strong>Initialise the vocabulary</strong> with the 256 single bytes and the special tokens, such as <code>&lt;|endoftext|&gt;</code>.</li>
+<li><strong>Pre-tokenize</strong> the corpus into chunks such as words, and count how often each distinct chunk occurs (1.2).</li>
+<li><strong>Represent each chunk</strong> as a sequence of single-byte tokens, keeping its count.</li>
+<li><strong>Repeat</strong> until the vocabulary reaches <code>vocab_size</code>:
+<ol type="a">
+<li>Count every adjacent pair of tokens inside every chunk, weighted by the chunk’s count.</li>
+<li>Take the most frequent pair <img src="https://latex.codecogs.com/png.latex?(A,%20B)">. Break ties by taking the <strong>lexicographically greater</strong> pair.</li>
+<li>Replace every adjacent <img src="https://latex.codecogs.com/png.latex?A%5C,B"> by the new token <img src="https://latex.codecogs.com/png.latex?AB"> in every chunk.</li>
+<li>Append <img src="https://latex.codecogs.com/png.latex?(A,%20B)"> to the merges and add <img src="https://latex.codecogs.com/png.latex?AB"> to the vocabulary.</li>
+</ol></li>
+</ol>
+<p><span class="a1-cost">Step 4a rescans every chunk on every merge. With about 10,000 merges, that rescan is what makes the naive version slow; 1.4 replaces it with incremental updates.</span></p>
+</div>
+<p>Three rules in this algorithm are easy to get wrong:</p>
+<ul>
+<li><strong>Merges never cross chunk boundaries.</strong> Pairs are counted <em>inside</em> pre-tokens only, so a token can never contain the end of one word and the start of the next.</li>
+<li><strong>Ties are broken deterministically.</strong> When several pairs have the same count, the assignment requires the lexicographically greater one, so everyone’s tokenizer comes out identical. In Python this is simply <code>max</code> over <code>(count, pair)</code>, because tuples of <code>bytes</code> compare element by element.</li>
+<li><strong>No end-of-word marker.</strong> The original BPE added a special end-of-word symbol. Byte-level BPE does not need one: spaces are bytes too, and the pre-tokenizer attaches them to the word that follows, so word boundaries are already in the data.</li>
+</ul>
+<p>The handout illustrates the algorithm on a tiny corpus, with pre-tokenization reduced to splitting on whitespace: <code>low</code> 5 times, <code>lower</code> twice, <code>widest</code> 3 times and <code>newest</code> 6 times. The first round already has a tie: <code>es</code> and <code>st</code> both occur 9 times, and <code>('s', 't')</code> wins because <code>s</code> comes after <code>e</code>. Step through the whole run below. The demo runs the same algorithm as my Python code, and after 12 merges it reproduces the handout’s list exactly: <code>s t</code>, <code>e st</code>, <code>o w</code>, <code>l ow</code>, <code>w est</code>, <code>n e</code>, <code>ne west</code>, <code>w i</code>, <code>wi d</code>, <code>wid est</code>, <code>low e</code>, <code>lowe r</code>.</p>
+<div class="a1-demo" data-demo="bpe">
+
+</div>
+<p>With the first six merges, the vocabulary is the 256 bytes, <code>&lt;|endoftext|&gt;</code>, and <code>st</code>, <code>est</code>, <code>ow</code>, <code>low</code>, <code>west</code>, <code>ne</code>. The word <code>newest</code> would then be encoded as two tokens, <code>ne</code> and <code>west</code>.</p>
+</section>
+<section id="sec-pretokenization" class="level3">
+<h3 class="anchored" data-anchor-id="sec-pretokenization">1.2 Pre-tokenization: counting words, not reading the corpus</h3>
+<p>Running Algorithm 1 directly on raw text has two problems. Counting pairs across the entire corpus on every merge is far too slow for gigabytes of text. Merging across raw text also produces tokens like <code>dog!</code> and <code>dog.</code>, two unrelated IDs for what is almost the same word.</p>
+<p>Pre-tokenization fixes both. A coarse first pass cuts the text into chunks, and BPE then works <em>inside</em> those chunks. The important consequence is that training never needs the corpus itself, only <strong>how many times each distinct pre-token occurs</strong>. If <code>" text"</code> occurs 10 times, the pair <code>(t, e)</code> inside it counts 10 at once.</p>
+<section id="the-gpt-2-pattern" class="level4">
+<h4 class="anchored" data-anchor-id="the-gpt-2-pattern">The GPT-2 pattern</h4>
+<p>The assignment uses the regular expression introduced with GPT-2, in the form used by tiktoken:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1">PAT <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> <span class="vs" style="color: #20794D;
+background-color: null;
+font-style: inherit;">r"""'</span>(?:<span class="pp" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">[sdmt]</span><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">|</span><span class="vs" style="color: #20794D;
+background-color: null;
+font-style: inherit;">ll</span><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">|</span><span class="vs" style="color: #20794D;
+background-color: null;
+font-style: inherit;">ve</span><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">|</span><span class="vs" style="color: #20794D;
+background-color: null;
+font-style: inherit;">re</span>)<span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">|</span><span class="vs" style="color: #20794D;
+background-color: null;
+font-style: inherit;"> </span><span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">?</span><span class="ch" style="color: #20794D;
+background-color: null;
+font-style: inherit;">\p{L}</span><span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">|</span><span class="vs" style="color: #20794D;
+background-color: null;
+font-style: inherit;"> </span><span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">?</span><span class="ch" style="color: #20794D;
+background-color: null;
+font-style: inherit;">\p{N}</span><span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">|</span><span class="vs" style="color: #20794D;
+background-color: null;
+font-style: inherit;"> </span><span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">?</span><span class="pp" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">[^</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">\s</span><span class="ch" style="color: #20794D;
+background-color: null;
+font-style: inherit;">\p{L}\p{N}</span><span class="pp" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">]</span><span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">|</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">\s</span><span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span><span class="ex" style="color: null;
+background-color: null;
+font-style: inherit;">(</span><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">?!</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">\S</span><span class="ex" style="color: null;
+background-color: null;
+font-style: inherit;">)</span><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">|</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">\s</span><span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span><span class="vs" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"""</span></span></code></pre></div></div>
+<p>Read it as six alternatives, tried left to right at each position:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Alternative</th>
+<th style="text-align: left;">Matches</th>
+<th style="text-align: left;">Example</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>'(?:[sdmt]\|ll\|ve\|re)</code></td>
+<td style="text-align: left;">English contractions</td>
+<td style="text-align: left;"><code>'s</code>, <code>'ll</code>, <code>'re</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>?\p{L}+</code></td>
+<td style="text-align: left;">a run of letters, with at most one leading space</td>
+<td style="text-align: left;"><code>" text"</code>, <code>"Once"</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>?\p{N}+</code></td>
+<td style="text-align: left;">a run of digits</td>
+<td style="text-align: left;"><code>" 2026"</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>?[^\s\p{L}\p{N}]+</code></td>
+<td style="text-align: left;">a run of punctuation and symbols</td>
+<td style="text-align: left;"><code>","</code>, <code>" &lt;|"</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>\s+(?!\S)</code></td>
+<td style="text-align: left;">whitespace, leaving the last space for the next word</td>
+<td style="text-align: left;"><code>"  "</code> before <code>" b"</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>\s+</code></td>
+<td style="text-align: left;">any whitespace left over</td>
+<td style="text-align: left;">a trailing newline</td>
+</tr>
+</tbody>
+</table>
+<p>The leading <code>" ?"</code> is the key design choice: a space belongs to the word <em>after</em> it. That is why GPT-style vocabularies contain <code>" the"</code> and <code>"the"</code> as different tokens, and why most frequent words appear with a leading space. The <code>\s+(?!\S)</code> rule makes this work even with several spaces: in <code>"a   b"</code> the pieces are <code>"a"</code>, <code>"  "</code> and <code>" b"</code>.</p>
+<div class="a1-demo" data-demo="pretok">
+
+</div>
+</section>
+<section id="special-tokens-are-walls" class="level4">
+<h4 class="anchored" data-anchor-id="special-tokens-are-walls">Special tokens are walls</h4>
+<p>TinyStories separates documents with <code>&lt;|endoftext|&gt;</code>. That string must become one token with a fixed ID, and no merge may join the end of one story with the beginning of the next. So, <em>before</em> the regex runs, my pre-tokenizer splits the text on the special tokens and pre-tokenizes each piece separately. The special tokens themselves are dropped from the counts. They are already in the vocabulary, and they must not contribute to pair statistics.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>cs336_basics/tokenizer.py · pretokenizer (excerpt)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="cs336_basics/tokenizer.py · pretokenizer (excerpt)" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1">pretoken_pattern <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> re.<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">compile</span>(pattern)</span>
+<span id="cb3-2"></span>
+<span id="cb3-3"><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">if</span> special_tokens:</span>
+<span id="cb3-4">    escaped_tokens <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> [</span>
+<span id="cb3-5">        re.escape(token)                       <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># "|" is a regex operator</span></span>
+<span id="cb3-6">        <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> token <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">sorted</span>(<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">set</span>(special_tokens), key<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">len</span>, reverse<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="va" style="color: #111111;
+background-color: null;
+font-style: inherit;">True</span>)</span>
+<span id="cb3-7">    ]</span>
+<span id="cb3-8">    separator <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> re.<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">compile</span>(<span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"|"</span>.join(escaped_tokens))</span>
+<span id="cb3-9">    segments <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> separator.split(text)           <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># the special tokens disappear here</span></span>
+<span id="cb3-10"><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">else</span>:</span>
+<span id="cb3-11">    segments <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> [text]</span>
+<span id="cb3-12"></span>
+<span id="cb3-13">counts <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> Counter()</span>
+<span id="cb3-14"><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> segment <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> segments:</span>
+<span id="cb3-15">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> match <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> pretoken_pattern.finditer(segment):</span>
+<span id="cb3-16">        counts[match.group()] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+=</span> <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span></span>
+<span id="cb3-17"></span>
+<span id="cb3-18"><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">return</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">dict</span>(counts)</span></code></pre></div></div>
+</div>
+<p>Two small details carry a lot of weight. <code>re.escape</code> is required because <code>&lt;|endoftext|&gt;</code> contains <code>|</code>, which would otherwise mean “or”. Sorting the special tokens <strong>longest first</strong> matters when one special token is a prefix of another: with <code>&lt;|endoftext|&gt;</code> and <code>&lt;|endoftext|&gt;&lt;|endoftext|&gt;</code> both registered, the longer one must be tried first or it would never match. One of the assignment’s tests checks exactly this case.</p>
+<p>I use <code>finditer</code>, not <code>findall</code>, so the list of every pre-token in the chunk is never built in memory: each match is counted and thrown away.</p>
+</section>
+<section id="what-counting-buys" class="level4">
+<h4 class="anchored" data-anchor-id="what-counting-buys">What counting buys</h4>
+<p>This is the idea that makes training on large files possible at all. The table shows what the <code>Counter</code> holds for TinyStories, measured with my pre-tokenizer:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">Validation split</th>
+<th style="text-align: right;">Training split</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Size on disk</td>
+<td style="text-align: right;">22.5 MB</td>
+<td style="text-align: right;">2.23 GB</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Pre-tokens in the text</td>
+<td style="text-align: right;">5,419,001</td>
+<td style="text-align: right;">536,592,168</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Distinct pre-tokens</strong></td>
+<td style="text-align: right;"><strong>13,111</strong></td>
+<td style="text-align: right;"><strong>59,933</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The 536 million pre-token occurrences of the training set collapse to about 60,000 distinct strings. Everything after this step, including the whole merge loop, works on those 60,000 entries and their counts. Reading the text is a single pass that happens once.</p>
+<p>Before merging, each distinct pre-token becomes a tuple of single-byte tokens. This is the dictionary of type <code>dict[tuple[bytes, ...], int]</code> that the handout recommends:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>cs336_basics/tokenizer.py · train_bpe</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="cs336_basics/tokenizer.py · train_bpe" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1">tokens_freq <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> {</span>
+<span id="cb4-2">    <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">tuple</span>(<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">bytes</span>([b]) <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> b <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> word.encode(<span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"utf-8"</span>)): freq</span>
+<span id="cb4-3">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> word, freq <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> pretoken_counts.items()</span>
+<span id="cb4-4">}</span></code></pre></div></div>
+</div>
+<p>Python has no single-byte type, so each element is a <code>bytes</code> object of length one, and merging two of them is plain concatenation: <code>b"s" + b"t" == b"st"</code>.</p>
+</section>
+</section>
+<section id="sec-parallel" class="level3">
+<h3 class="anchored" data-anchor-id="sec-parallel">1.3 Pre-tokenizing a 2 GB file in parallel</h3>
+<p>Even as a single pass, running the GPT-2 regex over 2.23 GB of text in one Python process is slow. That pass is the main bottleneck before any merge happens. The regex work is independent from one document to the next, so it can be split across CPU cores with <code>multiprocessing</code>. The only constraint is where to cut the file.</p>
+<section id="cutting-on-document-boundaries" class="level4">
+<h4 class="anchored" data-anchor-id="cutting-on-document-boundaries">Cutting on document boundaries</h4>
+<p>If a cut lands in the middle of a word, the two halves are counted as two different pre-tokens and the counts are wrong. Cutting <strong>at the start of an <code>&lt;|endoftext|&gt;</code></strong> is always safe, because merges never cross documents anyway. The course provides a function for this, which I use unchanged. It places evenly spaced guesses in the file, then moves each guess forward, 4 KB at a time, until it finds the next special token:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>cs336_basics/tokenizer.py · find_chunk_boundaries (course starter code, condensed)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="cs336_basics/tokenizer.py · find_chunk_boundaries (course starter code, condensed)" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1">chunk_size <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> file_size <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">//</span> desired_num_chunks</span>
+<span id="cb5-2">chunk_boundaries <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> [i <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">*</span> chunk_size <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> i <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">range</span>(desired_num_chunks <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span> <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>)]</span>
+<span id="cb5-3">chunk_boundaries[<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> file_size</span>
+<span id="cb5-4"></span>
+<span id="cb5-5"><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> bi <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">range</span>(<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>, <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">len</span>(chunk_boundaries) <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span> <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>):</span>
+<span id="cb5-6">    initial_position <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> chunk_boundaries[bi]</span>
+<span id="cb5-7">    <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">file</span>.seek(initial_position)</span>
+<span id="cb5-8">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">while</span> <span class="va" style="color: #111111;
+background-color: null;
+font-style: inherit;">True</span>:</span>
+<span id="cb5-9">        mini_chunk <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">file</span>.read(<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">4096</span>)</span>
+<span id="cb5-10">        <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">if</span> mini_chunk <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">==</span> <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">b""</span>:                       <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># reached the end of the file</span></span>
+<span id="cb5-11">            chunk_boundaries[bi] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> file_size</span>
+<span id="cb5-12">            <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">break</span></span>
+<span id="cb5-13">        found_at <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> mini_chunk.find(split_special_token)</span>
+<span id="cb5-14">        <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">if</span> found_at <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">!=</span> <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>:                          <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># snap to the next separator</span></span>
+<span id="cb5-15">            chunk_boundaries[bi] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> initial_position <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span> found_at</span>
+<span id="cb5-16">            <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">break</span></span>
+<span id="cb5-17">        initial_position <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+=</span> <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">4096</span></span>
+<span id="cb5-18"></span>
+<span id="cb5-19"><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">return</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">sorted</span>(<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">set</span>(chunk_boundaries))                <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># duplicates collapse</span></span></code></pre></div></div>
+</div>
+<p>The file is opened in binary mode, and only the bytes near each guess are read. Choosing the boundaries costs a few kilobytes of reading, whatever the size of the file.</p>
+<div class="a1-demo" data-demo="chunks">
+
+</div>
+</section>
+<section id="workers-that-read-their-own-slice" class="level4">
+<h4 class="anchored" data-anchor-id="workers-that-read-their-own-slice">Workers that read their own slice</h4>
+<p>With the boundaries known, each worker receives only a <em>range</em> of the file: a path and two offsets. It opens the file itself, reads its slice, decodes it and runs the same <code>pretokenizer</code> as above. The main process never reads the text and never sends it to the workers. Only small tuples go out, and only <code>Counter</code>s come back.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>cs336_basics/tokenizer.py · parallel pre-tokenization (condensed)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="cs336_basics/tokenizer.py · parallel pre-tokenization (condensed)" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">def</span> pretokenize_chunk(args):</span>
+<span id="cb6-2">    input_path, start, end, pattern, special_tokens <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> args</span>
+<span id="cb6-3">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">with</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">open</span>(input_path, <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"rb"</span>) <span class="im" style="color: #00769E;
+background-color: null;
+font-style: inherit;">as</span> f:            <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># each worker has its own file handle</span></span>
+<span id="cb6-4">        f.seek(start)</span>
+<span id="cb6-5">        chunk <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> f.read(end <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span> start)</span>
+<span id="cb6-6">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">return</span> pretokenizer(chunk.decode(<span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"utf-8"</span>), pattern, special_tokens)</span>
+<span id="cb6-7"></span>
+<span id="cb6-8"><span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">def</span> parallel_pretokenize(input_path, pattern, special_tokens, num_processes<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">10</span>):</span>
+<span id="cb6-9">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">with</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">open</span>(input_path, <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"rb"</span>) <span class="im" style="color: #00769E;
+background-color: null;
+font-style: inherit;">as</span> f:</span>
+<span id="cb6-10">        boundaries <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> find_chunk_boundaries(f, num_processes, <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">b"&lt;|endoftext|&gt;"</span>)</span>
+<span id="cb6-11">    tasks <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> [(input_path, s, e, pattern, special_tokens)</span>
+<span id="cb6-12">             <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> s, e <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">zip</span>(boundaries[:<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>], boundaries[<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>:]) <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">if</span> s <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">&lt;</span> e]</span>
+<span id="cb6-13"></span>
+<span id="cb6-14">    global_counts <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> Counter()</span>
+<span id="cb6-15">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">with</span> Pool(processes<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span>num_processes) <span class="im" style="color: #00769E;
+background-color: null;
+font-style: inherit;">as</span> pool:</span>
+<span id="cb6-16">        <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> local_counts <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> pool.imap_unordered(pretokenize_chunk, tasks):</span>
+<span id="cb6-17">            global_counts.update(local_counts)  <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># addition does not care about order</span></span>
+<span id="cb6-18">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">return</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">dict</span>(global_counts)</span></code></pre></div></div>
+</div>
+<p>Decoding each slice separately is safe for the same reason cutting is: a boundary sits at the first byte of <code>&lt;|endoftext|&gt;</code>, which is ASCII, so it never falls inside a multi-byte character. <code>imap_unordered</code> lets the main process merge each <code>Counter</code> as soon as its worker finishes, in whatever order they finish; the sum is the same.</p>
+<div class="a1-callout">
+<p><strong>Measured on TinyStories (12 cores, 15 GB RAM under WSL).</strong> Pre-tokenizing the 2.23 GB training file with 10 worker processes takes <strong>68 seconds</strong>. Each worker’s memory peaks at about <strong>1.3 GB</strong>, while the main process stays under 40 MB. With this in place, the merge loop takes longer than pre-tokenization (1.4).</p>
+</div>
+</section>
+<section id="where-this-design-stops-scaling" class="level4">
+<h4 class="anchored" data-anchor-id="where-this-design-stops-scaling">Where this design stops scaling</h4>
+<p>Each worker holds its whole slice in memory: the raw bytes, the decoded string, and the list of segments after splitting on special tokens. With the number of chunks equal to the number of processes, the size of a slice grows with the file. For TinyStories that is about 223 MB per worker and 1.3 GB at peak. For OpenWebText, 11.9 GB split ten ways is about 1.2 GB of text per worker. At the same ratio, ten workers would need far more than the 15 GB this machine has.</p>
+<p>The fix does not change the algorithm. <strong>Cut the file into many more chunks than there are processes</strong>, for example chunks of about 50 MB, and let the pool hand them out. Memory per worker then depends on the chunk size, not the file size, and the total stays bounded however large the corpus gets. Training the OpenWebText tokenizer is the next step, and it will need this change.</p>
+</section>
+</section>
+<section id="sec-next" class="level3 unnumbered">
+<h3 class="unnumbered anchored" data-anchor-id="sec-next">Next in Part 1</h3>
+<p>The rest of Part 1 is being written:</p>
+<ul>
+<li><strong>1.4 · The merge loop, from naive to fast.</strong> Incremental pair counts and an inverted index from pairs to the words that contain them, the profile that shows choosing the best pair now takes about half the training time, and a priority queue to fix it.</li>
+<li><strong>1.5 · Training results.</strong> Time, memory and the longest tokens for TinyStories (10K vocabulary) and OpenWebText (32K).</li>
+<li><strong>1.6 · Encoding and decoding.</strong> Replaying merges by rank, special tokens, malformed bytes and streaming large files with <code>encode_iterable</code>.</li>
+<li><strong>1.7 · Tokenizer experiments.</strong> Compression ratios (TinyStories: 4.03 bytes per token), cross-domain tokenization, throughput, and why <code>uint16</code> is enough for token IDs.</li>
+</ul>
+
+
+</section>
+</section>
+
+ ]]></description>
+  <category>Language models</category>
+  <category>Tokenization</category>
+  <category>From scratch</category>
+  <guid>https://desire-del.github.io/projects/cs336-assignment-1/</guid>
+  <pubDate>Thu, 26 Nov 2026 23:00:00 GMT</pubDate>
+  <media:content url="https://desire-del.github.io/projects/cs336-assignment-1/social-card.png" medium="image" type="image/png" height="76" width="144"/>
+</item>
+<item>
   <title>From Policy Gradients to PPO</title>
-  <dc:creator>SOUSSOU Koffi Désiré</dc:creator>
+  <dc:creator>Désiré Soussou</dc:creator>
   <link>https://desire-del.github.io/posts/from-policy-gradients-to-ppo/</link>
   <description><![CDATA[ 
 
@@ -2644,7 +3355,7 @@ Technical conditions for general state spaces
 <li><span class="date">2026-11-26</span> Rebuilt the article around Sutton and Barto’s short corridor.</li>
 <li><span class="date">2026-11-27</span> Tightened the terminology and reduced the colour palette; showed the corridor problem and matched it to Sutton and Barto’s Example 13.1.</li>
 <li><span class="date">2026-12-01</span> The table of contents now stays beside the article while reading, as a minimal rail with one line per section.</li>
-<li><span class="date">2026-12-06</span> The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed.</li>
+<li><span class="date">2026-12-06</span> The header no longer repeats the description under the subtitle. Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed. The article now uses the site’s fonts, headings, tags and code blocks, like the other articles. The byline shows the author’s name as on the rest of the site, with a portrait, and a short author card comes before those links.</li>
 </ul>
 </div>
 
@@ -2661,7 +3372,7 @@ Technical conditions for general state spaces
 </item>
 <item>
   <title>Instruction Fine-Tuning, Step by Step with Qwen</title>
-  <dc:creator>SOUSSOU Koffi Désiré</dc:creator>
+  <dc:creator>Désiré Soussou</dc:creator>
   <link>https://desire-del.github.io/posts/instruction-fine-tuning/</link>
   <description><![CDATA[ 
 
@@ -3162,7 +3873,7 @@ Zhou, Jeffrey, Tianjian Lu, Swaroop Mishra, et al. 2023. <em><span class="nocase
 <li><span class="date">2026-11-08</span> Revised (details not recorded).</li>
 <li><span class="date">2026-12-01</span> Code blocks now use a monospace font and the site-wide syntax theme, in light and dark modes.</li>
 <li><span class="date">2026-12-01</span> The table of contents now stays beside the article while reading, as a minimal rail with one line per section.</li>
-<li><span class="date">2026-12-06</span> Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed.</li>
+<li><span class="date">2026-12-06</span> Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed. The byline shows the author’s name as on the rest of the site, with a portrait, and a short author card comes before those links.</li>
 </ul>
 </div>
 
