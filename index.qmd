@@ -1,5 +1,5 @@
 ---
-title: "Ideas, experiments, and *things I'm learning*."
+title: "Ideas, experiments, and things I'm learning."
 description: "I write about concepts I'm exploring, systems I'm building, and questions I find interesting. Much of my work revolves around artificial intelligence, mathematics, and computing, but my curiosity extends beyond any single field."
 listing:
   # Mark one published article featured: true. Never promote fixtures or demos.
@@ -53,17 +53,12 @@ anchor-sections: false
 ---
 
 ```{=html}
-<div class="home-byline">
-  <a class="who" href="about.html" style="text-decoration:none">
-    <img src="profile.jpg" alt="" width="40" height="40">
-    <span><strong>Désiré Soussou</strong>Data science · Télécom Paris &amp; INPT</span>
-  </a>
-  <nav class="profile-links" aria-label="Public profiles">
-    <a href="https://github.com/desire-del">GitHub</a>
-    <a href="https://www.linkedin.com/in/desiresoussou">LinkedIn</a>
-    <a href="https://huggingface.co/autodidacte228">Hugging Face</a>
-  </nav>
-</div>
+<nav class="profile-links" aria-label="Public profiles">
+  <a href="https://github.com/desire-del">GitHub</a>
+  <a href="https://www.linkedin.com/in/desiresoussou">LinkedIn</a>
+  <a href="https://huggingface.co/autodidacte228">Hugging Face</a>
+  <a href="about.html">About me</a>
+</nav>
 ```
 
 :::: {.home-featured}
