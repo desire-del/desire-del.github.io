@@ -77,7 +77,7 @@ This guide is for anyone, human or AI agent, who writes, reviews or illustrates 
 - **External images:** only under a compatible license, credited in the caption and in "Image credits", and recorded in the post's attribution file.
 - **Interactive demos:** dependency-free ES modules in `demos/`, covered by Node tests.
 - Every figure has an id (`#fig-…`), a caption that states the takeaway in full sentences, and a detailed `fig-alt` describing what is shown (axes, values, labels). Refer to it in the text with `@fig-…`.
-- **Palette:** reduced. Near-white background `#fbfbfa`, dark ink `#26282c`, one blue accent `#2f5f98`. Every figure must read well in both light and dark mode.
+- **Palette:** reduced. Warm paper background `#f7f5f0`, deep ink `#24221f`, one blue accent `#2a56a0`. Every figure must read well in both light and dark mode.
 - **Cover images:** not used. The listing template shows no image and social cards are not enabled. An AI-generated image, if any, is a conceptual illustration only — never a data figure or an exact diagram. It is credited as AI-generated, and its prompt and model are recorded in the post folder.
 
 ## 8. Citations and sources
