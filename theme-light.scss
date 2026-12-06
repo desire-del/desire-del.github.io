@@ -1,15 +1,21 @@
 /*-- scss:defaults --*/
-// Paper and ink, with terracotta reserved for interactive accents.
+// Warm paper, deep ink, one blue accent (the logo's blue).
 $body-bg: #f7f5f0;
-$body-color: #35332f;
-$link-color: #934a34;
-$link-hover-color: #713622;
-$border-color: #ded9d0;
+$body-color: #24221f;
+$link-color: #2a56a0;
+$link-hover-color: #1b3d78;
+$border-color: #e3dfd5;
 $navbar-bg: #f7f5f0;
-$navbar-fg: #35332f;
-$navbar-hl: #934a34;
-$input-bg: #fffdfa;
-$input-color: #35332f;
-$input-border-color: #ded9d0;
-$input-placeholder-color: #716b63;
-$input-focus-border-color: #934a34;
+$navbar-fg: #3a3733;
+$navbar-hl: #2a56a0;
+$footer-bg: #f7f5f0;
+$footer-fg: #6f6a62;
+$input-bg: #fffdf8;
+$input-color: #24221f;
+$input-border-color: #dcd7cb;
+$input-placeholder-color: #8a857b;
+$input-focus-border-color: #2a56a0;
+$font-family-sans-serif: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+$font-family-monospace: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+$headings-font-weight: 600;
+$code-color: #34507a;

@@ -1,0 +1,6 @@
+# Exact direct dependency versions from the executed Python 3.14 CPU environment.
+numpy==2.5.5
+matplotlib==3.11.2
+torch==2.15.0
+gymnasium==1.4.0
+pytest==9.2.0

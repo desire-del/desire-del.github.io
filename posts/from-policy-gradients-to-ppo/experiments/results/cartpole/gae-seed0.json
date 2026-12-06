@@ -1,0 +1,1237 @@
+{
+  "config": {
+    "algorithm": "gae",
+    "steps": 6000,
+    "seed": 0,
+    "rollout": 512,
+    "minibatch": 64,
+    "epochs": 4,
+    "mc_episodes": 8,
+    "eval_every": 2000,
+    "eval_episodes": 5,
+    "lr": 0.0003,
+    "gamma": 0.99,
+    "lam": 0.95,
+    "clip": 0.2,
+    "entropy": 0.0,
+    "value_coef": 0.5,
+    "value_clip": 0.0,
+    "max_grad_norm": 0.5,
+    "target_kl": 0.02,
+    "normalize_adv": true,
+    "output": "C:\\Users\\Utilisateur\\Desktop\\Projects\\personal-blog\\posts\\from-policy-gradients-to-ppo\\experiments\\results\\cartpole"
+  },
+  "evaluation": [
+    {
+      "interactions": 0,
+      "mean_return": 26.4,
+      "returns": [
+        23.0,
+        29.0,
+        23.0,
+        14.0,
+        43.0
+      ],
+      "seconds": 0.034924299994600005
+    },
+    {
+      "interactions": 2048,
+      "mean_return": 16.8,
+      "returns": [
+        24.0,
+        11.0,
+        10.0,
+        13.0,
+        26.0
+      ],
+      "seconds": 1.7378896000009263
+    },
+    {
+      "interactions": 4096,
+      "mean_return": 16.8,
+      "returns": [
+        24.0,
+        11.0,
+        10.0,
+        13.0,
+        26.0
+      ],
+      "seconds": 3.4855658000014955
+    },
+    {
+      "interactions": 6000,
+      "mean_return": 20.8,
+      "returns": [
+        24.0,
+        11.0,
+        10.0,
+        19.0,
+        40.0
+      ],
+      "seconds": 5.064409499995236
+    }
+  ],
+  "episodes": [
+    {
+      "interactions": 14,
+      "return_": 14.0
+    },
+    {
+      "interactions": 35,
+      "return_": 21.0
+    },
+    {
+      "interactions": 58,
+      "return_": 23.0
+    },
+    {
+      "interactions": 77,
+      "return_": 19.0
+    },
+    {
+      "interactions": 91,
+      "return_": 14.0
+    },
+    {
+      "interactions": 108,
+      "return_": 17.0
+    },
+    {
+      "interactions": 145,
+      "return_": 37.0
+    },
+    {
+      "interactions": 156,
+      "return_": 11.0
+    },
+    {
+      "interactions": 168,
+      "return_": 12.0
+    },
+    {
+      "interactions": 187,
+      "return_": 19.0
+    },
+    {
+      "interactions": 202,
+      "return_": 15.0
+    },
+    {
+      "interactions": 215,
+      "return_": 13.0
+    },
+    {
+      "interactions": 254,
+      "return_": 39.0
+    },
+    {
+      "interactions": 298,
+      "return_": 44.0
+    },
+    {
+      "interactions": 311,
+      "return_": 13.0
+    },
+    {
+      "interactions": 323,
+      "return_": 12.0
+    },
+    {
+      "interactions": 345,
+      "return_": 22.0
+    },
+    {
+      "interactions": 361,
+      "return_": 16.0
+    },
+    {
+      "interactions": 374,
+      "return_": 13.0
+    },
+    {
+      "interactions": 411,
+      "return_": 37.0
+    },
+    {
+      "interactions": 428,
+      "return_": 17.0
+    },
+    {
+      "interactions": 443,
+      "return_": 15.0
+    },
+    {
+      "interactions": 477,
+      "return_": 34.0
+    },
+    {
+      "interactions": 501,
+      "return_": 24.0
+    },
+    {
+      "interactions": 513,
+      "return_": 12.0
+    },
+    {
+      "interactions": 526,
+      "return_": 13.0
+    },
+    {
+      "interactions": 545,
+      "return_": 19.0
+    },
+    {
+      "interactions": 562,
+      "return_": 17.0
+    },
+    {
+      "interactions": 608,
+      "return_": 46.0
+    },
+    {
+      "interactions": 620,
+      "return_": 12.0
+    },
+    {
+      "interactions": 644,
+      "return_": 24.0
+    },
+    {
+      "interactions": 656,
+      "return_": 12.0
+    },
+    {
+      "interactions": 686,
+      "return_": 30.0
+    },
+    {
+      "interactions": 710,
+      "return_": 24.0
+    },
+    {
+      "interactions": 730,
+      "return_": 20.0
+    },
+    {
+      "interactions": 748,
+      "return_": 18.0
+    },
+    {
+      "interactions": 760,
+      "return_": 12.0
+    },
+    {
+      "interactions": 790,
+      "return_": 30.0
+    },
+    {
+      "interactions": 834,
+      "return_": 44.0
+    },
+    {
+      "interactions": 860,
+      "return_": 26.0
+    },
+    {
+      "interactions": 873,
+      "return_": 13.0
+    },
+    {
+      "interactions": 886,
+      "return_": 13.0
+    },
+    {
+      "interactions": 931,
+      "return_": 45.0
+    },
+    {
+      "interactions": 951,
+      "return_": 20.0
+    },
+    {
+      "interactions": 988,
+      "return_": 37.0
+    },
+    {
+      "interactions": 1004,
+      "return_": 16.0
+    },
+    {
+      "interactions": 1019,
+      "return_": 15.0
+    },
+    {
+      "interactions": 1044,
+      "return_": 25.0
+    },
+    {
+      "interactions": 1056,
+      "return_": 12.0
+    },
+    {
+      "interactions": 1067,
+      "return_": 11.0
+    },
+    {
+      "interactions": 1089,
+      "return_": 22.0
+    },
+    {
+      "interactions": 1116,
+      "return_": 27.0
+    },
+    {
+      "interactions": 1130,
+      "return_": 14.0
+    },
+    {
+      "interactions": 1153,
+      "return_": 23.0
+    },
+    {
+      "interactions": 1169,
+      "return_": 16.0
+    },
+    {
+      "interactions": 1181,
+      "return_": 12.0
+    },
+    {
+      "interactions": 1195,
+      "return_": 14.0
+    },
+    {
+      "interactions": 1208,
+      "return_": 13.0
+    },
+    {
+      "interactions": 1247,
+      "return_": 39.0
+    },
+    {
+      "interactions": 1277,
+      "return_": 30.0
+    },
+    {
+      "interactions": 1301,
+      "return_": 24.0
+    },
+    {
+      "interactions": 1329,
+      "return_": 28.0
+    },
+    {
+      "interactions": 1341,
+      "return_": 12.0
+    },
+    {
+      "interactions": 1362,
+      "return_": 21.0
+    },
+    {
+      "interactions": 1374,
+      "return_": 12.0
+    },
+    {
+      "interactions": 1401,
+      "return_": 27.0
+    },
+    {
+      "interactions": 1420,
+      "return_": 19.0
+    },
+    {
+      "interactions": 1435,
+      "return_": 15.0
+    },
+    {
+      "interactions": 1449,
+      "return_": 14.0
+    },
+    {
+      "interactions": 1470,
+      "return_": 21.0
+    },
+    {
+      "interactions": 1511,
+      "return_": 41.0
+    },
+    {
+      "interactions": 1534,
+      "return_": 23.0
+    },
+    {
+      "interactions": 1554,
+      "return_": 20.0
+    },
+    {
+      "interactions": 1568,
+      "return_": 14.0
+    },
+    {
+      "interactions": 1589,
+      "return_": 21.0
+    },
+    {
+      "interactions": 1603,
+      "return_": 14.0
+    },
+    {
+      "interactions": 1621,
+      "return_": 18.0
+    },
+    {
+      "interactions": 1638,
+      "return_": 17.0
+    },
+    {
+      "interactions": 1666,
+      "return_": 28.0
+    },
+    {
+      "interactions": 1702,
+      "return_": 36.0
+    },
+    {
+      "interactions": 1734,
+      "return_": 32.0
+    },
+    {
+      "interactions": 1756,
+      "return_": 22.0
+    },
+    {
+      "interactions": 1809,
+      "return_": 53.0
+    },
+    {
+      "interactions": 1829,
+      "return_": 20.0
+    },
+    {
+      "interactions": 1846,
+      "return_": 17.0
+    },
+    {
+      "interactions": 1872,
+      "return_": 26.0
+    },
+    {
+      "interactions": 1883,
+      "return_": 11.0
+    },
+    {
+      "interactions": 1893,
+      "return_": 10.0
+    },
+    {
+      "interactions": 1905,
+      "return_": 12.0
+    },
+    {
+      "interactions": 1953,
+      "return_": 48.0
+    },
+    {
+      "interactions": 1967,
+      "return_": 14.0
+    },
+    {
+      "interactions": 1978,
+      "return_": 11.0
+    },
+    {
+      "interactions": 1996,
+      "return_": 18.0
+    },
+    {
+      "interactions": 2018,
+      "return_": 22.0
+    },
+    {
+      "interactions": 2056,
+      "return_": 38.0
+    },
+    {
+      "interactions": 2076,
+      "return_": 20.0
+    },
+    {
+      "interactions": 2101,
+      "return_": 25.0
+    },
+    {
+      "interactions": 2117,
+      "return_": 16.0
+    },
+    {
+      "interactions": 2129,
+      "return_": 12.0
+    },
+    {
+      "interactions": 2149,
+      "return_": 20.0
+    },
+    {
+      "interactions": 2169,
+      "return_": 20.0
+    },
+    {
+      "interactions": 2179,
+      "return_": 10.0
+    },
+    {
+      "interactions": 2197,
+      "return_": 18.0
+    },
+    {
+      "interactions": 2222,
+      "return_": 25.0
+    },
+    {
+      "interactions": 2254,
+      "return_": 32.0
+    },
+    {
+      "interactions": 2274,
+      "return_": 20.0
+    },
+    {
+      "interactions": 2298,
+      "return_": 24.0
+    },
+    {
+      "interactions": 2317,
+      "return_": 19.0
+    },
+    {
+      "interactions": 2351,
+      "return_": 34.0
+    },
+    {
+      "interactions": 2376,
+      "return_": 25.0
+    },
+    {
+      "interactions": 2420,
+      "return_": 44.0
+    },
+    {
+      "interactions": 2458,
+      "return_": 38.0
+    },
+    {
+      "interactions": 2479,
+      "return_": 21.0
+    },
+    {
+      "interactions": 2506,
+      "return_": 27.0
+    },
+    {
+      "interactions": 2530,
+      "return_": 24.0
+    },
+    {
+      "interactions": 2548,
+      "return_": 18.0
+    },
+    {
+      "interactions": 2573,
+      "return_": 25.0
+    },
+    {
+      "interactions": 2601,
+      "return_": 28.0
+    },
+    {
+      "interactions": 2614,
+      "return_": 13.0
+    },
+    {
+      "interactions": 2630,
+      "return_": 16.0
+    },
+    {
+      "interactions": 2646,
+      "return_": 16.0
+    },
+    {
+      "interactions": 2666,
+      "return_": 20.0
+    },
+    {
+      "interactions": 2693,
+      "return_": 27.0
+    },
+    {
+      "interactions": 2711,
+      "return_": 18.0
+    },
+    {
+      "interactions": 2726,
+      "return_": 15.0
+    },
+    {
+      "interactions": 2741,
+      "return_": 15.0
+    },
+    {
+      "interactions": 2759,
+      "return_": 18.0
+    },
+    {
+      "interactions": 2771,
+      "return_": 12.0
+    },
+    {
+      "interactions": 2828,
+      "return_": 57.0
+    },
+    {
+      "interactions": 2841,
+      "return_": 13.0
+    },
+    {
+      "interactions": 2854,
+      "return_": 13.0
+    },
+    {
+      "interactions": 2883,
+      "return_": 29.0
+    },
+    {
+      "interactions": 2915,
+      "return_": 32.0
+    },
+    {
+      "interactions": 2964,
+      "return_": 49.0
+    },
+    {
+      "interactions": 2974,
+      "return_": 10.0
+    },
+    {
+      "interactions": 3000,
+      "return_": 26.0
+    },
+    {
+      "interactions": 3017,
+      "return_": 17.0
+    },
+    {
+      "interactions": 3032,
+      "return_": 15.0
+    },
+    {
+      "interactions": 3056,
+      "return_": 24.0
+    },
+    {
+      "interactions": 3073,
+      "return_": 17.0
+    },
+    {
+      "interactions": 3103,
+      "return_": 30.0
+    },
+    {
+      "interactions": 3142,
+      "return_": 39.0
+    },
+    {
+      "interactions": 3180,
+      "return_": 38.0
+    },
+    {
+      "interactions": 3197,
+      "return_": 17.0
+    },
+    {
+      "interactions": 3213,
+      "return_": 16.0
+    },
+    {
+      "interactions": 3247,
+      "return_": 34.0
+    },
+    {
+      "interactions": 3270,
+      "return_": 23.0
+    },
+    {
+      "interactions": 3282,
+      "return_": 12.0
+    },
+    {
+      "interactions": 3318,
+      "return_": 36.0
+    },
+    {
+      "interactions": 3333,
+      "return_": 15.0
+    },
+    {
+      "interactions": 3360,
+      "return_": 27.0
+    },
+    {
+      "interactions": 3392,
+      "return_": 32.0
+    },
+    {
+      "interactions": 3424,
+      "return_": 32.0
+    },
+    {
+      "interactions": 3441,
+      "return_": 17.0
+    },
+    {
+      "interactions": 3465,
+      "return_": 24.0
+    },
+    {
+      "interactions": 3489,
+      "return_": 24.0
+    },
+    {
+      "interactions": 3525,
+      "return_": 36.0
+    },
+    {
+      "interactions": 3548,
+      "return_": 23.0
+    },
+    {
+      "interactions": 3574,
+      "return_": 26.0
+    },
+    {
+      "interactions": 3589,
+      "return_": 15.0
+    },
+    {
+      "interactions": 3643,
+      "return_": 54.0
+    },
+    {
+      "interactions": 3696,
+      "return_": 53.0
+    },
+    {
+      "interactions": 3714,
+      "return_": 18.0
+    },
+    {
+      "interactions": 3725,
+      "return_": 11.0
+    },
+    {
+      "interactions": 3741,
+      "return_": 16.0
+    },
+    {
+      "interactions": 3757,
+      "return_": 16.0
+    },
+    {
+      "interactions": 3769,
+      "return_": 12.0
+    },
+    {
+      "interactions": 3790,
+      "return_": 21.0
+    },
+    {
+      "interactions": 3843,
+      "return_": 53.0
+    },
+    {
+      "interactions": 3894,
+      "return_": 51.0
+    },
+    {
+      "interactions": 3922,
+      "return_": 28.0
+    },
+    {
+      "interactions": 3942,
+      "return_": 20.0
+    },
+    {
+      "interactions": 3953,
+      "return_": 11.0
+    },
+    {
+      "interactions": 3971,
+      "return_": 18.0
+    },
+    {
+      "interactions": 4004,
+      "return_": 33.0
+    },
+    {
+      "interactions": 4036,
+      "return_": 32.0
+    },
+    {
+      "interactions": 4064,
+      "return_": 28.0
+    },
+    {
+      "interactions": 4087,
+      "return_": 23.0
+    },
+    {
+      "interactions": 4101,
+      "return_": 14.0
+    },
+    {
+      "interactions": 4149,
+      "return_": 48.0
+    },
+    {
+      "interactions": 4200,
+      "return_": 51.0
+    },
+    {
+      "interactions": 4219,
+      "return_": 19.0
+    },
+    {
+      "interactions": 4230,
+      "return_": 11.0
+    },
+    {
+      "interactions": 4243,
+      "return_": 13.0
+    },
+    {
+      "interactions": 4269,
+      "return_": 26.0
+    },
+    {
+      "interactions": 4291,
+      "return_": 22.0
+    },
+    {
+      "interactions": 4316,
+      "return_": 25.0
+    },
+    {
+      "interactions": 4331,
+      "return_": 15.0
+    },
+    {
+      "interactions": 4343,
+      "return_": 12.0
+    },
+    {
+      "interactions": 4379,
+      "return_": 36.0
+    },
+    {
+      "interactions": 4391,
+      "return_": 12.0
+    },
+    {
+      "interactions": 4414,
+      "return_": 23.0
+    },
+    {
+      "interactions": 4444,
+      "return_": 30.0
+    },
+    {
+      "interactions": 4478,
+      "return_": 34.0
+    },
+    {
+      "interactions": 4496,
+      "return_": 18.0
+    },
+    {
+      "interactions": 4513,
+      "return_": 17.0
+    },
+    {
+      "interactions": 4543,
+      "return_": 30.0
+    },
+    {
+      "interactions": 4562,
+      "return_": 19.0
+    },
+    {
+      "interactions": 4573,
+      "return_": 11.0
+    },
+    {
+      "interactions": 4592,
+      "return_": 19.0
+    },
+    {
+      "interactions": 4604,
+      "return_": 12.0
+    },
+    {
+      "interactions": 4615,
+      "return_": 11.0
+    },
+    {
+      "interactions": 4632,
+      "return_": 17.0
+    },
+    {
+      "interactions": 4656,
+      "return_": 24.0
+    },
+    {
+      "interactions": 4689,
+      "return_": 33.0
+    },
+    {
+      "interactions": 4726,
+      "return_": 37.0
+    },
+    {
+      "interactions": 4744,
+      "return_": 18.0
+    },
+    {
+      "interactions": 4761,
+      "return_": 17.0
+    },
+    {
+      "interactions": 4798,
+      "return_": 37.0
+    },
+    {
+      "interactions": 4816,
+      "return_": 18.0
+    },
+    {
+      "interactions": 4851,
+      "return_": 35.0
+    },
+    {
+      "interactions": 4861,
+      "return_": 10.0
+    },
+    {
+      "interactions": 4887,
+      "return_": 26.0
+    },
+    {
+      "interactions": 4940,
+      "return_": 53.0
+    },
+    {
+      "interactions": 4959,
+      "return_": 19.0
+    },
+    {
+      "interactions": 4975,
+      "return_": 16.0
+    },
+    {
+      "interactions": 5014,
+      "return_": 39.0
+    },
+    {
+      "interactions": 5026,
+      "return_": 12.0
+    },
+    {
+      "interactions": 5059,
+      "return_": 33.0
+    },
+    {
+      "interactions": 5096,
+      "return_": 37.0
+    },
+    {
+      "interactions": 5117,
+      "return_": 21.0
+    },
+    {
+      "interactions": 5127,
+      "return_": 10.0
+    },
+    {
+      "interactions": 5142,
+      "return_": 15.0
+    },
+    {
+      "interactions": 5161,
+      "return_": 19.0
+    },
+    {
+      "interactions": 5179,
+      "return_": 18.0
+    },
+    {
+      "interactions": 5189,
+      "return_": 10.0
+    },
+    {
+      "interactions": 5209,
+      "return_": 20.0
+    },
+    {
+      "interactions": 5224,
+      "return_": 15.0
+    },
+    {
+      "interactions": 5243,
+      "return_": 19.0
+    },
+    {
+      "interactions": 5263,
+      "return_": 20.0
+    },
+    {
+      "interactions": 5286,
+      "return_": 23.0
+    },
+    {
+      "interactions": 5341,
+      "return_": 55.0
+    },
+    {
+      "interactions": 5374,
+      "return_": 33.0
+    },
+    {
+      "interactions": 5391,
+      "return_": 17.0
+    },
+    {
+      "interactions": 5407,
+      "return_": 16.0
+    },
+    {
+      "interactions": 5423,
+      "return_": 16.0
+    },
+    {
+      "interactions": 5443,
+      "return_": 20.0
+    },
+    {
+      "interactions": 5457,
+      "return_": 14.0
+    },
+    {
+      "interactions": 5481,
+      "return_": 24.0
+    },
+    {
+      "interactions": 5511,
+      "return_": 30.0
+    },
+    {
+      "interactions": 5535,
+      "return_": 24.0
+    },
+    {
+      "interactions": 5562,
+      "return_": 27.0
+    },
+    {
+      "interactions": 5574,
+      "return_": 12.0
+    },
+    {
+      "interactions": 5591,
+      "return_": 17.0
+    },
+    {
+      "interactions": 5613,
+      "return_": 22.0
+    },
+    {
+      "interactions": 5634,
+      "return_": 21.0
+    },
+    {
+      "interactions": 5696,
+      "return_": 62.0
+    },
+    {
+      "interactions": 5714,
+      "return_": 18.0
+    },
+    {
+      "interactions": 5743,
+      "return_": 29.0
+    },
+    {
+      "interactions": 5775,
+      "return_": 32.0
+    },
+    {
+      "interactions": 5788,
+      "return_": 13.0
+    },
+    {
+      "interactions": 5839,
+      "return_": 51.0
+    },
+    {
+      "interactions": 5881,
+      "return_": 42.0
+    },
+    {
+      "interactions": 5898,
+      "return_": 17.0
+    },
+    {
+      "interactions": 5938,
+      "return_": 40.0
+    },
+    {
+      "interactions": 5954,
+      "return_": 16.0
+    },
+    {
+      "interactions": 5965,
+      "return_": 11.0
+    },
+    {
+      "interactions": 5986,
+      "return_": 21.0
+    }
+  ],
+  "updates": [
+    {
+      "interactions": 512,
+      "optimizer_steps": 1,
+      "approx_kl": 7.987930439412594e-05,
+      "clip_fraction": 0.0,
+      "entropy": 0.6896011829376221,
+      "value_loss": 41.88473129272461,
+      "explained_variance": -0.015020247048843638,
+      "early_stop": false
+    },
+    {
+      "interactions": 1024,
+      "optimizer_steps": 1,
+      "approx_kl": 5.391309969127178e-05,
+      "clip_fraction": 0.0,
+      "entropy": 0.6900367140769958,
+      "value_loss": 46.44150161743164,
+      "explained_variance": -0.004490282127594503,
+      "early_stop": false
+    },
+    {
+      "interactions": 1536,
+      "optimizer_steps": 1,
+      "approx_kl": 5.687330849468708e-05,
+      "clip_fraction": 0.0,
+      "entropy": 0.6905368566513062,
+      "value_loss": 39.564369201660156,
+      "explained_variance": -0.01145622137674751,
+      "early_stop": false
+    },
+    {
+      "interactions": 2048,
+      "optimizer_steps": 1,
+      "approx_kl": 4.3721520341932774e-05,
+      "clip_fraction": 0.0,
+      "entropy": 0.6909627914428711,
+      "value_loss": 45.47753143310547,
+      "explained_variance": -0.006211562919833602,
+      "early_stop": false
+    },
+    {
+      "interactions": 2560,
+      "optimizer_steps": 1,
+      "approx_kl": 4.9381982535123825e-05,
+      "clip_fraction": 0.0,
+      "entropy": 0.6911554932594299,
+      "value_loss": 42.98027801513672,
+      "explained_variance": -0.00783164273859338,
+      "early_stop": false
+    },
+    {
+      "interactions": 3072,
+      "optimizer_steps": 1,
+      "approx_kl": 4.731747321784496e-05,
+      "clip_fraction": 0.0,
+      "entropy": 0.6912167072296143,
+      "value_loss": 43.84934997558594,
+      "explained_variance": -0.0024806947788844624,
+      "early_stop": false
+    },
+    {
+      "interactions": 3584,
+      "optimizer_steps": 1,
+      "approx_kl": 3.878423012793064e-05,
+      "clip_fraction": 0.0,
+      "entropy": 0.6913193464279175,
+      "value_loss": 48.16624069213867,
+      "explained_variance": 0.0019288314198581125,
+      "early_stop": false
+    },
+    {
+      "interactions": 4096,
+      "optimizer_steps": 1,
+      "approx_kl": 3.619492053985596e-05,
+      "clip_fraction": 0.0,
+      "entropy": 0.691241979598999,
+      "value_loss": 55.17867660522461,
+      "explained_variance": -0.004948354630511798,
+      "early_stop": false
+    },
+    {
+      "interactions": 4608,
+      "optimizer_steps": 1,
+      "approx_kl": 5.9077865444123745e-05,
+      "clip_fraction": 0.0,
+      "entropy": 0.6913387179374695,
+      "value_loss": 45.36790084838867,
+      "explained_variance": -0.012064838313548876,
+      "early_stop": false
+    },
+    {
+      "interactions": 5120,
+      "optimizer_steps": 1,
+      "approx_kl": 4.048529081046581e-05,
+      "clip_fraction": 0.0,
+      "entropy": 0.6913119554519653,
+      "value_loss": 50.279945373535156,
+      "explained_variance": -0.005555825450176188,
+      "early_stop": false
+    },
+    {
+      "interactions": 5632,
+      "optimizer_steps": 1,
+      "approx_kl": 4.454934969544411e-05,
+      "clip_fraction": 0.0,
+      "entropy": 0.6903042793273926,
+      "value_loss": 39.473655700683594,
+      "explained_variance": -0.0026610861674802866,
+      "early_stop": false
+    },
+    {
+      "interactions": 6000,
+      "optimizer_steps": 1,
+      "approx_kl": 3.7850000808248296e-05,
+      "clip_fraction": 0.0,
+      "entropy": 0.6896314024925232,
+      "value_loss": 57.063655853271484,
+      "explained_variance": 0.0023794004235007105,
+      "early_stop": false
+    }
+  ],
+  "versions": {
+    "torch": "2.15.0+cpu",
+    "numpy": "2.5.5",
+    "gymnasium": "1.4.0"
+  },
+  "actual_interactions": 6000,
+  "seconds": 5.064413899999636
+}

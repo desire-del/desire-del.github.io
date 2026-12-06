@@ -1,0 +1,13 @@
+<script>
+// Table of contents: short labels and full-title tooltips.
+// A heading written as  ## A long title {toc-label="Short"}  shows "Short" in the TOC.
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("#TOC a.nav-link").forEach((link) => {
+    const id = decodeURIComponent((link.getAttribute("href") || "").replace(/^#/, ""));
+    const target = id ? document.getElementById(id) : null;
+    const label = target?.dataset.tocLabel || target?.querySelector("h1, h2, h3, h4")?.dataset.tocLabel;
+    link.title = link.textContent.trim();
+    if (label) link.textContent = label;
+  });
+});
+</script>

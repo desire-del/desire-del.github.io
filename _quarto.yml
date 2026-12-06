@@ -21,19 +21,37 @@ website:
     logo: assets/soussou.svg
     logo-alt: "soussou. home"
     right:
-      - text: Posts
+      - text: Writing
         href: writing.qmd
+      - text: Topics
+        href: topics.qmd
       - text: Projects
         href: projects.qmd
-      - about.qmd
-      - text: RSS
+      - text: About
+        href: about.qmd
+  page-footer:
+    left: "© 2026 Désiré Soussou"
+    right:
+      - icon: github
+        href: https://github.com/desire-del
+        aria-label: GitHub
+      - icon: linkedin
+        href: https://www.linkedin.com/in/desiresoussou
+        aria-label: LinkedIn
+      - text: Hugging Face
+        href: https://huggingface.co/autodidacte228
+      - icon: rss
         href: index.xml
+        aria-label: RSS feed
 format:
   html:
     theme:
       light: [cosmo, brand, theme-light.scss]
       dark: [cosmo, brand, theme-dark.scss]
     css: styles.css
+    include-after-body:
+      - assets/toc-labels.html
+      - assets/table-scroll.html
 
 
 
