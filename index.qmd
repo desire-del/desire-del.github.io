@@ -81,7 +81,7 @@ anchor-sections: false
 <div class="home-byline">
   <a class="who" href="about.html" style="text-decoration:none">
     <img src="profile.jpg" alt="" width="40" height="40">
-    <span><strong>Désiré Soussou</strong>Data science · Télécom Paris &amp; INPT</span>
+    <span><strong>Désiré Soussou</strong>Data science · Télécom Paris</span>
   </a>
   <nav class="profile-links" aria-label="Public profiles">
     <a href="https://github.com/desire-del">GitHub</a>
