@@ -52,7 +52,7 @@ The Hi!ckathon is a student data-science competition run by [Hi! PARIS](https://
 <summary>Changelog</summary>
 
 - **2026-12-07.** First version: the challenge, the weekend, and method v7 in detail.
-- **2026-12-07.** Redrew the architecture diagram in a flat, paper style; removed links to the team's unpublished notes.
+- **2026-12-07.** Redrew the architecture diagram in a flat, paper style; removed links to the team's unpublished notes. Redrew the bridge diagram in the same style.
 
 </details>
 
@@ -290,7 +290,7 @@ The teacher reads English. Applying it to French text would be meaningless, and 
 The **bridge** is a regression from those columns to the teacher's score. It is trained on English speeches, where the teacher can be applied, and then used on French speeches, where it cannot:
 
 ::: {#fig-bridge .excalidraw .column-page-right}
-![](figures/fig-v7-bridge.svg){fig-alt="Three rows. Row 1, choose columns that mean the same thing in both languages: 179 candidate columns (nrc_*, glove_mean_*, en_*, ctx_* computed on the English translation; native_* computed on the original text) go to an adversarial check, one column at a time, measuring the AUC for separating 20,000 English from 20,000 French speeches, then to: drop native_* columns with AUC above 0.70, 6 columns with AUC 0.705 to 0.889, leaving 173 columns. A dashed arrow takes these columns to row 2. Row 2, learn the teacher's score from those columns on English: 150,000 English speeches (75,000 Commons plus 75,000 Congress); inputs the 173 columns, target the teacher's score of the speech; LightGBM plus MLP (128, 64) averaged, out-of-fold Pearson 0.916 for valence and 0.839 for arousal, 5 folds grouped by sitting. An arrow labeled trained bridge goes down to row 3. Row 3, apply the bridge to French: French speech (Assemblée, Sénat), the same 173 columns, predicted teacher score on the teacher's raw scale. Note: audience-reaction columns (applause, laughter, interruptions) are never inputs."}
+![](figures/fig-v7-bridge.svg){fig-alt="Three panels. (a) Filter the columns: 179 candidate columns, nrc, glove, en and ctx computed on the English translation and native_* computed on the original text. For each column, the AUC for telling 20,000 English from 20,000 French speeches; the axis starts at the 0.70 threshold. Six native_* columns exceed it, with AUC 0.889, 0.751, 0.723, 0.718, 0.706 and 0.705, and are dropped; eleven translation columns between 0.705 and 0.730 are kept because their separation comes from length; 162 others are at or below 0.70. 173 of 179 columns are kept. (b) Distill f on English: 150,000 English speeches from the Commons and Congress go to the teacher f, which gives the target y, and to the 173 columns X; the bridge g, LightGBM plus MLP, learns y from X, with out-of-fold Pearson 0.916 for valence and 0.839 for arousal over 5 folds grouped by sitting. (c) Apply to French: a French speech gives the same 173 columns, the trained g maps them to an approximation of f on the teacher's scale. Applause, laughter and interruptions are never inputs and are kept for the validity checks. The assumption that the columns mean the same in both languages is tested, not proven."}
 
 Bridge v2. Columns that betray the language are removed first, because the bridge would otherwise learn something true of English speeches and apply it to French ones where it does not hold. It is then trained on English to reproduce the teacher, and applied unchanged to French.
 :::
