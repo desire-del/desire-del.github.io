@@ -1,0 +1,2119 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.19">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Désiré Soussou">
+<meta name="dcterms.date" content="2026-12-07">
+<meta name="description" content="A report on the Hi!ckathon 2026 and a detailed walk through our v7 method: PPMI+SVD vectors, political adaptation, a French bridge chosen by adversarial checks, and a fixed calibration.">
+
+<title>Reading Emotion in Parliament Without a Single Label – soussou.</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../assets/soussou.svg" rel="icon" type="image/svg+xml">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-43475237f2d03ad90b30e041b1f3d13b.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-cb32cf05f2b4f720cf57c311d7e9d04e.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-43475237f2d03ad90b30e041b1f3d13b.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-0b589ad27a416b2e45ee3edb5b402359.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-73ce110d2cb5ba0c789c277c8e9bfa0a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-0b589ad27a416b2e45ee3edb5b402359.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+<meta property="og:title" content="Reading Emotion in Parliament Without a Single Label – soussou.">
+<meta property="og:description" content="A report on the Hi!ckathon 2026 and a detailed walk through our v7 method: PPMI+SVD vectors, political adaptation, a French bridge chosen by adversarial checks, and a fixed calibration.">
+<meta property="og:image" content="https://desire-del.github.io/projects/hickathon-2026/social-card.png">
+<meta property="og:site_name" content="soussou.">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:alt" content="soussou. title card: Reading Emotion in Parliament Without a Single Label">
+<meta name="twitter:title" content="Reading Emotion in Parliament Without a Single Label – soussou.">
+<meta name="twitter:description" content="A report on the Hi!ckathon 2026 and a detailed walk through our v7 method: PPMI+SVD vectors, political adaptation, a French bridge chosen by adversarial checks, and a fixed calibration.">
+<meta name="twitter:image" content="https://desire-del.github.io/projects/hickathon-2026/social-card.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:image:alt" content="soussou. title card: Reading Emotion in Parliament Without a Single Label">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+
+<body class="nav-fixed journal-post quarto-light"><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+      // Hack to workaround the fact that safari doesn't
+      // properly recolor the scrollbar when toggling (#1455)
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const darkModeDefault = authorPrefersDark;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="../../index.html" class="navbar-brand navbar-brand-logo">
+    <img src="../../assets/soussou.svg" alt="soussou. home" class="navbar-logo light-content">
+    <img src="../../assets/soussou.svg" alt="soussou. home" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">soussou.</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../writing.html"> 
+<span class="menu-text">Writing</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../projects.html"> 
+<span class="menu-text">Projects</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../about.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode"><i class="bi"></i></a>
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#sec-challenge" id="toc-sec-challenge" class="nav-link active" data-scroll-target="#sec-challenge">The challenge</a>
+  <ul class="collapse">
+  <li><a href="#two-numbers-per-speech" id="toc-two-numbers-per-speech" class="nav-link" data-scroll-target="#two-numbers-per-speech">Two numbers per speech</a></li>
+  <li><a href="#the-metric-rewards-ranking-level-and-spread" id="toc-the-metric-rewards-ranking-level-and-spread" class="nav-link" data-scroll-target="#the-metric-rewards-ranking-level-and-spread">The metric rewards ranking, level and spread</a></li>
+  <li><a href="#four-constraints" id="toc-four-constraints" class="nav-link" data-scroll-target="#four-constraints">Four constraints</a></li>
+  </ul></li>
+  <li><a href="#sec-weekend" id="toc-sec-weekend" class="nav-link" data-scroll-target="#sec-weekend">How the weekend went</a>
+  <ul class="collapse">
+  <li><a href="#six-people-one-repository" id="toc-six-people-one-repository" class="nav-link" data-scroll-target="#six-people-one-repository">Six people, one repository</a></li>
+  <li><a href="#from-lexicons-to-v7" id="toc-from-lexicons-to-v7" class="nav-link" data-scroll-target="#from-lexicons-to-v7">From lexicons to v7</a></li>
+  <li><a href="#what-we-handed-in" id="toc-what-we-handed-in" class="nav-link" data-scroll-target="#what-we-handed-in">What we handed in</a></li>
+  </ul></li>
+  <li><a href="#sec-glance" id="toc-sec-glance" class="nav-link" data-scroll-target="#sec-glance">Method v7 at a glance</a></li>
+  <li><a href="#sec-teacher" id="toc-sec-teacher" class="nav-link" data-scroll-target="#sec-teacher">Stage 1 · An English teacher trained on human ratings</a>
+  <ul class="collapse">
+  <li><a href="#human-ratings-to-learn-from" id="toc-human-ratings-to-learn-from" class="nav-link" data-scroll-target="#human-ratings-to-learn-from">Human ratings to learn from</a></li>
+  <li><a href="#word-vectors-from-scratch-ppmi-and-svd" id="toc-word-vectors-from-scratch-ppmi-and-svd" class="nav-link" data-scroll-target="#word-vectors-from-scratch-ppmi-and-svd">Word vectors from scratch: PPMI and SVD</a></li>
+  <li><a href="#from-words-to-sentences-sif" id="toc-from-words-to-sentences-sif" class="nav-link" data-scroll-target="#from-words-to-sentences-sif">From words to sentences: SIF</a></li>
+  <li><a href="#five-candidate-heads" id="toc-five-candidate-heads" class="nav-link" data-scroll-target="#five-candidate-heads">Five candidate heads</a></li>
+  <li><a href="#making-punctuation-visible" id="toc-making-punctuation-visible" class="nav-link" data-scroll-target="#making-punctuation-visible">Making punctuation visible</a></li>
+  <li><a href="#adapting-the-teacher-to-political-speech" id="toc-adapting-the-teacher-to-political-speech" class="nav-link" data-scroll-target="#adapting-the-teacher-to-political-speech">Adapting the teacher to political speech</a></li>
+  </ul></li>
+  <li><a href="#sec-scoring" id="toc-sec-scoring" class="nav-link" data-scroll-target="#sec-scoring">Stage 2 · From sentences to speeches, in two languages</a>
+  <ul class="collapse">
+  <li><a href="#english-score-each-sentence-weight-by-length" id="toc-english-score-each-sentence-weight-by-length" class="nav-link" data-scroll-target="#english-score-each-sentence-weight-by-length">English: score each sentence, weight by length</a></li>
+  <li><a href="#french-a-bridge-through-the-shared-columns" id="toc-french-a-bridge-through-the-shared-columns" class="nav-link" data-scroll-target="#french-a-bridge-through-the-shared-columns">French: a bridge through the shared columns</a></li>
+  <li><a href="#the-v7-mimic" id="toc-the-v7-mimic" class="nav-link" data-scroll-target="#the-v7-mimic">The v7 mimic</a></li>
+  <li><a href="#sec-checks" id="toc-sec-checks" class="nav-link" data-scroll-target="#sec-checks">Checking without labels</a></li>
+  </ul></li>
+  <li><a href="#sec-blend" id="toc-sec-blend" class="nav-link" data-scroll-target="#sec-blend">Stage 3 · Blend and calibrate: the s14 preset</a>
+  <ul class="collapse">
+  <li><a href="#two-readers-for-valence-one-for-arousal" id="toc-two-readers-for-valence-one-for-arousal" class="nav-link" data-scroll-target="#two-readers-for-valence-one-for-arousal">Two readers for valence, one for arousal</a></li>
+  <li><a href="#the-calibration-step-by-step" id="toc-the-calibration-step-by-step" class="nav-link" data-scroll-target="#the-calibration-step-by-step">The calibration, step by step</a></li>
+  <li><a href="#the-live-run" id="toc-the-live-run" class="nav-link" data-scroll-target="#the-live-run">The live run</a></li>
+  </ul></li>
+  <li><a href="#sec-evidence" id="toc-sec-evidence" class="nav-link" data-scroll-target="#sec-evidence">What we measured, and what we could not</a>
+  <ul class="collapse">
+  <li><a href="#what-was-tried-and-set-aside" id="toc-what-was-tried-and-set-aside" class="nav-link" data-scroll-target="#what-was-tried-and-set-aside">What was tried and set aside</a></li>
+  <li><a href="#limits" id="toc-limits" class="nav-link" data-scroll-target="#limits">Limits</a></li>
+  </ul></li>
+  <li><a href="#sec-task2" id="toc-sec-task2" class="nav-link" data-scroll-target="#sec-task2">Task 2 and the mockup</a></li>
+  <li><a href="#sec-lessons" id="toc-sec-lessons" class="nav-link" data-scroll-target="#sec-lessons">What I learned</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Reading Emotion in Parliament Without a Single Label</h1>
+<p class="subtitle lead">Our entry to the Hi!ckathon 2026 (AI &amp; Democracy): an English teacher trained from scratch on human ratings, a bridge that carries it to French, and a calibrated blend that runs on a CPU.</p>
+  <div class="quarto-categories">
+    <div class="quarto-category">Transfer learning</div>
+    <div class="quarto-category">From scratch</div>
+  </div>
+  </div>
+
+<div>
+  <div class="description">
+    A report on the Hi!ckathon 2026 and a detailed walk through our v7 method: PPMI+SVD vectors, political adaptation, a French bridge chosen by adversarial checks, and a fixed calibration.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Désiré Soussou </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 7, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>A model that predicts emotion is usually trained on examples of emotion. At the Hi!ckathon 2026 we had 869,896 parliamentary speeches to learn from and not one label to learn with. So we borrowed labels from people who had rated other sentences, and carried them, one checked step at a time, to English and French parliamentary speech.</p>
+<p>The Hi!ckathon is a student data-science competition run by <a href="https://www.hi-paris.fr/hickathon/">Hi! PARIS</a>, the AI center of HEC Paris and Institut Polytechnique de Paris. The 2026 edition opened on Friday 27 November at ENSTA Paris, on the theme <em>AI &amp; Democracy</em>; the deliverables were due on Sunday 29 at 18:00, and the finalists presented on Monday 30. The organizers formed teams of five to seven students; ours had six. This page reports what the weekend asked for, how we worked, and above all how our final model, <strong>v7</strong>, reads emotion in French and English speeches without ever seeing a target value.</p>
+<div class="roadmap" role="navigation" aria-label="Project reading guide">
+<p><strong>The path through this page</strong></p>
+<ol type="1">
+<li><a href="#sec-challenge">The challenge</a>: the task, the metric and four constraints.</li>
+<li><a href="#sec-weekend">How the weekend went</a>: the team, the versions, the deliverables.</li>
+<li><a href="#sec-glance">Method v7 at a glance</a>: three stages in one figure.</li>
+<li><a href="#sec-teacher">Stage 1, the English teacher</a>: vectors, heads, punctuation, political labels.</li>
+<li><a href="#sec-scoring">Stage 2, from sentences to speeches</a>: English directly, French through a bridge.</li>
+<li><a href="#sec-blend">Stage 3, blend and calibrate</a>: the s14 preset and its constants.</li>
+<li><a href="#sec-evidence">What we measured, and what we could not</a>: evidence and limits.</li>
+<li><a href="#sec-task2">Task 2 and the mockup</a>: what we built on the predictions.</li>
+<li><a href="#sec-lessons">What I learned</a>.</li>
+</ol>
+</div>
+<p><strong>What this page is.</strong> A write-up of a team project. The numbers come from the experiment logs and reports in <a href="https://github.com/desire-del/hparis">our public repository</a>, which are linked where they are used; I re-ran none of the training for this page. The competition data belongs to the organizers and is not published here: there is no speech excerpt and no name of a member of parliament on this page, and the short speeches used as examples are made up. Leaderboard results are not discussed.</p>
+<details>
+<summary>
+Changelog
+</summary>
+<ul>
+<li><strong>2026-12-07.</strong> First version: the challenge, the weekend, and method v7 in detail.</li>
+</ul>
+</details>
+<section id="sec-challenge" class="level2">
+<h2 class="anchored" data-anchor-id="sec-challenge">The challenge</h2>
+<section id="two-numbers-per-speech" class="level3">
+<h3 class="anchored" data-anchor-id="two-numbers-per-speech">Two numbers per speech</h3>
+<p>The task (Task 1, scored on a leaderboard) gives one row per <strong>intervention</strong>, a single turn of speech in one of four parliaments: the French Assemblée nationale and Sénat, the UK House of Commons and the US Congress, from 1988 to 2026, a quarter of the rows each. There are 869,896 interventions in the training file and 372,812 in the test file. Each row has the original text, <code>clean_text</code>, in French or English, and 214 columns computed by the organizers, in families named by prefix:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Family</th>
+<th>What it measures</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>style measures</td>
+<td>length, punctuation</td>
+</tr>
+<tr class="even">
+<td><code>nrc_*</code></td>
+<td>scores from the NRC emotion lexicon</td>
+</tr>
+<tr class="odd">
+<td><code>glove_mean_*</code></td>
+<td>averaged GloVe vectors</td>
+</tr>
+<tr class="even">
+<td><code>en_*</code></td>
+<td>rhetorical markers: densities of thanks, confrontation, intensifiers and so on</td>
+</tr>
+<tr class="odd">
+<td><code>ctx_*</code></td>
+<td>contextual emotion measures</td>
+</tr>
+<tr class="even">
+<td><code>native_*</code></td>
+<td>measures computed on the original text</td>
+</tr>
+<tr class="odd">
+<td>reaction cues</td>
+<td>applause, laughter, interruptions</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>nrc_*</code>, <code>glove_mean_*</code>, <code>en_*</code> and <code>ctx_*</code> families were computed on an English translation of every speech, which is not provided; <code>native_*</code> columns read the French or English original.</p>
+<p>For each test intervention we must predict two numbers in <span class="math inline">\([0, 1]\)</span>:</p>
+<ul>
+<li><strong>valence</strong> (<code>valence_chunks_weighted_mean</code>): how negative or positive the speech sounds;</li>
+<li><strong>arousal</strong> (<code>arousal_chunks_weighted_mean</code>): how calm or activated it sounds.</li>
+</ul>
+<p>The column names say how the hidden targets were built: a score per <em>chunk</em> of the speech, then a weighted mean. We never learned the chunking or the weights, but the name shaped our design (<a href="#sec-scoring">Stage 2</a>).</p>
+</section>
+<section id="the-metric-rewards-ranking-level-and-spread" class="level3">
+<h3 class="anchored" data-anchor-id="the-metric-rewards-ranking-level-and-spread">The metric rewards ranking, level and spread</h3>
+<p>The leaderboard uses <strong>Lin’s concordance correlation coefficient</strong> (CCC) <span class="citation" data-cites="lin1989">(<a href="#ref-lin1989" role="doc-biblioref">Lin 1989</a>)</span>, computed separately for valence and arousal. For predictions <span class="math inline">\(\hat y\)</span> and targets <span class="math inline">\(y\)</span> with means <span class="math inline">\(\mu\)</span>, standard deviations <span class="math inline">\(\sigma\)</span> and Pearson correlation <span class="math inline">\(\rho\)</span>,</p>
+<p><span id="eq-ccc"><span class="math display">\[
+\operatorname{CCC}(\hat y, y)
+= \frac{2\rho\,\sigma_{\hat y}\sigma_y}{\sigma_{\hat y}^2 + \sigma_y^2 + (\mu_{\hat y} - \mu_y)^2}
+= \rho \cdot C_b ,
+\tag{1}\]</span></span></p>
+<p>where Lin’s <strong>bias correction factor</strong> is</p>
+<p><span class="math display">\[
+C_b = \frac{2\sigma_{\hat y}\sigma_y}{\sigma_{\hat y}^2 + \sigma_y^2 + (\mu_{\hat y} - \mu_y)^2}.
+\]</span></p>
+<p><strong>The CCC is a correlation multiplied by a calibration term.</strong> <span class="math inline">\(\rho\)</span> depends only on how the predictions are ordered; <span class="math inline">\(C_b \le 1\)</span> depends only on their mean and spread, and equals 1 when both match the target’s. A perfect ranking with the wrong scale still loses. With a target standard deviation of 0.065, for example, a prediction whose mean is off by 0.05 but whose spread is right keeps only <span class="math inline">\(C_b = 2(0.065)^2 / (2(0.065)^2 + 0.05^2) \approx 0.77\)</span> of its correlation.</p>
+</section>
+<section id="four-constraints" class="level3">
+<h3 class="anchored" data-anchor-id="four-constraints">Four constraints</h3>
+<ol type="1">
+<li><strong>No training labels.</strong> The official package has no <code>y_train</code>, and the submission template <code>y_test_zero.csv</code> holds only zeros. Nothing can be fitted on the competition’s own targets.</li>
+<li><strong>No pretrained models, no AutoML, no paid tools.</strong> No BERT, no sentence-transformers, no downloaded word2vec or GloVe vectors, no AutoGluon or FLAML, no paid API, no scraping. Everything we learn, we learn from scratch; public research corpora and lexicons are allowed. The provided <code>glove_mean_*</code> columns may be used as given.</li>
+<li><strong>No reconstruction of the targets.</strong> Article 7 bis (v) of the rules forbids trying to rebuild the evaluation data or its labels. Our output scale therefore had to come from the inputs or from public human ratings, never from the hidden targets.</li>
+<li><strong>A live run.</strong> On Sunday, the final model had to score 10,000 rows on a fresh machine, on CPU, without network access, without retraining, with 1 to 2 GB of free memory.</li>
+</ol>
+<p>The first constraint decides everything else. Since we cannot learn from the competition’s labels, we learn from <strong>other people’s labels</strong>: public corpora where humans rated sentences for valence and arousal. The method is then a chain of transfers: from those corpora to parliamentary English, from English to French, and from a model’s raw output to the scale of the hidden target.</p>
+</section>
+</section>
+<section id="sec-weekend" class="level2">
+<h2 class="anchored" data-anchor-id="sec-weekend">How the weekend went</h2>
+<section id="six-people-one-repository" class="level3">
+<h3 class="anchored" data-anchor-id="six-people-one-repository">Six people, one repository</h3>
+<p>The organizers formed the team. I set up <a href="https://github.com/desire-del/hparis">the repository</a> that night with one rule that held all weekend: every change to <code>main</code> goes through a pull request. Three of the six members committed to the repository. From its commit history:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Member</th>
+<th>Main contributions in the repository</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://github.com/desire-del">@desire-del</a> (me)</td>
+<td>Project skeleton and team workflow; data audit and problem statement; cross-validation folds grouped by exact text, so that the 21.5% of rows that repeat a text never sit on both sides of a fold; preprocessing; the CCC metric; the first teacher-and-bridge model (“affect transfer”); Task 2 analysis and White Book; the PRISM web mockup; revision of the v7 paper</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/ayoub-aitkaddi">@ayoub-aitkaddi</a></td>
+<td>Lexicon scorers (NRC, VADER), the EmoBank text model, benchmarks on human annotations, the v5 and v6 ensembles, and <strong>the v7 modules</strong>: neural teacher, political labels, bridge v2 and final blend; the live-run script; the 2-page paper’s first draft</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/jean-guillaum3">@jean-guillaum3</a></td>
+<td>The complete exploratory notebook</td>
+</tr>
+</tbody>
+</table>
+<p>The method below is the team’s. I describe it in detail because I want to understand every piece of it, including the ones I did not write.</p>
+</section>
+<section id="from-lexicons-to-v7" class="level3">
+<h3 class="anchored" data-anchor-id="from-lexicons-to-v7">From lexicons to v7</h3>
+<p>We did not design v7 on Friday. Each version answered a failure of the previous one:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Version</th>
+<th>Idea</th>
+<th>What it fixed, and what it left open</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Lexicon baselines</td>
+<td>Word scores from public lexicons (NRC VAD, VADER) and a lexicon learned from the text, averaged over each speech</td>
+<td>A first submission without labels. Word averages track speech length and topic more than tone.</td>
+</tr>
+<tr class="even">
+<td>Affect transfer</td>
+<td>Train an English <strong>teacher</strong> on human ratings (EmoBank), apply it sentence by sentence, then teach a LightGBM <strong>bridge</strong> to reproduce its scores from the provided columns, so French speeches get a score too</td>
+<td>Grounded the scores in human judgments and gave French a route. Bridge fidelity was 0.83 (valence) and 0.74 (arousal).</td>
+</tr>
+<tr class="odd">
+<td>v5</td>
+<td>An ensemble of scorers that each read the text: the EmoBank text model, word norms (Warriner in English, FAN in French), VADER, the French NRC lexicon (<a href="#sec-v5">details</a>)</td>
+<td>Reads French text directly, not only through the bridge.</td>
+</tr>
+<tr class="even">
+<td>v6</td>
+<td>A meta-model over many scorers, a per-axis French bridge, arousal norms (Glasgow, NRC-AIL), a correction for very short speeches</td>
+<td>Fixed a strong length bias in English arousal (correlation with log length from 0.43 to 0.17). Still a mostly lexical, TF-IDF view of text.</td>
+</tr>
+<tr class="odd">
+<td><strong>v7</strong></td>
+<td>A neural teacher with <strong>word vectors learned from scratch</strong>, adapted to <strong>political speech</strong> rated by humans, sensitive to <strong>punctuation</strong>; a <strong>filtered bridge</strong>; a <strong>fixed calibration</strong></td>
+<td>The subject of the rest of this page.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="what-we-handed-in" class="level3">
+<h3 class="anchored" data-anchor-id="what-we-handed-in">What we handed in</h3>
+<p>The rules asked for four deliverables by Sunday 18:00: the code (published under an open-source license; ours is LGPL v3), a methodology document, a clickable mockup, and an unedited video pitch of 2:30 to 3:00. The opening presentation also asked for a two-page scientific article and a one-page White Book. Task 2, the open “innovation” task, produced our White Book and the mockup; I return to it briefly at the end (<a href="#sec-task2">Task 2</a>).</p>
+</section>
+</section>
+<section id="sec-glance" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-glance">Method v7 at a glance</h2>
+<div id="fig-architecture" class="excalidraw quarto-float quarto-figure quarto-figure-center anchored page-columns page-full" alt="Three columns. Left, train an English teacher: competition speeches and EmoBank sentences give PPMI+SVD word vectors and SIF sentence vectors; with human ratings (EmoBank, SemEval-2018 V-reg, Cochrane et al. 2022, Gennaro and Ash 2022) they train one teacher per axis, 0.85 times a Ridge plus 0.15 times an MLP. Middle, score every speech: English speeches sentence by sentence with the teacher, French speeches through bridge v2 on 173 shared columns; both give the v7 mimic. The earlier v5 ensemble sits below. Right, preset s14: arousal is the mimic alone, mean 0.513, sd 0.067; valence blends v5 and the mimic within each language, 1 to 1 in English and 2 to 1 in French, mean 0.50, sd 0.09; both clipped to 0 to 1, with constants computed once on unlabeled predictions.">
+<figure class="quarto-float quarto-float-fig figure page-columns page-full">
+<div aria-describedby="fig-architecture-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
+<a href="figures/fig-v7-architecture.svg" class="lightbox page-columns page-full" data-gallery="quarto-lightbox-gallery-1" title="Figure&nbsp;1: Method v7 in three stages. The teacher learns emotion from human ratings, in English only (left). Each speech is scored with it, directly in English and through a bridge in French (middle). The final preset, s14, combines that score with the earlier v5 ensemble for valence, uses it alone for arousal, and maps both to a fixed scale (right)."><img src="figures/fig-v7-architecture.svg" class="img-fluid figure-img column-page-right" alt="Three columns. Left, train an English teacher: competition speeches and EmoBank sentences give PPMI+SVD word vectors and SIF sentence vectors; with human ratings (EmoBank, SemEval-2018 V-reg, Cochrane et al. 2022, Gennaro and Ash 2022) they train one teacher per axis, 0.85 times a Ridge plus 0.15 times an MLP. Middle, score every speech: English speeches sentence by sentence with the teacher, French speeches through bridge v2 on 173 shared columns; both give the v7 mimic. The earlier v5 ensemble sits below. Right, preset s14: arousal is the mimic alone, mean 0.513, sd 0.067; valence blends v5 and the mimic within each language, 1 to 1 in English and 2 to 1 in French, mean 0.50, sd 0.09; both clipped to 0 to 1, with constants computed once on unlabeled predictions."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-architecture-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Method v7 in three stages. The teacher learns emotion from human ratings, in English only (left). Each speech is scored with it, directly in English and through a bridge in French (middle). The final preset, s14, combines that score with the earlier v5 ensemble for valence, uses it alone for arousal, and maps both to a fixed scale (right).
+</figcaption>
+</figure>
+</div>
+<p><a href="#fig-architecture" class="quarto-xref">Figure&nbsp;1</a> is the whole method. One idea runs through it: <strong>learn emotion where humans have rated it, then carry it, step by step, to where they have not.</strong> Each stage has its own check:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Stage</th>
+<th>What it produces</th>
+<th>How we checked it without competition labels</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1. Teacher</td>
+<td>A valence and an arousal score for one English sentence</td>
+<td>Held-out human ratings: EmoBank test, ParlaSent, Cochrane, Gennaro &amp; Ash</td>
+</tr>
+<tr class="even">
+<td>2. Scoring</td>
+<td>A score per speech, on one scale for all four parliaments</td>
+<td>Out-of-fold fidelity of the bridge to the teacher; label-free validity checks</td>
+</tr>
+<tr class="odd">
+<td>3. Blend</td>
+<td>The submitted valence and arousal in <span class="math inline">\([0, 1]\)</span></td>
+<td>Exact reproduction of the offline recipe in the live run; run time and memory</td>
+</tr>
+</tbody>
+</table>
+<p>All the code lives in the <code>hparis</code> package of the repository: <code>emobank_neural</code> (teacher), <code>polit_labels</code> (political adaptation), <code>bridge_v2</code> and <code>v7_mimic</code> (scoring), <code>v7_blend</code> (final model).</p>
+</section>
+<section id="sec-teacher" class="level2">
+<h2 class="anchored" data-anchor-id="sec-teacher">Stage 1 · An English teacher trained on human ratings</h2>
+<p>The <strong>teacher</strong> is a pair of regression models, one per axis, that map an English sentence to a valence and an arousal score. Everything downstream inherits its judgment, so most of the effort went here.</p>
+<section id="human-ratings-to-learn-from" class="level3">
+<h3 class="anchored" data-anchor-id="human-ratings-to-learn-from">Human ratings to learn from</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Corpus</th>
+<th>What humans rated</th>
+<th>Size</th>
+<th>Role in v7</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>EmoBank <span class="citation" data-cites="buechel2017emobank">(<a href="#ref-buechel2017emobank" role="doc-biblioref">Buechel and Hahn 2017</a>)</span></td>
+<td>Valence and arousal, 1 to 5, of sentences from news headlines, newspapers, blogs, essays, fiction, letters and travel guides</td>
+<td>about 10,000 sentences</td>
+<td>Main training set (official train and dev splits); test split held out</td>
+</tr>
+<tr class="even">
+<td>SemEval-2018 Task 1, V-reg <span class="citation" data-cites="mohammad2018semeval">(<a href="#ref-mohammad2018semeval" role="doc-biblioref">Mohammad et al. 2018</a>)</span></td>
+<td>Valence intensity of tweets</td>
+<td>2,567 tweets</td>
+<td>Added to valence training only</td>
+</tr>
+<tr class="odd">
+<td>Cochrane et al.&nbsp;2022 <span class="citation" data-cites="cochrane2022">(<a href="#ref-cochrane2022" role="doc-biblioref">Cochrane et al. 2022</a>)</span></td>
+<td>Sentiment and activation, 0 to 10, of sentences from Canada’s House of Commons, rated twice by three coders reading the transcript</td>
+<td>1,020 sentences, 413 speakers (counts from the replication data)</td>
+<td>Political adaptation and validation</td>
+</tr>
+<tr class="even">
+<td>Gennaro &amp; Ash 2022 <span class="citation" data-cites="gennaro2022">(<a href="#ref-gennaro2022" role="doc-biblioref">Gennaro and Ash 2022</a>)</span></td>
+<td>Pairwise judgments: which of two US Congress sentences is more emotional, which is more reasoned</td>
+<td>5,346 judgments, 1,716 pairs, 3,368 sentences (from the replication data, after filtering)</td>
+<td>Political adaptation of arousal</td>
+</tr>
+<tr class="odd">
+<td>ParlaSent EN <span class="citation" data-cites="mochtak2024parlasent">(<a href="#ref-mochtak2024parlasent" role="doc-biblioref">Mochtak et al. 2024</a>)</span></td>
+<td>Sentiment of UK parliamentary sentences, as ordered labels on a 3-level and a 6-level scale</td>
+<td>about 5,200 sentences</td>
+<td>Out-of-domain evaluation only</td>
+</tr>
+</tbody>
+</table>
+<p>The scale of the teacher’s output is EmoBank’s, mapped to <span class="math inline">\([0, 1]\)</span>: a rating <span class="math inline">\(r \in [1, 5]\)</span> becomes <span class="math inline">\((r - 1)/4\)</span>.</p>
+</section>
+<section id="word-vectors-from-scratch-ppmi-and-svd" class="level3">
+<h3 class="anchored" data-anchor-id="word-vectors-from-scratch-ppmi-and-svd">Word vectors from scratch: PPMI and SVD</h3>
+<p>We could not download word vectors, so we learned them. Without <code>gensim</code>, the usual word2vec library, in the environment, the route was the count-based one: build a word–context co-occurrence matrix, reweight it, and factorize it. Levy, Goldberg and Dagan showed that this route, with the right hyperparameters, competes with word2vec <span class="citation" data-cites="levy2015">(<a href="#ref-levy2015" role="doc-biblioref">Levy et al. 2015</a>)</span>.</p>
+<p>The corpus is 209,061 documents: 200,000 English competition speeches (100,000 from the Commons, 100,000 from Congress, read without any label) and the EmoBank train and dev sentences. The vocabulary keeps the 35,000 most frequent words seen at least 5 times. For a word <span class="math inline">\(w\)</span> and a context word <span class="math inline">\(c\)</span> within a symmetric window of 5 words, each co-occurrence counts <span class="math inline">\(1/d\)</span>, where <span class="math inline">\(d\)</span> is the distance between them. The <strong>positive pointwise mutual information</strong> is</p>
+<p><span id="eq-ppmi"><span class="math display">\[
+\operatorname{PPMI}(w, c) = \max\!\left(0,\ \log \frac{p(w, c)}{p(w)\, p_\alpha(c)}\right),
+\qquad
+p_\alpha(c) = \frac{n(c)^\alpha}{\sum_{c'} n(c')^\alpha},\quad \alpha = 0.75,
+\tag{2}\]</span></span></p>
+<p>where <span class="math inline">\(p(w, c)\)</span> is the weighted co-occurrence frequency, <span class="math inline">\(p(w)\)</span> the word’s marginal, and <span class="math inline">\(n(c)\)</span> the count of context <span class="math inline">\(c\)</span>. PMI is positive when two words appear together more often than chance; clipping at zero drops the unreliable negative values. Raising context counts to the power <span class="math inline">\(\alpha = 0.75\)</span> (<em>context distribution smoothing</em>) lowers the PMI of pairs with rare contexts, which otherwise dominate.</p>
+<p>The resulting <span class="math inline">\(35{,}000 \times 35{,}000\)</span> matrix had 9,598,872 non-zero entries. A truncated SVD, <span class="math inline">\(\operatorname{PPMI} \approx U \Sigma V^\top\)</span> with 300 components, gives word vectors <span class="math inline">\(U\sqrt{\Sigma}\)</span>: splitting the singular values between the word and context sides, rather than using <span class="math inline">\(U\Sigma\)</span>, is one of the variants Levy et al.&nbsp;found to work well. Each vector is then normalized to unit length, so that frequent words do not dominate averages by their norm alone. Learning them took 83.3 seconds on CPU.</p>
+</section>
+<section id="from-words-to-sentences-sif" class="level3">
+<h3 class="anchored" data-anchor-id="from-words-to-sentences-sif">From words to sentences: SIF</h3>
+<p>A sentence needs one vector. The <strong>smooth inverse frequency</strong> (SIF) embedding of Arora, Liang and Ma <span class="citation" data-cites="arora2017sif">(<a href="#ref-arora2017sif" role="doc-biblioref">Arora et al. 2017</a>)</span> is a weighted average with one correction:</p>
+<p><span id="eq-sif"><span class="math display">\[
+v_s = \frac{1}{|s|} \sum_{w \in s} \frac{a}{a + p(w)}\, v_w ,
+\qquad
+v_s \leftarrow v_s - u\,u^\top v_s ,
+\tag{3}\]</span></span></p>
+<p>where <span class="math inline">\(p(w)\)</span> is the word’s frequency, <span class="math inline">\(a\)</span> a small constant, and <span class="math inline">\(u\)</span> the first principal component of the sentence vectors of the training set. The weight <span class="math inline">\(a/(a + p(w))\)</span> shrinks frequent words such as <em>the</em> towards zero. Removing the projection on <span class="math inline">\(u\)</span> removes a direction that all sentences share, which Arora et al.&nbsp;attribute mostly to common words and syntax rather than meaning. The vector is then normalized. <span class="math inline">\(a\)</span> was tuned on EmoBank dev (<span class="math inline">\(10^{-3}\)</span> for valence, <span class="math inline">\(3 \times 10^{-3}\)</span> for arousal).</p>
+</section>
+<section id="five-candidate-heads" class="level3">
+<h3 class="anchored" data-anchor-id="five-candidate-heads">Five candidate heads</h3>
+<p>On top of these representations, five regression heads were compared, with hyperparameters tuned on EmoBank dev (Spearman correlation) and then measured on EmoBank test and on ParlaSent, a parliamentary corpus none of them saw (<a href="https://github.com/desire-del/hparis/blob/main/docs/V7_TEXT_MODEL.md"><code>docs/V7_TEXT_MODEL.md</code></a>):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Head</th>
+<th>EmoBank test V (Pearson)</th>
+<th>EmoBank test A (Pearson)</th>
+<th>ParlaSent, 6 levels (Spearman)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>(a) TF-IDF words (1–2-grams) and characters (3–5-grams) + Ridge</td>
+<td>0.557</td>
+<td>0.360</td>
+<td>0.493</td>
+</tr>
+<tr class="even">
+<td>(b) SIF + Ridge</td>
+<td>0.523</td>
+<td>0.296</td>
+<td>0.598</td>
+</tr>
+<tr class="odd">
+<td>(c) TF-IDF + SIF concatenated + Ridge</td>
+<td><strong>0.592</strong></td>
+<td><strong>0.371</strong></td>
+<td>0.615</td>
+</tr>
+<tr class="even">
+<td>(d) SIF + MLP (256, 64)</td>
+<td>0.504</td>
+<td>0.273</td>
+<td>0.546</td>
+</tr>
+<tr class="odd">
+<td>(e) 0.85 × (c) + 0.15 × (d)</td>
+<td><strong>0.592</strong></td>
+<td>0.369</td>
+<td><strong>0.617</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Two things stand out. First, <strong>the learned vectors matter most outside EmoBank’s domain</strong>: on ParlaSent, SIF alone (b) beats TF-IDF (a) by 0.10, and the blend (e) gains 0.12 Spearman over TF-IDF. On EmoBank itself the gain is smaller, because TF-IDF already knows EmoBank’s vocabulary. Second, arousal barely moves (0.360 to 0.369). Arousal depends on intensity, exclamation and register more than on topic, and distributional vectors mostly encode topic.</p>
+<p>The head kept is (e), called <code>DualAxisNeuralModel</code> in the code: a Ridge regression on the concatenation of TF-IDF features and weighted SIF vectors (weight 0.85), plus a small MLP on standardized SIF vectors (weight 0.15). The MLP alone overfits slightly with 8,000 training sentences; its weight of 0.15 was chosen on EmoBank dev, and its effect on the test sets is small (compare (c) and (e)). The final teacher is retrained on EmoBank train and dev, with the SemEval valence tweets added for valence at weight 1.0. That choice was made earlier, on the TF-IDF teacher, where it raised EmoBank test valence Spearman from 0.553 to 0.575 and ParlaSent 6-level Spearman from 0.485 to 0.512; these numbers are lower than the table’s because they belong to that older model. This retrained head (e), before the punctuation option of the next section, is what the rest of this page calls the <strong>base teacher</strong> (<code>emobank_neural.joblib</code>); on EmoBank test it reaches 0.607 Pearson for valence and 0.380 for arousal.</p>
+</section>
+<section id="making-punctuation-visible" class="level3">
+<h3 class="anchored" data-anchor-id="making-punctuation-visible">Making punctuation visible</h3>
+<p>The default TF-IDF tokenizer lowercases text and drops punctuation. On a short interjection, punctuation and capitals <em>are</em> the arousal. The <code>--punctuation</code> option changes the word tokenizer to keep <code>!</code>, <code>?</code>, <code>...</code> and <code>!!</code> as tokens and to add a token <code>__ALLCAPS__</code> after any word of two or more letters written in capitals. It also adds five standardized features: the counts of <code>!</code>, <code>?</code> and ellipses, the share of words in capitals, and whether punctuation is repeated (<code>[!?]{2,}</code>).</p>
+<p>Measured on the TF-IDF teacher trained on EmoBank only, an older model than the table’s, the option raised EmoBank test arousal from 0.316 to 0.336 Spearman and from 0.360 to 0.451 Pearson, with no loss on valence or on ParlaSent (<a href="https://github.com/desire-del/hparis/blob/main/docs/V7_PUNCT.md"><code>docs/V7_PUNCT.md</code></a>). That Pearson of 0.451 is higher than the base teacher’s 0.380, but on Spearman, the measure the heads were tuned on, the two are level for arousal (0.336 and 0.328). The final teacher uses it.</p>
+</section>
+<section id="adapting-the-teacher-to-political-speech" class="level3">
+<h3 class="anchored" data-anchor-id="adapting-the-teacher-to-political-speech">Adapting the teacher to political speech</h3>
+<p>EmoBank is news, blogs, essays, letters and fiction. Parliamentary speech has its own register: formal politeness can carry sharp hostility, and a “question to the minister” has conventions of its own. Two corpora of political sentences rated by humans let us measure the gap and then close part of it.</p>
+<p><strong>Two kinds of labels.</strong> For Cochrane et al., each sentence’s label is the mean of three coders’ two ratings, for sentiment (valence) and activation (arousal), rescaled from <span class="math inline">\([0, 10]\)</span> to EmoBank’s <span class="math inline">\([1, 5]\)</span> by min–max, recomputed on the training folds only. In this corpus the human valence and arousal correlate at <span class="math inline">\(-0.69\)</span>: angry sentences are also activated ones.</p>
+<p>Gennaro and Ash collected <em>comparisons</em>, not ratings. A judgment says that sentence <span class="math inline">\(i\)</span> beat sentence <span class="math inline">\(j\)</span>, either because <span class="math inline">\(i\)</span> was judged more emotional or <span class="math inline">\(j\)</span> more reasoned. To turn comparisons into a score per sentence, the team fitted a <strong>Bradley–Terry model</strong> from scratch:</p>
+<p><span id="eq-bt"><span class="math display">\[
+P(i \text{ beats } j) = \frac{s_i}{s_i + s_j},
+\qquad
+s_i \leftarrow \frac{W_i}{\sum_{j \ne i} \dfrac{n_{ij}}{s_i + s_j}},
+\tag{4}\]</span></span></p>
+<p>where <span class="math inline">\(s_i &gt; 0\)</span> is the latent strength of sentence <span class="math inline">\(i\)</span>, <span class="math inline">\(W_i\)</span> its number of wins and <span class="math inline">\(n_{ij}\)</span> the number of comparisons between <span class="math inline">\(i\)</span> and <span class="math inline">\(j\)</span>. The update on the right is Hunter’s minorization–maximization iteration <span class="citation" data-cites="hunter2004mm">(<a href="#ref-hunter2004mm" role="doc-biblioref">Hunter 2004</a>)</span>, which increases the likelihood at every step. Each sentence also receives one virtual win and one virtual loss against a reference of strength 1, a light prior that keeps sentences with only wins from drifting to infinity. Judgments from workers who failed an attention check, and empty answers, were removed first. The resulting score is standardized to the mean and spread of EmoBank arousal. It is an <em>emotionality</em> score, a proxy for arousal rather than a direct rating of it.</p>
+<p><strong>Validation first.</strong> Before any retraining, both teachers were scored on these corpora (<a href="https://github.com/desire-del/hparis/blob/main/docs/V7_POLITICAL_LABELS.md"><code>docs/V7_POLITICAL_LABELS.md</code></a>). The neural teacher beat the TF-IDF one everywhere: Cochrane valence 0.616 vs 0.509 Pearson, Cochrane activation 0.285 vs 0.188, Gennaro–Ash <strong>pairwise accuracy</strong> (the share of human judgments in which the teacher scores the winning sentence higher) 0.822 vs 0.788. Valence transfers well to parliamentary speech; activation read from transcripts stays weak, which Cochrane et al.&nbsp;report too.</p>
+<p><strong>Adaptation.</strong> Only the Ridge member of the teacher (weight 0.85) is refitted, on EmoBank plus the political sentences with a <strong>sample weight</strong> <span class="math inline">\(\lambda\)</span>; the MLP member is kept as it is. With <span class="math inline">\(\lambda = 0\)</span> the base teacher is reproduced exactly. The weights were chosen by a constrained search:</p>
+<ul>
+<li>maximize the mean Spearman correlation over <strong>5 folds grouped by speaker</strong> (<code>GroupKFold</code>), so that no member of parliament is in both the training and the validation part of a fold;</li>
+<li>subject to the <strong>budget</strong>: the Pearson correlation on EmoBank test may drop by at most 0.01 compared with the base teacher.</li>
+</ul>
+<p>The budget keeps the teacher a general model of emotion rather than a model of Canadian question period. It uses EmoBank <em>test</em> as a guard rail, which means EmoBank test is no longer an untouched final test after this step (see the limits). Valence was tuned first on Cochrane; for arousal, the Cochrane weight was tuned, then fixed, and the Gennaro–Ash weight tuned on top of it.</p>
+<div id="fig-weights" class="plot quarto-float quarto-figure quarto-figure-center anchored" alt="Two columns of two panels. Left column, valence, x axis the Cochrane sample weight from 0 to 1 (0, 0.05, 0.1, 0.2, 0.3, 0.5, 1). Top: in-domain Spearman rises from 0.621 at weight 0 to 0.747 at weight 1, with fold error bars of about 0.03; the chosen weight 0.3 is shaded, at 0.726. Bottom: EmoBank test Pearson falls from 0.607 to 0.582; the budget line is at 0.597; weights 0.5 and 1 fall below it and are drawn hollow. Right column, arousal, x axis the Gennaro and Ash weight (0, 0.25, 0.5, 1, 2, 4, 8) with the Cochrane arousal weight fixed at 0.05. Top: Spearman rises from 0.337 to a peak of 0.382 at weight 2, then falls to 0.373 at 8, with wide error bars of about 0.055. Bottom: EmoBank Pearson stays between 0.372 and 0.378 up to weight 2, then drops to 0.367 and 0.359, below the 0.370 budget line.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-weights-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig-weight-selection.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2" title="Figure&nbsp;2: Political weight helps in domain until the EmoBank budget stops it: 0.3 for Cochrane valence, 2 for Gennaro–Ash arousal. Top: in-domain Spearman correlation on Cochrane, mean over 5 speaker-grouped folds, with ±1 fold standard deviation. Bottom: Pearson correlation on EmoBank test; hollow points break the budget (dashed line, base minus 0.01). For valence, more Cochrane weight keeps helping in domain, but beyond 0.3 the teacher loses too much on EmoBank. For arousal, Gennaro &amp; Ash helps up to a weight of 2 and then hurts on both rows. Its weight 0 is not the base teacher: the Cochrane arousal weight of 0.05 is already in, which is why it starts at 0.337, not 0.266."><img src="figures/fig-weight-selection.png" class="plot img-fluid figure-img" alt="Two columns of two panels. Left column, valence, x axis the Cochrane sample weight from 0 to 1 (0, 0.05, 0.1, 0.2, 0.3, 0.5, 1). Top: in-domain Spearman rises from 0.621 at weight 0 to 0.747 at weight 1, with fold error bars of about 0.03; the chosen weight 0.3 is shaded, at 0.726. Bottom: EmoBank test Pearson falls from 0.607 to 0.582; the budget line is at 0.597; weights 0.5 and 1 fall below it and are drawn hollow. Right column, arousal, x axis the Gennaro and Ash weight (0, 0.25, 0.5, 1, 2, 4, 8) with the Cochrane arousal weight fixed at 0.05. Top: Spearman rises from 0.337 to a peak of 0.382 at weight 2, then falls to 0.373 at 8, with wide error bars of about 0.055. Bottom: EmoBank Pearson stays between 0.372 and 0.378 up to weight 2, then drops to 0.367 and 0.359, below the 0.370 budget line."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-weights-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Political weight helps in domain until the EmoBank budget stops it: 0.3 for Cochrane valence, 2 for Gennaro–Ash arousal. Top: in-domain Spearman correlation on Cochrane, mean over 5 speaker-grouped folds, with ±1 fold standard deviation. Bottom: Pearson correlation on EmoBank test; hollow points break the budget (dashed line, base minus 0.01). For valence, more Cochrane weight keeps helping in domain, but beyond 0.3 the teacher loses too much on EmoBank. For arousal, Gennaro &amp; Ash helps up to a weight of 2 and then hurts on both rows. Its weight 0 is not the base teacher: the Cochrane arousal weight of 0.05 is already in, which is why it starts at 0.337, not 0.266.
+</figcaption>
+</figure>
+</div>
+<p><a href="#fig-weights" class="quarto-xref">Figure&nbsp;2</a> shows the trade-off. The chosen weights are 0.3 for Cochrane valence, 0.05 for Cochrane arousal and 2.0 for Gennaro–Ash. The arousal weight of Cochrane is small because its min–max-rescaled labels spread more than EmoBank’s, so each sentence pulls hard.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Measure</th>
+<th>Base teacher</th>
+<th>Adapted teacher</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Cochrane valence, Spearman (mean ± sd over 5 speaker folds)</td>
+<td>0.621 ± 0.037</td>
+<td><strong>0.726 ± 0.026</strong></td>
+</tr>
+<tr class="even">
+<td>Cochrane arousal, Spearman (mean ± sd over 5 speaker folds)</td>
+<td>0.266 ± 0.058</td>
+<td><strong>0.382 ± 0.055</strong></td>
+</tr>
+<tr class="odd">
+<td>Gennaro–Ash, pairwise accuracy (folds grouped by pair)</td>
+<td>0.812</td>
+<td><strong>0.852</strong></td>
+</tr>
+<tr class="even">
+<td>EmoBank test, Pearson V / A</td>
+<td>0.607 / 0.380</td>
+<td>0.600 / 0.372</td>
+</tr>
+<tr class="odd">
+<td>ParlaSent, 6 levels, Spearman</td>
+<td>0.621</td>
+<td>0.612</td>
+</tr>
+</tbody>
+</table>
+<p>The adapted teacher is better in the political domain and slightly worse outside it; the cost stays within the budget. The Gennaro–Ash baseline (0.812) already includes the Cochrane arousal weight and is measured with folds grouped by pair; the 0.822 above was measured without retraining or folds, so the two are not comparable. These are fold means and fold standard deviations, not confidence intervals (<a href="https://github.com/desire-del/hparis/blob/main/reports/v7_polit_training_ga_ext.json"><code>reports/v7_polit_training_ga_ext.json</code></a>, copied in this project’s <code>experiments/results/</code>).</p>
+<div class="takeaway" role="note" aria-label="Takeaway">
+<p><span class="takeaway-label">Takeaway</span></p>
+<p><strong>The teacher is a general model of emotion, nudged towards politics under a budget.</strong></p>
+<p>Learned vectors helped most where EmoBank’s vocabulary did not reach. Political labels added 0.1 of in-domain correlation on both axes, and the budget on EmoBank capped what the teacher could lose on general text at 0.01.</p>
+</div>
+</section>
+</section>
+<section id="sec-scoring" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-scoring">Stage 2 · From sentences to speeches, in two languages</h2>
+<section id="english-score-each-sentence-weight-by-length" class="level3">
+<h3 class="anchored" data-anchor-id="english-score-each-sentence-weight-by-length">English: score each sentence, weight by length</h3>
+<p>The teacher was trained on sentences, so it is applied to sentences. Each English speech is split into sentences, the teacher scores each one, and the speech’s score is the mean weighted by the number of words:</p>
+<p><span id="eq-agg"><span class="math display">\[
+\hat y_{\text{speech}} = \frac{\sum_j n_j\, f(x_j)}{\sum_j n_j},
+\tag{5}\]</span></span></p>
+<p>where <span class="math inline">\(x_j\)</span> is sentence <span class="math inline">\(j\)</span>, <span class="math inline">\(n_j\)</span> its number of words and <span class="math inline">\(f\)</span> the teacher. This mirrors the target’s own name, <em>chunks weighted mean</em>. Take a made-up speech of three sentences with 14, 6 and 22 words, whose valence scores are 0.62, 0.38 and 0.55. The weighted mean is <span class="math inline">\((14 \times 0.62 + 6 \times 0.38 + 22 \times 0.55)/42 = 0.549\)</span>; a plain mean would give 0.517, letting the six-word aside count as much as the 22-word argument.</p>
+<p>Scores stay on one global scale, the teacher’s <span class="math inline">\((r - 1)/4\)</span>, with no clipping and no standardization per language or per parliament. At this stage the aim is one scale for everyone: standardizing each parliament separately would erase real differences of level by construction. (Stage 3 makes a different choice for valence, for a stated reason.)</p>
+</section>
+<section id="french-a-bridge-through-the-shared-columns" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="french-a-bridge-through-the-shared-columns">French: a bridge through the shared columns</h3>
+<p>The teacher reads English. Applying it to French text would be meaningless, and we had no French ratings to train a French teacher, nor a translator. But the organizers had computed the <code>nrc_*</code>, <code>glove_mean_*</code>, <code>en_*</code> and <code>ctx_*</code> families on an <strong>English translation of every speech</strong>, French ones included. Those columns describe French and English speeches in the same space. The candidates for the bridge were 179 of the 214 columns: these four families and the <code>native_*</code> measures, without the reaction cues.</p>
+<p>The <strong>bridge</strong> is a regression from those columns to the teacher’s score. It is trained on English speeches, where the teacher can be applied, and then used on French speeches, where it cannot:</p>
+<div id="fig-bridge" class="excalidraw quarto-float quarto-figure quarto-figure-center anchored page-columns page-full" alt="Three rows. Row 1, choose columns that mean the same thing in both languages: 179 candidate columns (nrc_*, glove_mean_*, en_*, ctx_* computed on the English translation; native_* computed on the original text) go to an adversarial check, one column at a time, measuring the AUC for separating 20,000 English from 20,000 French speeches, then to: drop native_* columns with AUC above 0.70, 6 columns with AUC 0.705 to 0.889, leaving 173 columns. A dashed arrow takes these columns to row 2. Row 2, learn the teacher's score from those columns on English: 150,000 English speeches (75,000 Commons plus 75,000 Congress); inputs the 173 columns, target the teacher's score of the speech; LightGBM plus MLP (128, 64) averaged, out-of-fold Pearson 0.916 for valence and 0.839 for arousal, 5 folds grouped by sitting. An arrow labeled trained bridge goes down to row 3. Row 3, apply the bridge to French: French speech (Assemblée, Sénat), the same 173 columns, predicted teacher score on the teacher's raw scale. Note: audience-reaction columns (applause, laughter, interruptions) are never inputs.">
+<figure class="quarto-float quarto-float-fig figure page-columns page-full">
+<div aria-describedby="fig-bridge-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
+<a href="figures/fig-v7-bridge.svg" class="lightbox page-columns page-full" data-gallery="quarto-lightbox-gallery-3" title="Figure&nbsp;3: Bridge v2. Columns that betray the language are removed first, because the bridge would otherwise learn something true of English speeches and apply it to French ones where it does not hold. It is then trained on English to reproduce the teacher, and applied unchanged to French."><img src="figures/fig-v7-bridge.svg" class="img-fluid figure-img column-page-right" alt="Three rows. Row 1, choose columns that mean the same thing in both languages: 179 candidate columns (nrc_*, glove_mean_*, en_*, ctx_* computed on the English translation; native_* computed on the original text) go to an adversarial check, one column at a time, measuring the AUC for separating 20,000 English from 20,000 French speeches, then to: drop native_* columns with AUC above 0.70, 6 columns with AUC 0.705 to 0.889, leaving 173 columns. A dashed arrow takes these columns to row 2. Row 2, learn the teacher's score from those columns on English: 150,000 English speeches (75,000 Commons plus 75,000 Congress); inputs the 173 columns, target the teacher's score of the speech; LightGBM plus MLP (128, 64) averaged, out-of-fold Pearson 0.916 for valence and 0.839 for arousal, 5 folds grouped by sitting. An arrow labeled trained bridge goes down to row 3. Row 3, apply the bridge to French: French speech (Assemblée, Sénat), the same 173 columns, predicted teacher score on the teacher's raw scale. Note: audience-reaction columns (applause, laughter, interruptions) are never inputs."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-bridge-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: Bridge v2. Columns that betray the language are removed first, because the bridge would otherwise learn something true of English speeches and apply it to French ones where it does not hold. It is then trained on English to reproduce the teacher, and applied unchanged to French.
+</figcaption>
+</figure>
+</div>
+<p><strong>Why filter columns.</strong> The bridge assumes that a given column value means the same thing in both languages. The translation-based columns are built for that. The <code>native_*</code> columns are computed on the original text, and some of them mostly measure the language itself. The test is adversarial: for each column alone, how well does it separate 20,000 English speeches from 20,000 French ones? An AUC of 0.5 means the column cannot tell the languages apart; 1.0 means it identifies the language perfectly (the AUC is folded into <span class="math inline">\([0.5, 1]\)</span>, so direction does not matter). Six <code>native_*</code> columns scored above the threshold of 0.70 and were removed:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Column</th>
+<th>AUC English vs French</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>native_nonascii_character_fraction</code></td>
+<td>0.889</td>
+</tr>
+<tr class="even">
+<td><code>native_first_singular_density</code></td>
+<td>0.751</td>
+</tr>
+<tr class="odd">
+<td><code>native_address_density</code></td>
+<td>0.723</td>
+</tr>
+<tr class="even">
+<td><code>native_char_punctuation_fraction</code></td>
+<td>0.718</td>
+</tr>
+<tr class="odd">
+<td><code>native_sentence_length_skew</code></td>
+<td>0.706</td>
+</tr>
+<tr class="even">
+<td><code>native_long_word_fraction</code></td>
+<td>0.705</td>
+</tr>
+</tbody>
+</table>
+<p>The rule removes only <code>native_*</code> columns, the ones computed on the original text, where a high AUC means the column mostly tells the language. The first is obvious: accented letters are not ASCII. The others are subtler, conventions of address and sentence structure that differ between the two languages. That left 173 of the 179 candidates.</p>
+<p>Eleven translation-based columns also exceeded 0.70 (between 0.705 and 0.730) and were kept. They are computed on the English translation, so they never see the language itself; they separate the two groups because maxima, quantiles and hit counts depend mostly on the length of the speech, and French interventions are much shorter.</p>
+<p><strong>Audience-reaction cues</strong> (applause, laughter, interruptions, stage directions) are never inputs, to the bridge or to any model: they describe the room, not the speaker, and the team used them as an external check, so feeding them to a model would make that check circular.</p>
+<p><strong>The regressor.</strong> A LightGBM model <span class="citation" data-cites="ke2017lightgbm">(<a href="#ref-ke2017lightgbm" role="doc-biblioref">Ke et al. 2017</a>)</span> and an MLP with layers (128, 64) and early stopping, on standardized inputs and targets, are averaged. They were trained on 150,000 English speeches, 75,000 from each English-speaking parliament. <strong>Fidelity</strong>, the out-of-fold Pearson correlation between the bridge and the teacher on English speeches, measured with 5 folds grouped by sitting (parliament and date), was:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Bridge</th>
+<th>Valence</th>
+<th>Arousal</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>first v7 bridge (another column set, before the filter), LightGBM</td>
+<td>0.909</td>
+<td>0.794</td>
+</tr>
+<tr class="even">
+<td>173 filtered columns, LightGBM only</td>
+<td>0.909</td>
+<td>0.821</td>
+</tr>
+<tr class="odd">
+<td>173 filtered columns, LightGBM + MLP</td>
+<td><strong>0.916</strong></td>
+<td><strong>0.839</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Grouping by sitting matters: speeches of the same day share topics and speakers, and random folds would overstate fidelity. These numbers were measured with the base neural teacher. The submitted bridge was retrained in the same way on the scores of the final teacher (political adaptation and punctuation), whose fidelity is not reported (<a href="https://github.com/desire-del/hparis/blob/main/docs/V7_BRIDGE2.md"><code>docs/V7_BRIDGE2.md</code></a>, <a href="https://github.com/desire-del/hparis/blob/main/docs/RUN_V7.md"><code>docs/RUN_V7.md</code></a>).</p>
+<p><strong>Fidelity is not accuracy.</strong> It says how well the bridge copies the teacher on English. It says nothing direct about French: the assumption that the columns relate to emotion the same way in both languages is plausible, partly tested by the filter, and not proven.</p>
+</section>
+<section id="the-v7-mimic" class="level3">
+<h3 class="anchored" data-anchor-id="the-v7-mimic">The v7 mimic</h3>
+<p>Together, the two routes give the <strong>v7 mimic</strong> (<code>v7_mimic</code> in the code; it <em>mimics</em> the teacher in both languages): the teacher applied sentence by sentence in English, the bridge in French, one scale for all. A regression model’s predictions are less spread out than the ratings it learned from, since it pulls uncertain cases towards the mean, so the mimic’s global standard deviation, measured on an unlabeled sample, is stretched to that of the EmoBank human ratings. Its mean is the teacher’s own.</p>
+</section>
+<section id="sec-checks" class="level3">
+<h3 class="anchored" data-anchor-id="sec-checks">Checking without labels</h3>
+<p>How do you test a score with no target? The team used a <strong>validity protocol</strong> of 12 checks, each with a sign or a threshold set in advance (<a href="https://github.com/desire-del/hparis/blob/main/src/hparis/validity_checks.py"><code>validity_checks.py</code></a>):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Kind</th>
+<th>Checks</th>
+<th>Passes when</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Convergent (8)</td>
+<td>Spearman correlation of valence with five <code>en_*</code> word-list densities (positive framing, thanks, cooperation, negative framing, confrontation) and of arousal with exclamation, emphasis and intensifier densities</td>
+<td>each correlation has the expected sign</td>
+</tr>
+<tr class="even">
+<td>External (1)</td>
+<td>Do speeches followed by an audience reaction (applause, laughter, interruption) get a higher arousal? Measured as the AUC of arousal for separating them from the others</td>
+<td>AUC &gt; 0.5</td>
+</tr>
+<tr class="odd">
+<td>Discriminant (3)</td>
+<td>Valence vs arousal; each score vs log length</td>
+<td><span class="math inline">\(\lvert\rho\rvert &lt; 0.5\)</span> and <span class="math inline">\(\lvert\rho\rvert &lt; 0.3\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The <code>en_*</code> lists are fixed English word lists, built independently of the lexicons the models use, and the reaction cues are never model inputs, so neither check is circular. The checks are weak evidence, signs rather than sizes, but they catch a score that is mostly a length proxy or points the wrong way. The 0.5 limit on valence against arousal is a caution rather than a law: in the Cochrane ratings, humans themselves put the two at <span class="math inline">\(-0.69\)</span>, so on political speech it could fail a correct model. On a 10,000-row sample, the mimic passed 11 of the 12 in English, in French and overall. The one it failed is the external check: speeches that drew a reaction did not get a higher arousal (AUC below 0.5).</p>
+</section>
+</section>
+<section id="sec-blend" class="level2">
+<h2 class="anchored" data-anchor-id="sec-blend">Stage 3 · Blend and calibrate: the s14 preset</h2>
+<section id="two-readers-for-valence-one-for-arousal" class="level3">
+<h3 class="anchored" data-anchor-id="two-readers-for-valence-one-for-arousal">Two readers for valence, one for arousal</h3>
+<p>The final model is a <strong>preset</strong>, a fixed recipe for combining saved models. The team built two, named s13 and s14; <strong>s14</strong> is the one we submitted. It combines the mimic with the earlier <strong>v5 ensemble</strong>.</p>
+<section id="sec-v5" class="level4">
+<h4 class="anchored" data-anchor-id="sec-v5">What v5 is</h4>
+<p>v5 is an <code>EnsembleScorer</code> from the second day. Each of its components reads the text of the speech in its own language: the EmoBank TF-IDF text model applied by chunks, the Warriner word norms in English and the FAN norms in French, VADER for valence, the French NRC lexicon, and a sentence-level reproduction of the NRC lexicon scores. Each component’s output is standardized, the standardized scores are averaged, and the average is mapped back to <span class="math inline">\([0, 1]\)</span>. Its strength is the one the mimic lacks in French: it reads the French words themselves. Its weakness is the one the mimic fixes: it is mostly lexical. The v5 model file is not in the repository; this description comes from the code and the live-run guide.</p>
+</section>
+<section id="how-s14-combines-the-two" class="level4">
+<h4 class="anchored" data-anchor-id="how-s14-combines-the-two">How s14 combines the two</h4>
+<ul>
+<li><strong>Arousal</strong>: the mimic alone. In s13 it was averaged with the v6 ensemble. s14 runs twice as fast (13.6 s vs 27.3 s for 10,000 rows) and, unlike v6, gives a speech the same score whatever batch it is scored in; the team’s documents do not record any other reason for the choice.</li>
+<li><strong>Valence</strong>: the mimic and v5, with weights that depend on the language. In English both read the text, so they count equally (1 : 1). In French, the mimic only sees the speech through the bridge, so v5, which reads the French text itself, counts twice (2 : 1).</li>
+</ul>
+<p>The weights follow the reliability of each reading path, not a fit to any target. Valence is standardized <strong>within each language</strong> because the language-specific weights only make sense if each reader is first put on the same footing in that language. The price is that French and English valence end up with the same mean, by construction. Arousal has a single reader, so it keeps one global standardization and the mimic’s differences between languages survive.</p>
+</section>
+</section>
+<section id="the-calibration-step-by-step" class="level3">
+<h3 class="anchored" data-anchor-id="the-calibration-step-by-step">The calibration, step by step</h3>
+<p>The CCC punishes a wrong mean or spread (<a href="#eq-ccc" class="quarto-xref">Equation&nbsp;1</a>), yet we have no target to measure them on. The blend therefore fixes them with constants. For a speech in language <span class="math inline">\(\ell\)</span>, with component predictions <span class="math inline">\(p_k\)</span>:</p>
+<p><span id="eq-blend"><span class="math display">\[
+z_k = \frac{p_k - \mu_{k,\ell}}{\sigma_{k,\ell}},
+\qquad
+s = \frac{\sum_k w_{k,\ell}\, z_k}{\sigma_{s,\ell}},
+\qquad
+\hat y = \operatorname{clip}\big(m + d \cdot s,\ 0,\ 1\big),
+\tag{6}\]</span></span></p>
+<p>where <span class="math inline">\(\mu_{k,\ell}\)</span> and <span class="math inline">\(\sigma_{k,\ell}\)</span> are the mean and standard deviation of component <span class="math inline">\(k\)</span> in language <span class="math inline">\(\ell\)</span>, <span class="math inline">\(w_{k,\ell}\)</span> its weight, <span class="math inline">\(\sigma_{s,\ell}\)</span> the standard deviation of the weighted sum, and <span class="math inline">\((m, d)\)</span> the output scale: <span class="math inline">\((0.50, 0.09)\)</span> for valence, <span class="math inline">\((0.513, 0.067)\)</span> for arousal. Dividing by <span class="math inline">\(\sigma_{s,\ell}\)</span> gives <span class="math inline">\(s\)</span> unit variance, so the weights only set proportions and need not sum to 1. Arousal uses one global set of moments instead of one per language; with a single component, <span class="math inline">\(s\)</span> is simply the mimic’s global z-score. Rows in any other language, such as the 438,394 unlabeled Italian speeches provided for Task 2, get the 1 : 1 blend with global moments.</p>
+<p>Take a made-up French speech for which v5 predicts 0.60 and the mimic 0.53. With the stored French moments, rounded here to four decimals (<span class="math inline">\(\mu = 0.4969\)</span>, <span class="math inline">\(\sigma = 0.1007\)</span> for v5; <span class="math inline">\(\mu = 0.4998\)</span>, <span class="math inline">\(\sigma = 0.0806\)</span> for the mimic), <span class="math inline">\(z_{\text{v5}} = 1.024\)</span> and <span class="math inline">\(z_{\text{mimic}} = 0.375\)</span>. The weighted sum is <span class="math inline">\(2 \times 1.024 + 0.375 \approx 2.42\)</span>; divided by <span class="math inline">\(\sigma_{s,\text{fr}} = 2.787\)</span>, it gives <span class="math inline">\(s = 0.869\)</span>. The submitted valence is <span class="math inline">\(0.50 + 0.09 \times 0.869 = 0.578\)</span>.</p>
+<p>The same constants say how much the two valence readers agree. For unit-variance components, <span class="math inline">\(\sigma_s^2 = w_1^2 + w_2^2 + 2 w_1 w_2 r\)</span>, where <span class="math inline">\(r\)</span> is their correlation. In French, <span class="math inline">\(2.787^2 = 4 + 1 + 4r\)</span> gives <span class="math inline">\(r \approx 0.69\)</span> between v5 and the mimic; in English, <span class="math inline">\(1.856^2 = 1 + 1 + 2r\)</span> gives <span class="math inline">\(r \approx 0.72\)</span>.</p>
+<p><strong>Where the constants come from.</strong> Every <span class="math inline">\(\mu\)</span>, <span class="math inline">\(\sigma\)</span> and <span class="math inline">\(\sigma_s\)</span> was computed <em>once</em>, on the component predictions for the 372,812 test speeches, and stored in the model file (<code>PRESET_STATS</code> in <code>v7_blend.py</code>). These are statistics of our own predictions on unlabeled inputs: a transductive step that uses no target. The training speeches come from the same distribution (the official split is random) and would have given close values; the test inputs give the exact moments of the rows that are scored. The output scale <span class="math inline">\((m, d)\)</span> is the mean and spread of all the components’ predictions taken together (0.499 and 0.091 for valence, rounded to 0.50 and 0.09; 0.513 and 0.067 for arousal). Of those components, the mimic had its spread stretched to that of the EmoBank human ratings in Stage 2, so <span class="math inline">\(d\)</span> carries part of that human scale, and <span class="math inline">\(m\)</span> is the average level of our own predictions. Because the constants are stored, the score of a speech never depends on the other rows scored with it: the full test set, chunks of 2,000 rows or the 10,000 rows of the live run give the same values.</p>
+</section>
+<section id="the-live-run" class="level3">
+<h3 class="anchored" data-anchor-id="the-live-run">The live run</h3>
+<p>The submitted model is one self-contained file, <code>models/v7_final_s14.joblib</code>, that embeds the v5 ensemble, the teacher with its word vectors, the bridge and the constants: no external annotation file and no network at prediction time.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="va">PYTHONPATH</span><span class="op">=</span>src <span class="ex">python</span> <span class="at">-m</span> hparis.live_predict <span class="at">--model</span> models/v7_final_s14.joblib <span class="at">--nrows</span> 10000</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>On CPU, scoring 10,000 speeches in chunks of 2,000 took <strong>13.6 seconds</strong> with a memory peak of <strong>461 MB</strong>. On 29 November the team checked the live run against the offline recipe, row by row: Pearson correlation 1.0000000 and a maximum absolute difference of <span class="math inline">\(2 \times 10^{-16}\)</span> on the 10,000 default rows, and below <span class="math inline">\(10^{-7}\)</span> on a stratified panel of 20,000 rows (<a href="https://github.com/desire-del/hparis/blob/main/docs/V7_FINAL.md"><code>docs/V7_FINAL.md</code></a>).</p>
+</section>
+</section>
+<section id="sec-evidence" class="level2">
+<h2 class="anchored" data-anchor-id="sec-evidence">What we measured, and what we could not</h2>
+<section id="what-was-tried-and-set-aside" class="level3">
+<h3 class="anchored" data-anchor-id="what-was-tried-and-set-aside">What was tried and set aside</h3>
+<p>Several pieces were built, measured and kept out of the default chain:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Idea</th>
+<th>What the measurements said</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A French text model trained on 60,000 Europarl v7 sentence pairs <span class="citation" data-cites="koehn2005europarl">(<a href="#ref-koehn2005europarl" role="doc-biblioref">Koehn 2005</a>)</span>, scored in English and learned in French</td>
+<td>Good fidelity (0.85 V, 0.77 A) and fast, but the polished register of the European Parliament transferred badly to national debates: the external reaction check fell to an AUC of 0.40 (<a href="#sec-checks">checks</a>) and scores correlated negatively with length</td>
+<td>Optional module only</td>
+</tr>
+<tr class="even">
+<td>The Hansard polarity lexicon <span class="citation" data-cites="rheault2016">(<a href="#ref-rheault2016" role="doc-biblioref">Rheault et al. 2016</a>)</span></td>
+<td>+0.01 on ParlaSent, flat on EmoBank, and it pushed the correlation of French valence with speech length from 0.18 to 0.26, close to the 0.30 alarm level</td>
+<td>Off by default</td>
+</tr>
+<tr class="odd">
+<td>Emotion-intensity tweets (SemEval-2018 EI-reg) for arousal</td>
+<td>On the TF-IDF teacher of v6, EmoBank test arousal Spearman correlation fell from 0.313 to 0.290, and the English reaction AUC from 0.452 to 0.427</td>
+<td>Rejected</td>
+</tr>
+<tr class="even">
+<td>A tabular “student” that reads only the provided columns</td>
+<td>About 4 seconds for 10,000 rows, but it never reads the text</td>
+<td>Kept as a fallback for the live run</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="limits" class="level3">
+<h3 class="anchored" data-anchor-id="limits">Limits</h3>
+<ol type="1">
+<li><strong>No evaluation on the real task.</strong> Every number on this page is measured on public human ratings, on the bridge’s fidelity to the teacher, or on label-free checks. None measures the submitted model against the competition’s targets.</li>
+<li><strong>The selection data is not independent.</strong> EmoBank test enters the budget of <a href="#fig-weights" class="quarto-xref">Figure&nbsp;2</a>, Cochrane folds choose the weights, and the Gennaro–Ash gain (0.337 to 0.382) is smaller than its fold spread (about 0.055). Neither is a clean final test; fresh annotations or nested validation would be needed.</li>
+<li><strong>French is never checked against French humans.</strong> The bridge’s quality on French rests on an assumption, not a measurement. The political adaptation is English and North American only.</li>
+<li><strong>Arousal is hard to read from transcripts.</strong> Cochrane et al.&nbsp;found it too: text carries sentiment well and vocal activation poorly. Our arousal correlations stay around 0.3 to 0.4 on human ratings, and the Gennaro–Ash score measures emotionality, not arousal itself.</li>
+<li><strong>The scale is a choice.</strong> Standardizing valence within each language gives French and English the same mean by construction; equal means are not a finding. The output scale need not match the hidden target’s.</li>
+<li><strong>Use with care.</strong> Very short procedural interventions carry little evidence. Scores describe speeches, not people, and do not measure the quality of a democratic debate.</li>
+</ol>
+</section>
+</section>
+<section id="sec-task2" class="level2">
+<h2 class="anchored" data-anchor-id="sec-task2">Task 2 and the mockup</h2>
+<p>The second task asked for an innovation built on the predictions. I wrote our analysis and the White Book, <em>Same topics, louder voices?</em>, and built the clickable mockup, <strong>PRISM</strong>, a static web observatory that @ayoub-aitkaddi then extended. The idea: a parliament’s average emotion moves either because it talks about other things (agenda) or because it says the same things more intensely (tone). We described each speech by its topic, chamber, year and format, and split its predicted emotion into what that context predicts and what remains, a <em>contextual emotional deviation</em>. Five interchangeable emotion models served as instruments, so that no conclusion rests on one model.</p>
+<p>The main finding: emotion follows the <em>kind</em> of speech (an exchange, a tribute, drafting, a vote) far more than the policy domain. Topics of that kind explain about 28% of the variation in predicted arousal, while parliament and year each explain less than 1 %. Holding the topic constant, the Commons and Congress became more activated over the period, and France’s apparent stability reflects its agenda rather than its tone. These are averages over thousands of predicted scores, with the limits listed above.</p>
+</section>
+<section id="sec-lessons" class="level2">
+<h2 class="anchored" data-anchor-id="sec-lessons">What I learned</h2>
+<p><strong>Read the metric before modeling.</strong> Writing out <a href="#eq-ccc" class="quarto-xref">Equation&nbsp;1</a> changed the plan: a correlation is not enough, the mean and spread count, and without labels they have to come from somewhere defensible. Taking them from human ratings and our own unlabeled predictions, and storing them as constants, turned that worry into a design.</p>
+<p><strong>When labels are missing, borrow them, and say where from.</strong> Every useful signal in v7 comes from a public corpus rated by people, carried across one documented step at a time. Each step has its own check, which is what made the chain debuggable in 48 hours.</p>
+<p><strong>Validate the transfer, not only the model.</strong> A one-column-at-a-time adversarial test flagged six columns that mostly identify the language. Without the filter, the bridge could have learned something true of English and applied it to French.</p>
+<p><strong>Small rules save a weekend.</strong> Pull requests only, text-grouped folds from the first evening, documentation of every experiment in <code>docs/</code>: none of it is clever, and all of it let three of us commit to the same model for two days without breaking it.</p>
+<p>Put together, v7 is a short chain: a teacher learned from human ratings, a bridge checked column by column, and a scale fixed once and stored. All of it is in <a href="https://github.com/desire-del/hparis">the repository</a>, with the <code>hparis.live_predict</code> command that scores new rows with the submitted file. Task 2 deserves its own write-up, and I plan to give it one.</p>
+</section>
+<section id="references" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="references">References</h2>
+<div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-arora2017sif" class="csl-entry" role="listitem">
+Arora, Sanjeev, Yingyu Liang, and Tengyu Ma. 2017. <span>“A Simple but Tough-to-Beat Baseline for Sentence Embeddings.”</span> <em>International Conference on Learning Representations (ICLR)</em>. <a href="https://openreview.net/forum?id=SyK00v5xx">https://openreview.net/forum?id=SyK00v5xx</a>.
+</div>
+<div id="ref-buechel2017emobank" class="csl-entry" role="listitem">
+Buechel, Sven, and Udo Hahn. 2017. <span>“<span>EmoBank</span>: Studying the Impact of Annotation Perspective and Representation Format on Dimensional Emotion Analysis.”</span> <em>Proceedings of the 15th Conference of the European Chapter of the Association for Computational Linguistics (EACL), Volume 2: Short Papers</em>, 578–85. <a href="https://aclanthology.org/E17-2092/">https://aclanthology.org/E17-2092/</a>.
+</div>
+<div id="ref-cochrane2022" class="csl-entry" role="listitem">
+Cochrane, Christopher, Ludovic Rheault, Jean-François Godbout, Tanya Whyte, Michael W.-C. Wong, and Sophie Borwein. 2022. <span>“The Automatic Analysis of Emotion in Political Speech Based on Transcripts.”</span> <em>Political Communication</em> 39 (1): 98–121. <a href="https://doi.org/10.1080/10584609.2021.1952497">https://doi.org/10.1080/10584609.2021.1952497</a>.
+</div>
+<div id="ref-gennaro2022" class="csl-entry" role="listitem">
+Gennaro, Gloria, and Elliott Ash. 2022. <span>“Emotion and Reason in Political Language.”</span> <em>The Economic Journal</em> 132 (643): 1037–59. <a href="https://doi.org/10.1093/ej/ueab104">https://doi.org/10.1093/ej/ueab104</a>.
+</div>
+<div id="ref-hunter2004mm" class="csl-entry" role="listitem">
+Hunter, David R. 2004. <span>“<span>MM</span> Algorithms for Generalized <span>Bradley-Terry</span> Models.”</span> <em>The Annals of Statistics</em> 32 (1): 384–406. <a href="https://doi.org/10.1214/aos/1079120141">https://doi.org/10.1214/aos/1079120141</a>.
+</div>
+<div id="ref-ke2017lightgbm" class="csl-entry" role="listitem">
+Ke, Guolin, Qi Meng, Thomas Finley, et al. 2017. <span>“<span>LightGBM</span>: A Highly Efficient Gradient Boosting Decision Tree.”</span> <em>Advances in Neural Information Processing Systems 30 (NIPS 2017)</em>, 3146–54. <a href="https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html">https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html</a>.
+</div>
+<div id="ref-koehn2005europarl" class="csl-entry" role="listitem">
+Koehn, Philipp. 2005. <span>“Europarl: A Parallel Corpus for Statistical Machine Translation.”</span> <em>Proceedings of Machine Translation Summit x</em>, 79–86. <a href="https://aclanthology.org/2005.mtsummit-papers.11/">https://aclanthology.org/2005.mtsummit-papers.11/</a>.
+</div>
+<div id="ref-levy2015" class="csl-entry" role="listitem">
+Levy, Omer, Yoav Goldberg, and Ido Dagan. 2015. <span>“Improving Distributional Similarity with Lessons Learned from Word Embeddings.”</span> <em>Transactions of the Association for Computational Linguistics</em> 3: 211–25. <a href="https://doi.org/10.1162/tacl_a_00134">https://doi.org/10.1162/tacl_a_00134</a>.
+</div>
+<div id="ref-lin1989" class="csl-entry" role="listitem">
+Lin, Lawrence I-Kuei. 1989. <span>“A Concordance Correlation Coefficient to Evaluate Reproducibility.”</span> <em>Biometrics</em> 45 (1): 255–68. <a href="https://doi.org/10.2307/2532051">https://doi.org/10.2307/2532051</a>.
+</div>
+<div id="ref-mochtak2024parlasent" class="csl-entry" role="listitem">
+Mochtak, Michal, Peter Rupnik, and Nikola Ljubešić. 2024. <span>“The <span>ParlaSent</span> Multilingual Training Dataset for Sentiment Identification in Parliamentary Proceedings.”</span> <em>Proceedings of the 2024 Joint International Conference on Computational Linguistics, Language Resources and Evaluation (LREC-COLING 2024)</em>. <a href="https://aclanthology.org/2024.lrec-main.1393/">https://aclanthology.org/2024.lrec-main.1393/</a>.
+</div>
+<div id="ref-mohammad2018semeval" class="csl-entry" role="listitem">
+Mohammad, Saif M., Felipe Bravo-Marquez, Mohammad Salameh, and Svetlana Kiritchenko. 2018. <span>“<span>SemEval-2018 Task 1</span>: Affect in Tweets.”</span> <em>Proceedings of the 12th International Workshop on Semantic Evaluation</em>, 1–17. <a href="https://aclanthology.org/S18-1001/">https://aclanthology.org/S18-1001/</a>.
+</div>
+<div id="ref-rheault2016" class="csl-entry" role="listitem">
+Rheault, Ludovic, Kaspar Beelen, Christopher Cochrane, and Graeme Hirst. 2016. <span>“Measuring Emotion in Parliamentary Debates with Automated Textual Analysis.”</span> <em>PLOS ONE</em> 11 (12): e0168843. <a href="https://doi.org/10.1371/journal.pone.0168843">https://doi.org/10.1371/journal.pone.0168843</a>.
+</div>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+
+// Table of contents: short labels, full-title tooltips, and a folding copy for narrow screens.
+
+// A heading written as  ## A long title {toc-label="Short"}  shows "Short" in the TOC.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  document.querySelectorAll("#TOC a.nav-link").forEach((link) => {
+
+    const id = decodeURIComponent((link.getAttribute("href") || "").replace(/^#/, ""));
+
+    const target = id ? document.getElementById(id) : null;
+
+    const label = target?.dataset.tocLabel || target?.querySelector("h1, h2, h3, h4")?.dataset.tocLabel;
+
+    link.title = link.textContent.trim();
+
+    if (label) link.textContent = label;
+
+  });
+
+
+
+  // Quarto hides the margin rail below 992px. Under the title, a "Contents" box lists the
+
+  // top-level sections instead (and their sub-sections when there are fewer than three);
+
+  // styles.css shows it on narrow screens only.
+
+  const header = document.querySelector("main.content #title-block-header");
+
+  const top = document.querySelectorAll("#TOC > ul > li > a.nav-link");
+
+  const sections = top.length >= 3 ? top : document.querySelectorAll("#TOC a.nav-link");
+
+  if (!header || sections.length < 3) return;
+
+  const box = document.createElement("details");
+
+  box.className = "toc-mobile";
+
+  const summary = document.createElement("summary");
+
+  summary.textContent = "Contents";
+
+  const list = document.createElement("ol");
+
+  sections.forEach((section) => {
+
+    const item = document.createElement("li");
+
+    const link = document.createElement("a");
+
+    link.href = section.getAttribute("href");
+
+    link.textContent = section.textContent.trim();
+
+    link.addEventListener("click", () => { box.open = false; });
+
+    if (section.closest("ul ul")) item.className = "toc-sub";
+
+    item.append(link);
+
+    list.append(item);
+
+  });
+
+  box.append(summary, list);
+
+  header.after(box);
+
+});
+
+</script>
+
+<script>
+
+// Wide tables scroll sideways inside their own box instead of widening the whole page on phones.
+
+// Tables already inside a scrolling container (.pg-table, .a1-table) are left alone.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  const boxes = [];
+
+  document.querySelectorAll("main.content table").forEach((table) => {
+
+    const parent = table.parentElement;
+
+    if (["auto", "scroll"].includes(getComputedStyle(parent).overflowX)) return;
+
+    const box = document.createElement("div");
+
+    box.className = "table-scroll";
+
+    box.dataset.label = table.querySelector("caption")?.textContent.trim() || "Table";
+
+    parent.insertBefore(box, table);
+
+    box.append(table);
+
+    boxes.push(box);
+
+  });
+
+  if (!boxes.length) return;
+
+  // A box joins the tab order only while it actually scrolls, so keyboard users can scroll it.
+
+  const update = () => boxes.forEach((box) => {
+
+    if (box.scrollWidth > box.clientWidth + 1) {
+
+      box.tabIndex = 0;
+
+      box.setAttribute("role", "region");
+
+      box.setAttribute("aria-label", box.dataset.label + " (scrolls sideways)");
+
+    } else {
+
+      box.removeAttribute("tabindex");
+
+      box.removeAttribute("role");
+
+      box.removeAttribute("aria-label");
+
+    }
+
+  });
+
+  update();
+
+  // Widths change with the window and when MathJax typesets the formulas inside a table.
+
+  const observer = new ResizeObserver(update);
+
+  boxes.forEach((box) => { observer.observe(box); observer.observe(box.firstElementChild); });
+
+});
+
+</script>
+
+<script>
+
+// End of an article or project page: a short author card, then (articles only) the newer and
+
+// older articles, the archive and the RSS feed. The order, titles and descriptions come from the
+
+// Writing page, which lists every published article newest first, so nothing has to be kept up
+
+// to date by hand. Change the author card's text here; it matches the home page byline.
+
+document.addEventListener("DOMContentLoaded", async () => {
+
+  const main = document.querySelector("main.content");
+
+  if (!main || !document.body.classList.contains("journal-post")) return;
+
+  const root = new URL(document.querySelector('meta[name="quarto:offset"]')?.content || "../../", location.href);
+
+  const page = (path) => new URL(path, root).href;
+
+  const clean = (url) => new URL(url, location.href).pathname.replace(/index\.html$/, "");
+
+
+
+  const author = document.createElement("aside");
+
+  author.className = "author-card";
+
+  author.setAttribute("aria-label", "About the author");
+
+  author.innerHTML = `<img src="${page("profile.jpg")}" alt="" width="56" height="56">
+
+    <p class="author-name">Désiré Soussou</p>
+
+    <p class="author-bio">Data science engineering student at Télécom Paris and INPT. I explain machine learning methods from scratch, one small problem at a time.</p>
+
+    <p class="author-links"><a href="${page("about.html")}">About me</a><a href="https://www.linkedin.com/in/desiresoussou">LinkedIn</a></p>`;
+
+  main.append(author);
+
+  if (!location.pathname.includes("/posts/")) return;
+
+
+
+  const nav = document.createElement("nav");
+
+  nav.className = "read-next";
+
+  nav.setAttribute("aria-label", "More articles");
+
+  const follow = document.createElement("p");
+
+  follow.className = "read-next-follow";
+
+  const archive = Object.assign(document.createElement("a"), { href: page("writing.html"), textContent: "All articles" });
+
+  const feed = Object.assign(document.createElement("a"), { href: page("index.xml"), textContent: "RSS" });
+
+  follow.append(archive, " · New articles by ", feed, ".");
+
+
+
+  try {
+
+    const response = await fetch(page("writing.html"));
+
+    if (response.ok) {
+
+      const writing = new DOMParser().parseFromString(await response.text(), "text/html");
+
+      const posts = [...writing.querySelectorAll(".article-preview")].map((row) => {
+
+        const link = row.querySelector(".listing-title a");
+
+        return link && {
+
+          href: new URL(link.getAttribute("href"), page("writing.html")).href,
+
+          title: link.textContent.trim(),
+
+          description: row.querySelector(".listing-description")?.textContent.trim() || "",
+
+        };
+
+      }).filter(Boolean);
+
+      const here = posts.findIndex((post) => clean(post.href) === clean(location.href));
+
+      if (here !== -1) {
+
+        const links = document.createElement("div");
+
+        links.className = "read-next-links";
+
+        [[posts[here - 1], "Newer", "newer"], [posts[here + 1], "Older", "older"]].forEach(([post, label, kind]) => {
+
+          if (!post) return;
+
+          const card = Object.assign(document.createElement("a"), { href: post.href, className: "read-next-card " + kind });
+
+          const parts = [["read-next-dir", label], ["read-next-title", post.title], ["read-next-desc", post.description]];
+
+          parts.forEach(([className, text]) => {
+
+            if (text) card.append(Object.assign(document.createElement("span"), { className, textContent: text }));
+
+          });
+
+          links.append(card);
+
+        });
+
+        if (links.children.length) {
+
+          const heading = Object.assign(document.createElement("p"), { className: "read-next-label", textContent: "Keep reading" });
+
+          nav.append(heading, links);
+
+        }
+
+      }
+
+    }
+
+  } catch (error) {
+
+    // Offline or blocked: the archive and RSS links below still work.
+
+  }
+
+  nav.append(follow);
+
+  main.append(nav);
+
+});
+
+</script>
+
+<script>
+
+// Articles and project pages (body.journal-post):
+
+// - a thin accent line at the top of the window that fills as the reader goes through the page;
+
+// - "Figure 2" / "Table 1" set apart at the start of each caption, instead of "Figure 2:";
+
+// - the tags under the title open the Topics page.
+
+// Without JavaScript the page reads the same, with Quarto's plain "Figure 2:" captions.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  if (!document.body.classList.contains("journal-post")) return;
+
+  const main = document.querySelector("main.content");
+
+  if (!main) return;
+
+
+
+  // Quarto links each tag to a listing page that holds this page: the one the reader came from,
+
+  // else the first in listings.json. From the home page, that is the home page filtered by the tag,
+
+  // which hides its Featured article and its Series. Articles send their tags to the Topics page
+
+  // instead. Topics lists articles only, so a project page's tags stay plain text.
+
+  const tags = document.querySelector("#title-block-header .quarto-categories");
+
+  if (tags) {
+
+    const root = new URL(document.querySelector('meta[name="quarto:offset"]')?.content || "./", location.href);
+
+    const isArticle = location.pathname.includes("/posts/");
+
+    const retarget = (link) => {
+
+      const topic = link.textContent.trim();
+
+      if (isArticle && topic) {
+
+        // Encoded the way Quarto encodes its own tag links.
+
+        link.href = new URL("topics.html#category=" + encodeURIComponent(topic), root).href;
+
+      } else {
+
+        link.replaceWith(...link.childNodes);
+
+      }
+
+    };
+
+    tags.querySelectorAll("a").forEach(retarget);
+
+    // Quarto adds its links after this script runs, once it has fetched listings.json.
+
+    new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => {
+
+      if (node.nodeType === 1) (node.matches("a") ? [node] : node.querySelectorAll("a")).forEach(retarget);
+
+    }))).observe(tags, { childList: true, subtree: true });
+
+  }
+
+
+
+  const bar = document.createElement("div");
+
+  bar.className = "reading-progress";
+
+  bar.setAttribute("aria-hidden", "true");
+
+  document.body.prepend(bar);
+
+  let queued = false;
+
+  const update = () => {
+
+    queued = false;
+
+    // 0 while the top of the text is below the top of the window, 1 when its end reaches the bottom.
+
+    const box = main.getBoundingClientRect();
+
+    const travel = box.height - window.innerHeight;
+
+    const done = travel > 0 ? Math.min(1, Math.max(0, -box.top / travel)) : 1;
+
+    bar.style.transform = `scaleX(${done})`;
+
+  };
+
+  const queue = () => {
+
+    if (!queued) { queued = true; requestAnimationFrame(update); }
+
+  };
+
+  window.addEventListener("scroll", queue, { passive: true });
+
+  window.addEventListener("resize", queue);
+
+  update();
+
+
+
+  main.querySelectorAll(".quarto-float-caption").forEach((caption) => {
+
+    const walker = document.createTreeWalker(caption, NodeFilter.SHOW_TEXT, {
+
+      acceptNode: (node) => (node.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
+
+    });
+
+    const first = walker.nextNode();
+
+    const match = first?.textContent.match(/^\s*((?:Figure|Table|Listing) [\d.]+):\s*/);
+
+    if (!match) return;
+
+    const label = Object.assign(document.createElement("span"), { className: "float-label", textContent: match[1] });
+
+    first.textContent = " " + first.textContent.slice(match[0].length);
+
+    first.parentNode.insertBefore(label, first);
+
+  });
+
+});
+
+</script>
+
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const a = window.document.createElement('a');
+      a.classList.add('top-right');
+      a.classList.add('quarto-color-scheme-toggle');
+      a.href = "";
+      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      a.appendChild(i);
+      window.document.body.appendChild(a);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/desire-del\.github\.io\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>© 2026 Désiré Soussou</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/desire-del">
+<p>GitHub</p>
+</a>
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://www.linkedin.com/in/desiresoussou">
+<p>LinkedIn</p>
+</a>
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://huggingface.co/autodidacte228">
+<p>Hugging Face</p>
+</a>
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../../index.xml">
+<p>RSS</p>
+</a>
+  </li>  
+</ul>
+    </div>
+  </div>
+</footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+</body></html>

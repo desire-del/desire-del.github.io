@@ -8,18 +8,20 @@
     ]
   },
   {
+    "listing": "/projects.html",
+    "items": [
+      "/projects/hickathon-2026/index.html",
+      "/projects/cs336-assignment-1/index.html"
+    ]
+  },
+  {
     "listing": "/index.html",
     "items": [
       "/posts/adaround-quantization/index.html",
       "/posts/from-policy-gradients-to-ppo/index.html",
       "/posts/instruction-fine-tuning/index.html",
-      "/projects/cs336-assignment-1/index.html"
-    ]
-  },
-  {
-    "listing": "/projects.html",
-    "items": [
-      "/projects/cs336-assignment-1/index.html"
+      "/projects/cs336-assignment-1/index.html",
+      "/projects/hickathon-2026/index.html"
     ]
   },
   {

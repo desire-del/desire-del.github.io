@@ -17,7 +17,734 @@
 <width>144</width>
 </image>
 <generator>quarto-1.10.19</generator>
-<lastBuildDate>Mon, 30 Nov 2026 23:00:00 GMT</lastBuildDate>
+<lastBuildDate>Sun, 06 Dec 2026 23:00:00 GMT</lastBuildDate>
+<item>
+  <title>Reading Emotion in Parliament Without a Single Label</title>
+  <dc:creator>Désiré Soussou</dc:creator>
+  <link>https://desire-del.github.io/projects/hickathon-2026/</link>
+  <description><![CDATA[ 
+
+
+
+
+
+<p>A model that predicts emotion is usually trained on examples of emotion. At the Hi!ckathon 2026 we had 869,896 parliamentary speeches to learn from and not one label to learn with. So we borrowed labels from people who had rated other sentences, and carried them, one checked step at a time, to English and French parliamentary speech.</p>
+<p>The Hi!ckathon is a student data-science competition run by <a href="https://www.hi-paris.fr/hickathon/">Hi! PARIS</a>, the AI center of HEC Paris and Institut Polytechnique de Paris. The 2026 edition opened on Friday 27 November at ENSTA Paris, on the theme <em>AI &amp; Democracy</em>; the deliverables were due on Sunday 29 at 18:00, and the finalists presented on Monday 30. The organizers formed teams of five to seven students; ours had six. This page reports what the weekend asked for, how we worked, and above all how our final model, <strong>v7</strong>, reads emotion in French and English speeches without ever seeing a target value.</p>
+<div class="roadmap" aria-label="Project reading guide">
+<p><strong>The path through this page</strong></p>
+<ol type="1">
+<li>The challenge: the task, the metric and four constraints.</li>
+<li>How the weekend went: the team, the versions, the deliverables.</li>
+<li>Method v7 at a glance: three stages in one figure.</li>
+<li>Stage 1, the English teacher: vectors, heads, punctuation, political labels.</li>
+<li>Stage 2, from sentences to speeches: English directly, French through a bridge.</li>
+<li>Stage 3, blend and calibrate: the s14 preset and its constants.</li>
+<li>What we measured, and what we could not: evidence and limits.</li>
+<li>Task 2 and the mockup: what we built on the predictions.</li>
+<li>What I learned.</li>
+</ol>
+</div>
+<p><strong>What this page is.</strong> A write-up of a team project. The numbers come from the experiment logs and reports in <a href="https://github.com/desire-del/hparis">our public repository</a>, which are linked where they are used; I re-ran none of the training for this page. The competition data belongs to the organizers and is not published here: there is no speech excerpt and no name of a member of parliament on this page, and the short speeches used as examples are made up. Leaderboard results are not discussed.</p>
+<details>
+<summary>
+Changelog
+</summary>
+<ul>
+<li><strong>2026-12-07.</strong> First version: the challenge, the weekend, and method v7 in detail.</li>
+</ul>
+</details>
+<section id="sec-challenge" class="level2">
+<h2 class="anchored" data-anchor-id="sec-challenge">The challenge</h2>
+<section id="two-numbers-per-speech" class="level3">
+<h3 class="anchored" data-anchor-id="two-numbers-per-speech">Two numbers per speech</h3>
+<p>The task (Task 1, scored on a leaderboard) gives one row per <strong>intervention</strong>, a single turn of speech in one of four parliaments: the French Assemblée nationale and Sénat, the UK House of Commons and the US Congress, from 1988 to 2026, a quarter of the rows each. There are 869,896 interventions in the training file and 372,812 in the test file. Each row has the original text, <code>clean_text</code>, in French or English, and 214 columns computed by the organizers, in families named by prefix:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Family</th>
+<th>What it measures</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>style measures</td>
+<td>length, punctuation</td>
+</tr>
+<tr class="even">
+<td><code>nrc_*</code></td>
+<td>scores from the NRC emotion lexicon</td>
+</tr>
+<tr class="odd">
+<td><code>glove_mean_*</code></td>
+<td>averaged GloVe vectors</td>
+</tr>
+<tr class="even">
+<td><code>en_*</code></td>
+<td>rhetorical markers: densities of thanks, confrontation, intensifiers and so on</td>
+</tr>
+<tr class="odd">
+<td><code>ctx_*</code></td>
+<td>contextual emotion measures</td>
+</tr>
+<tr class="even">
+<td><code>native_*</code></td>
+<td>measures computed on the original text</td>
+</tr>
+<tr class="odd">
+<td>reaction cues</td>
+<td>applause, laughter, interruptions</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>nrc_*</code>, <code>glove_mean_*</code>, <code>en_*</code> and <code>ctx_*</code> families were computed on an English translation of every speech, which is not provided; <code>native_*</code> columns read the French or English original.</p>
+<p>For each test intervention we must predict two numbers in <img src="https://latex.codecogs.com/png.latex?%5B0,%201%5D">:</p>
+<ul>
+<li><strong>valence</strong> (<code>valence_chunks_weighted_mean</code>): how negative or positive the speech sounds;</li>
+<li><strong>arousal</strong> (<code>arousal_chunks_weighted_mean</code>): how calm or activated it sounds.</li>
+</ul>
+<p>The column names say how the hidden targets were built: a score per <em>chunk</em> of the speech, then a weighted mean. We never learned the chunking or the weights, but the name shaped our design (Stage 2).</p>
+</section>
+<section id="the-metric-rewards-ranking-level-and-spread" class="level3">
+<h3 class="anchored" data-anchor-id="the-metric-rewards-ranking-level-and-spread">The metric rewards ranking, level and spread</h3>
+<p>The leaderboard uses <strong>Lin’s concordance correlation coefficient</strong> (CCC) <span class="citation" data-cites="lin1989">(Lin 1989)</span>, computed separately for valence and arousal. For predictions <img src="https://latex.codecogs.com/png.latex?%5Chat%20y"> and targets <img src="https://latex.codecogs.com/png.latex?y"> with means <img src="https://latex.codecogs.com/png.latex?%5Cmu">, standard deviations <img src="https://latex.codecogs.com/png.latex?%5Csigma"> and Pearson correlation <img src="https://latex.codecogs.com/png.latex?%5Crho">,</p>
+<p><span id="eq-ccc"><img src="https://latex.codecogs.com/png.latex?%0A%5Coperatorname%7BCCC%7D(%5Chat%20y,%20y)%0A=%20%5Cfrac%7B2%5Crho%5C,%5Csigma_%7B%5Chat%20y%7D%5Csigma_y%7D%7B%5Csigma_%7B%5Chat%20y%7D%5E2%20+%20%5Csigma_y%5E2%20+%20(%5Cmu_%7B%5Chat%20y%7D%20-%20%5Cmu_y)%5E2%7D%0A=%20%5Crho%20%5Ccdot%20C_b%20,%0A%5Ctag%7B1%7D"></span></p>
+<p>where Lin’s <strong>bias correction factor</strong> is</p>
+<p><img src="https://latex.codecogs.com/png.latex?%0AC_b%20=%20%5Cfrac%7B2%5Csigma_%7B%5Chat%20y%7D%5Csigma_y%7D%7B%5Csigma_%7B%5Chat%20y%7D%5E2%20+%20%5Csigma_y%5E2%20+%20(%5Cmu_%7B%5Chat%20y%7D%20-%20%5Cmu_y)%5E2%7D.%0A"></p>
+<p><strong>The CCC is a correlation multiplied by a calibration term.</strong> <img src="https://latex.codecogs.com/png.latex?%5Crho"> depends only on how the predictions are ordered; <img src="https://latex.codecogs.com/png.latex?C_b%20%5Cle%201"> depends only on their mean and spread, and equals 1 when both match the target’s. A perfect ranking with the wrong scale still loses. With a target standard deviation of 0.065, for example, a prediction whose mean is off by 0.05 but whose spread is right keeps only <img src="https://latex.codecogs.com/png.latex?C_b%20=%202(0.065)%5E2%20/%20(2(0.065)%5E2%20+%200.05%5E2)%20%5Capprox%200.77"> of its correlation.</p>
+</section>
+<section id="four-constraints" class="level3">
+<h3 class="anchored" data-anchor-id="four-constraints">Four constraints</h3>
+<ol type="1">
+<li><strong>No training labels.</strong> The official package has no <code>y_train</code>, and the submission template <code>y_test_zero.csv</code> holds only zeros. Nothing can be fitted on the competition’s own targets.</li>
+<li><strong>No pretrained models, no AutoML, no paid tools.</strong> No BERT, no sentence-transformers, no downloaded word2vec or GloVe vectors, no AutoGluon or FLAML, no paid API, no scraping. Everything we learn, we learn from scratch; public research corpora and lexicons are allowed. The provided <code>glove_mean_*</code> columns may be used as given.</li>
+<li><strong>No reconstruction of the targets.</strong> Article 7 bis (v) of the rules forbids trying to rebuild the evaluation data or its labels. Our output scale therefore had to come from the inputs or from public human ratings, never from the hidden targets.</li>
+<li><strong>A live run.</strong> On Sunday, the final model had to score 10,000 rows on a fresh machine, on CPU, without network access, without retraining, with 1 to 2 GB of free memory.</li>
+</ol>
+<p>The first constraint decides everything else. Since we cannot learn from the competition’s labels, we learn from <strong>other people’s labels</strong>: public corpora where humans rated sentences for valence and arousal. The method is then a chain of transfers: from those corpora to parliamentary English, from English to French, and from a model’s raw output to the scale of the hidden target.</p>
+</section>
+</section>
+<section id="sec-weekend" class="level2">
+<h2 class="anchored" data-anchor-id="sec-weekend">How the weekend went</h2>
+<section id="six-people-one-repository" class="level3">
+<h3 class="anchored" data-anchor-id="six-people-one-repository">Six people, one repository</h3>
+<p>The organizers formed the team. I set up <a href="https://github.com/desire-del/hparis">the repository</a> that night with one rule that held all weekend: every change to <code>main</code> goes through a pull request. Three of the six members committed to the repository. From its commit history:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Member</th>
+<th>Main contributions in the repository</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://github.com/desire-del">@desire-del</a> (me)</td>
+<td>Project skeleton and team workflow; data audit and problem statement; cross-validation folds grouped by exact text, so that the 21.5% of rows that repeat a text never sit on both sides of a fold; preprocessing; the CCC metric; the first teacher-and-bridge model (“affect transfer”); Task 2 analysis and White Book; the PRISM web mockup; revision of the v7 paper</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/ayoub-aitkaddi">@ayoub-aitkaddi</a></td>
+<td>Lexicon scorers (NRC, VADER), the EmoBank text model, benchmarks on human annotations, the v5 and v6 ensembles, and <strong>the v7 modules</strong>: neural teacher, political labels, bridge v2 and final blend; the live-run script; the 2-page paper’s first draft</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/jean-guillaum3">@jean-guillaum3</a></td>
+<td>The complete exploratory notebook</td>
+</tr>
+</tbody>
+</table>
+<p>The method below is the team’s. I describe it in detail because I want to understand every piece of it, including the ones I did not write.</p>
+</section>
+<section id="from-lexicons-to-v7" class="level3">
+<h3 class="anchored" data-anchor-id="from-lexicons-to-v7">From lexicons to v7</h3>
+<p>We did not design v7 on Friday. Each version answered a failure of the previous one:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Version</th>
+<th>Idea</th>
+<th>What it fixed, and what it left open</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Lexicon baselines</td>
+<td>Word scores from public lexicons (NRC VAD, VADER) and a lexicon learned from the text, averaged over each speech</td>
+<td>A first submission without labels. Word averages track speech length and topic more than tone.</td>
+</tr>
+<tr class="even">
+<td>Affect transfer</td>
+<td>Train an English <strong>teacher</strong> on human ratings (EmoBank), apply it sentence by sentence, then teach a LightGBM <strong>bridge</strong> to reproduce its scores from the provided columns, so French speeches get a score too</td>
+<td>Grounded the scores in human judgments and gave French a route. Bridge fidelity was 0.83 (valence) and 0.74 (arousal).</td>
+</tr>
+<tr class="odd">
+<td>v5</td>
+<td>An ensemble of scorers that each read the text: the EmoBank text model, word norms (Warriner in English, FAN in French), VADER, the French NRC lexicon (details)</td>
+<td>Reads French text directly, not only through the bridge.</td>
+</tr>
+<tr class="even">
+<td>v6</td>
+<td>A meta-model over many scorers, a per-axis French bridge, arousal norms (Glasgow, NRC-AIL), a correction for very short speeches</td>
+<td>Fixed a strong length bias in English arousal (correlation with log length from 0.43 to 0.17). Still a mostly lexical, TF-IDF view of text.</td>
+</tr>
+<tr class="odd">
+<td><strong>v7</strong></td>
+<td>A neural teacher with <strong>word vectors learned from scratch</strong>, adapted to <strong>political speech</strong> rated by humans, sensitive to <strong>punctuation</strong>; a <strong>filtered bridge</strong>; a <strong>fixed calibration</strong></td>
+<td>The subject of the rest of this page.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="what-we-handed-in" class="level3">
+<h3 class="anchored" data-anchor-id="what-we-handed-in">What we handed in</h3>
+<p>The rules asked for four deliverables by Sunday 18:00: the code (published under an open-source license; ours is LGPL v3), a methodology document, a clickable mockup, and an unedited video pitch of 2:30 to 3:00. The opening presentation also asked for a two-page scientific article and a one-page White Book. Task 2, the open “innovation” task, produced our White Book and the mockup; I return to it briefly at the end (Task 2).</p>
+</section>
+</section>
+<section id="sec-glance" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-glance">Method v7 at a glance</h2>
+<div id="fig-architecture" class="excalidraw quarto-float quarto-figure quarto-figure-center anchored page-columns page-full" alt="Three columns. Left, train an English teacher: competition speeches and EmoBank sentences give PPMI+SVD word vectors and SIF sentence vectors; with human ratings (EmoBank, SemEval-2018 V-reg, Cochrane et al. 2022, Gennaro and Ash 2022) they train one teacher per axis, 0.85 times a Ridge plus 0.15 times an MLP. Middle, score every speech: English speeches sentence by sentence with the teacher, French speeches through bridge v2 on 173 shared columns; both give the v7 mimic. The earlier v5 ensemble sits below. Right, preset s14: arousal is the mimic alone, mean 0.513, sd 0.067; valence blends v5 and the mimic within each language, 1 to 1 in English and 2 to 1 in French, mean 0.50, sd 0.09; both clipped to 0 to 1, with constants computed once on unlabeled predictions.">
+<figure class="quarto-float quarto-float-fig figure page-columns page-full">
+<div aria-describedby="fig-architecture-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
+<a href="figures/fig-v7-architecture.svg" class="lightbox page-columns page-full" data-gallery="quarto-lightbox-gallery-1" title="Figure&nbsp;1: Method v7 in three stages. The teacher learns emotion from human ratings, in English only (left). Each speech is scored with it, directly in English and through a bridge in French (middle). The final preset, s14, combines that score with the earlier v5 ensemble for valence, uses it alone for arousal, and maps both to a fixed scale (right)."><img src="https://desire-del.github.io/projects/hickathon-2026/figures/fig-v7-architecture.svg" class="img-fluid figure-img column-page-right" alt="Three columns. Left, train an English teacher: competition speeches and EmoBank sentences give PPMI+SVD word vectors and SIF sentence vectors; with human ratings (EmoBank, SemEval-2018 V-reg, Cochrane et al. 2022, Gennaro and Ash 2022) they train one teacher per axis, 0.85 times a Ridge plus 0.15 times an MLP. Middle, score every speech: English speeches sentence by sentence with the teacher, French speeches through bridge v2 on 173 shared columns; both give the v7 mimic. The earlier v5 ensemble sits below. Right, preset s14: arousal is the mimic alone, mean 0.513, sd 0.067; valence blends v5 and the mimic within each language, 1 to 1 in English and 2 to 1 in French, mean 0.50, sd 0.09; both clipped to 0 to 1, with constants computed once on unlabeled predictions."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-architecture-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Method v7 in three stages. The teacher learns emotion from human ratings, in English only (left). Each speech is scored with it, directly in English and through a bridge in French (middle). The final preset, s14, combines that score with the earlier v5 ensemble for valence, uses it alone for arousal, and maps both to a fixed scale (right).
+</figcaption>
+</figure>
+</div>
+<p>Figure&nbsp;1 is the whole method. One idea runs through it: <strong>learn emotion where humans have rated it, then carry it, step by step, to where they have not.</strong> Each stage has its own check:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Stage</th>
+<th>What it produces</th>
+<th>How we checked it without competition labels</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1. Teacher</td>
+<td>A valence and an arousal score for one English sentence</td>
+<td>Held-out human ratings: EmoBank test, ParlaSent, Cochrane, Gennaro &amp; Ash</td>
+</tr>
+<tr class="even">
+<td>2. Scoring</td>
+<td>A score per speech, on one scale for all four parliaments</td>
+<td>Out-of-fold fidelity of the bridge to the teacher; label-free validity checks</td>
+</tr>
+<tr class="odd">
+<td>3. Blend</td>
+<td>The submitted valence and arousal in <img src="https://latex.codecogs.com/png.latex?%5B0,%201%5D"></td>
+<td>Exact reproduction of the offline recipe in the live run; run time and memory</td>
+</tr>
+</tbody>
+</table>
+<p>All the code lives in the <code>hparis</code> package of the repository: <code>emobank_neural</code> (teacher), <code>polit_labels</code> (political adaptation), <code>bridge_v2</code> and <code>v7_mimic</code> (scoring), <code>v7_blend</code> (final model).</p>
+</section>
+<section id="sec-teacher" class="level2">
+<h2 class="anchored" data-anchor-id="sec-teacher">Stage 1 · An English teacher trained on human ratings</h2>
+<p>The <strong>teacher</strong> is a pair of regression models, one per axis, that map an English sentence to a valence and an arousal score. Everything downstream inherits its judgment, so most of the effort went here.</p>
+<section id="human-ratings-to-learn-from" class="level3">
+<h3 class="anchored" data-anchor-id="human-ratings-to-learn-from">Human ratings to learn from</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Corpus</th>
+<th>What humans rated</th>
+<th>Size</th>
+<th>Role in v7</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>EmoBank <span class="citation" data-cites="buechel2017emobank">(Buechel and Hahn 2017)</span></td>
+<td>Valence and arousal, 1 to 5, of sentences from news headlines, newspapers, blogs, essays, fiction, letters and travel guides</td>
+<td>about 10,000 sentences</td>
+<td>Main training set (official train and dev splits); test split held out</td>
+</tr>
+<tr class="even">
+<td>SemEval-2018 Task 1, V-reg <span class="citation" data-cites="mohammad2018semeval">(Mohammad et al. 2018)</span></td>
+<td>Valence intensity of tweets</td>
+<td>2,567 tweets</td>
+<td>Added to valence training only</td>
+</tr>
+<tr class="odd">
+<td>Cochrane et al.&nbsp;2022 <span class="citation" data-cites="cochrane2022">(Cochrane et al. 2022)</span></td>
+<td>Sentiment and activation, 0 to 10, of sentences from Canada’s House of Commons, rated twice by three coders reading the transcript</td>
+<td>1,020 sentences, 413 speakers (counts from the replication data)</td>
+<td>Political adaptation and validation</td>
+</tr>
+<tr class="even">
+<td>Gennaro &amp; Ash 2022 <span class="citation" data-cites="gennaro2022">(Gennaro and Ash 2022)</span></td>
+<td>Pairwise judgments: which of two US Congress sentences is more emotional, which is more reasoned</td>
+<td>5,346 judgments, 1,716 pairs, 3,368 sentences (from the replication data, after filtering)</td>
+<td>Political adaptation of arousal</td>
+</tr>
+<tr class="odd">
+<td>ParlaSent EN <span class="citation" data-cites="mochtak2024parlasent">(Mochtak et al. 2024)</span></td>
+<td>Sentiment of UK parliamentary sentences, as ordered labels on a 3-level and a 6-level scale</td>
+<td>about 5,200 sentences</td>
+<td>Out-of-domain evaluation only</td>
+</tr>
+</tbody>
+</table>
+<p>The scale of the teacher’s output is EmoBank’s, mapped to <img src="https://latex.codecogs.com/png.latex?%5B0,%201%5D">: a rating <img src="https://latex.codecogs.com/png.latex?r%20%5Cin%20%5B1,%205%5D"> becomes <img src="https://latex.codecogs.com/png.latex?(r%20-%201)/4">.</p>
+</section>
+<section id="word-vectors-from-scratch-ppmi-and-svd" class="level3">
+<h3 class="anchored" data-anchor-id="word-vectors-from-scratch-ppmi-and-svd">Word vectors from scratch: PPMI and SVD</h3>
+<p>We could not download word vectors, so we learned them. Without <code>gensim</code>, the usual word2vec library, in the environment, the route was the count-based one: build a word–context co-occurrence matrix, reweight it, and factorize it. Levy, Goldberg and Dagan showed that this route, with the right hyperparameters, competes with word2vec <span class="citation" data-cites="levy2015">(Levy et al. 2015)</span>.</p>
+<p>The corpus is 209,061 documents: 200,000 English competition speeches (100,000 from the Commons, 100,000 from Congress, read without any label) and the EmoBank train and dev sentences. The vocabulary keeps the 35,000 most frequent words seen at least 5 times. For a word <img src="https://latex.codecogs.com/png.latex?w"> and a context word <img src="https://latex.codecogs.com/png.latex?c"> within a symmetric window of 5 words, each co-occurrence counts <img src="https://latex.codecogs.com/png.latex?1/d">, where <img src="https://latex.codecogs.com/png.latex?d"> is the distance between them. The <strong>positive pointwise mutual information</strong> is</p>
+<p><span id="eq-ppmi"><img src="https://latex.codecogs.com/png.latex?%0A%5Coperatorname%7BPPMI%7D(w,%20c)%20=%20%5Cmax%5C!%5Cleft(0,%5C%20%5Clog%20%5Cfrac%7Bp(w,%20c)%7D%7Bp(w)%5C,%20p_%5Calpha(c)%7D%5Cright),%0A%5Cqquad%0Ap_%5Calpha(c)%20=%20%5Cfrac%7Bn(c)%5E%5Calpha%7D%7B%5Csum_%7Bc'%7D%20n(c')%5E%5Calpha%7D,%5Cquad%20%5Calpha%20=%200.75,%0A%5Ctag%7B2%7D"></span></p>
+<p>where <img src="https://latex.codecogs.com/png.latex?p(w,%20c)"> is the weighted co-occurrence frequency, <img src="https://latex.codecogs.com/png.latex?p(w)"> the word’s marginal, and <img src="https://latex.codecogs.com/png.latex?n(c)"> the count of context <img src="https://latex.codecogs.com/png.latex?c">. PMI is positive when two words appear together more often than chance; clipping at zero drops the unreliable negative values. Raising context counts to the power <img src="https://latex.codecogs.com/png.latex?%5Calpha%20=%200.75"> (<em>context distribution smoothing</em>) lowers the PMI of pairs with rare contexts, which otherwise dominate.</p>
+<p>The resulting <img src="https://latex.codecogs.com/png.latex?35%7B,%7D000%20%5Ctimes%2035%7B,%7D000"> matrix had 9,598,872 non-zero entries. A truncated SVD, <img src="https://latex.codecogs.com/png.latex?%5Coperatorname%7BPPMI%7D%20%5Capprox%20U%20%5CSigma%20V%5E%5Ctop"> with 300 components, gives word vectors <img src="https://latex.codecogs.com/png.latex?U%5Csqrt%7B%5CSigma%7D">: splitting the singular values between the word and context sides, rather than using <img src="https://latex.codecogs.com/png.latex?U%5CSigma">, is one of the variants Levy et al.&nbsp;found to work well. Each vector is then normalized to unit length, so that frequent words do not dominate averages by their norm alone. Learning them took 83.3 seconds on CPU.</p>
+</section>
+<section id="from-words-to-sentences-sif" class="level3">
+<h3 class="anchored" data-anchor-id="from-words-to-sentences-sif">From words to sentences: SIF</h3>
+<p>A sentence needs one vector. The <strong>smooth inverse frequency</strong> (SIF) embedding of Arora, Liang and Ma <span class="citation" data-cites="arora2017sif">(Arora et al. 2017)</span> is a weighted average with one correction:</p>
+<p><span id="eq-sif"><img src="https://latex.codecogs.com/png.latex?%0Av_s%20=%20%5Cfrac%7B1%7D%7B%7Cs%7C%7D%20%5Csum_%7Bw%20%5Cin%20s%7D%20%5Cfrac%7Ba%7D%7Ba%20+%20p(w)%7D%5C,%20v_w%20,%0A%5Cqquad%0Av_s%20%5Cleftarrow%20v_s%20-%20u%5C,u%5E%5Ctop%20v_s%20,%0A%5Ctag%7B3%7D"></span></p>
+<p>where <img src="https://latex.codecogs.com/png.latex?p(w)"> is the word’s frequency, <img src="https://latex.codecogs.com/png.latex?a"> a small constant, and <img src="https://latex.codecogs.com/png.latex?u"> the first principal component of the sentence vectors of the training set. The weight <img src="https://latex.codecogs.com/png.latex?a/(a%20+%20p(w))"> shrinks frequent words such as <em>the</em> towards zero. Removing the projection on <img src="https://latex.codecogs.com/png.latex?u"> removes a direction that all sentences share, which Arora et al.&nbsp;attribute mostly to common words and syntax rather than meaning. The vector is then normalized. <img src="https://latex.codecogs.com/png.latex?a"> was tuned on EmoBank dev (<img src="https://latex.codecogs.com/png.latex?10%5E%7B-3%7D"> for valence, <img src="https://latex.codecogs.com/png.latex?3%20%5Ctimes%2010%5E%7B-3%7D"> for arousal).</p>
+</section>
+<section id="five-candidate-heads" class="level3">
+<h3 class="anchored" data-anchor-id="five-candidate-heads">Five candidate heads</h3>
+<p>On top of these representations, five regression heads were compared, with hyperparameters tuned on EmoBank dev (Spearman correlation) and then measured on EmoBank test and on ParlaSent, a parliamentary corpus none of them saw (<a href="https://github.com/desire-del/hparis/blob/main/docs/V7_TEXT_MODEL.md"><code>docs/V7_TEXT_MODEL.md</code></a>):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Head</th>
+<th>EmoBank test V (Pearson)</th>
+<th>EmoBank test A (Pearson)</th>
+<th>ParlaSent, 6 levels (Spearman)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>(a) TF-IDF words (1–2-grams) and characters (3–5-grams) + Ridge</td>
+<td>0.557</td>
+<td>0.360</td>
+<td>0.493</td>
+</tr>
+<tr class="even">
+<td>(b) SIF + Ridge</td>
+<td>0.523</td>
+<td>0.296</td>
+<td>0.598</td>
+</tr>
+<tr class="odd">
+<td>(c) TF-IDF + SIF concatenated + Ridge</td>
+<td><strong>0.592</strong></td>
+<td><strong>0.371</strong></td>
+<td>0.615</td>
+</tr>
+<tr class="even">
+<td>(d) SIF + MLP (256, 64)</td>
+<td>0.504</td>
+<td>0.273</td>
+<td>0.546</td>
+</tr>
+<tr class="odd">
+<td>(e) 0.85 × (c) + 0.15 × (d)</td>
+<td><strong>0.592</strong></td>
+<td>0.369</td>
+<td><strong>0.617</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Two things stand out. First, <strong>the learned vectors matter most outside EmoBank’s domain</strong>: on ParlaSent, SIF alone (b) beats TF-IDF (a) by 0.10, and the blend (e) gains 0.12 Spearman over TF-IDF. On EmoBank itself the gain is smaller, because TF-IDF already knows EmoBank’s vocabulary. Second, arousal barely moves (0.360 to 0.369). Arousal depends on intensity, exclamation and register more than on topic, and distributional vectors mostly encode topic.</p>
+<p>The head kept is (e), called <code>DualAxisNeuralModel</code> in the code: a Ridge regression on the concatenation of TF-IDF features and weighted SIF vectors (weight 0.85), plus a small MLP on standardized SIF vectors (weight 0.15). The MLP alone overfits slightly with 8,000 training sentences; its weight of 0.15 was chosen on EmoBank dev, and its effect on the test sets is small (compare (c) and (e)). The final teacher is retrained on EmoBank train and dev, with the SemEval valence tweets added for valence at weight 1.0. That choice was made earlier, on the TF-IDF teacher, where it raised EmoBank test valence Spearman from 0.553 to 0.575 and ParlaSent 6-level Spearman from 0.485 to 0.512; these numbers are lower than the table’s because they belong to that older model. This retrained head (e), before the punctuation option of the next section, is what the rest of this page calls the <strong>base teacher</strong> (<code>emobank_neural.joblib</code>); on EmoBank test it reaches 0.607 Pearson for valence and 0.380 for arousal.</p>
+</section>
+<section id="making-punctuation-visible" class="level3">
+<h3 class="anchored" data-anchor-id="making-punctuation-visible">Making punctuation visible</h3>
+<p>The default TF-IDF tokenizer lowercases text and drops punctuation. On a short interjection, punctuation and capitals <em>are</em> the arousal. The <code>--punctuation</code> option changes the word tokenizer to keep <code>!</code>, <code>?</code>, <code>...</code> and <code>!!</code> as tokens and to add a token <code>__ALLCAPS__</code> after any word of two or more letters written in capitals. It also adds five standardized features: the counts of <code>!</code>, <code>?</code> and ellipses, the share of words in capitals, and whether punctuation is repeated (<code>[!?]{2,}</code>).</p>
+<p>Measured on the TF-IDF teacher trained on EmoBank only, an older model than the table’s, the option raised EmoBank test arousal from 0.316 to 0.336 Spearman and from 0.360 to 0.451 Pearson, with no loss on valence or on ParlaSent (<a href="https://github.com/desire-del/hparis/blob/main/docs/V7_PUNCT.md"><code>docs/V7_PUNCT.md</code></a>). That Pearson of 0.451 is higher than the base teacher’s 0.380, but on Spearman, the measure the heads were tuned on, the two are level for arousal (0.336 and 0.328). The final teacher uses it.</p>
+</section>
+<section id="adapting-the-teacher-to-political-speech" class="level3">
+<h3 class="anchored" data-anchor-id="adapting-the-teacher-to-political-speech">Adapting the teacher to political speech</h3>
+<p>EmoBank is news, blogs, essays, letters and fiction. Parliamentary speech has its own register: formal politeness can carry sharp hostility, and a “question to the minister” has conventions of its own. Two corpora of political sentences rated by humans let us measure the gap and then close part of it.</p>
+<p><strong>Two kinds of labels.</strong> For Cochrane et al., each sentence’s label is the mean of three coders’ two ratings, for sentiment (valence) and activation (arousal), rescaled from <img src="https://latex.codecogs.com/png.latex?%5B0,%2010%5D"> to EmoBank’s <img src="https://latex.codecogs.com/png.latex?%5B1,%205%5D"> by min–max, recomputed on the training folds only. In this corpus the human valence and arousal correlate at <img src="https://latex.codecogs.com/png.latex?-0.69">: angry sentences are also activated ones.</p>
+<p>Gennaro and Ash collected <em>comparisons</em>, not ratings. A judgment says that sentence <img src="https://latex.codecogs.com/png.latex?i"> beat sentence <img src="https://latex.codecogs.com/png.latex?j">, either because <img src="https://latex.codecogs.com/png.latex?i"> was judged more emotional or <img src="https://latex.codecogs.com/png.latex?j"> more reasoned. To turn comparisons into a score per sentence, the team fitted a <strong>Bradley–Terry model</strong> from scratch:</p>
+<p><span id="eq-bt"><img src="https://latex.codecogs.com/png.latex?%0AP(i%20%5Ctext%7B%20beats%20%7D%20j)%20=%20%5Cfrac%7Bs_i%7D%7Bs_i%20+%20s_j%7D,%0A%5Cqquad%0As_i%20%5Cleftarrow%20%5Cfrac%7BW_i%7D%7B%5Csum_%7Bj%20%5Cne%20i%7D%20%5Cdfrac%7Bn_%7Bij%7D%7D%7Bs_i%20+%20s_j%7D%7D,%0A%5Ctag%7B4%7D"></span></p>
+<p>where <img src="https://latex.codecogs.com/png.latex?s_i%20%3E%200"> is the latent strength of sentence <img src="https://latex.codecogs.com/png.latex?i">, <img src="https://latex.codecogs.com/png.latex?W_i"> its number of wins and <img src="https://latex.codecogs.com/png.latex?n_%7Bij%7D"> the number of comparisons between <img src="https://latex.codecogs.com/png.latex?i"> and <img src="https://latex.codecogs.com/png.latex?j">. The update on the right is Hunter’s minorization–maximization iteration <span class="citation" data-cites="hunter2004mm">(Hunter 2004)</span>, which increases the likelihood at every step. Each sentence also receives one virtual win and one virtual loss against a reference of strength 1, a light prior that keeps sentences with only wins from drifting to infinity. Judgments from workers who failed an attention check, and empty answers, were removed first. The resulting score is standardized to the mean and spread of EmoBank arousal. It is an <em>emotionality</em> score, a proxy for arousal rather than a direct rating of it.</p>
+<p><strong>Validation first.</strong> Before any retraining, both teachers were scored on these corpora (<a href="https://github.com/desire-del/hparis/blob/main/docs/V7_POLITICAL_LABELS.md"><code>docs/V7_POLITICAL_LABELS.md</code></a>). The neural teacher beat the TF-IDF one everywhere: Cochrane valence 0.616 vs 0.509 Pearson, Cochrane activation 0.285 vs 0.188, Gennaro–Ash <strong>pairwise accuracy</strong> (the share of human judgments in which the teacher scores the winning sentence higher) 0.822 vs 0.788. Valence transfers well to parliamentary speech; activation read from transcripts stays weak, which Cochrane et al.&nbsp;report too.</p>
+<p><strong>Adaptation.</strong> Only the Ridge member of the teacher (weight 0.85) is refitted, on EmoBank plus the political sentences with a <strong>sample weight</strong> <img src="https://latex.codecogs.com/png.latex?%5Clambda">; the MLP member is kept as it is. With <img src="https://latex.codecogs.com/png.latex?%5Clambda%20=%200"> the base teacher is reproduced exactly. The weights were chosen by a constrained search:</p>
+<ul>
+<li>maximize the mean Spearman correlation over <strong>5 folds grouped by speaker</strong> (<code>GroupKFold</code>), so that no member of parliament is in both the training and the validation part of a fold;</li>
+<li>subject to the <strong>budget</strong>: the Pearson correlation on EmoBank test may drop by at most 0.01 compared with the base teacher.</li>
+</ul>
+<p>The budget keeps the teacher a general model of emotion rather than a model of Canadian question period. It uses EmoBank <em>test</em> as a guard rail, which means EmoBank test is no longer an untouched final test after this step (see the limits). Valence was tuned first on Cochrane; for arousal, the Cochrane weight was tuned, then fixed, and the Gennaro–Ash weight tuned on top of it.</p>
+<div id="fig-weights" class="plot quarto-float quarto-figure quarto-figure-center anchored" alt="Two columns of two panels. Left column, valence, x axis the Cochrane sample weight from 0 to 1 (0, 0.05, 0.1, 0.2, 0.3, 0.5, 1). Top: in-domain Spearman rises from 0.621 at weight 0 to 0.747 at weight 1, with fold error bars of about 0.03; the chosen weight 0.3 is shaded, at 0.726. Bottom: EmoBank test Pearson falls from 0.607 to 0.582; the budget line is at 0.597; weights 0.5 and 1 fall below it and are drawn hollow. Right column, arousal, x axis the Gennaro and Ash weight (0, 0.25, 0.5, 1, 2, 4, 8) with the Cochrane arousal weight fixed at 0.05. Top: Spearman rises from 0.337 to a peak of 0.382 at weight 2, then falls to 0.373 at 8, with wide error bars of about 0.055. Bottom: EmoBank Pearson stays between 0.372 and 0.378 up to weight 2, then drops to 0.367 and 0.359, below the 0.370 budget line.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-weights-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/fig-weight-selection.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2" title="Figure&nbsp;2: Political weight helps in domain until the EmoBank budget stops it: 0.3 for Cochrane valence, 2 for Gennaro–Ash arousal. Top: in-domain Spearman correlation on Cochrane, mean over 5 speaker-grouped folds, with ±1 fold standard deviation. Bottom: Pearson correlation on EmoBank test; hollow points break the budget (dashed line, base minus 0.01). For valence, more Cochrane weight keeps helping in domain, but beyond 0.3 the teacher loses too much on EmoBank. For arousal, Gennaro &amp; Ash helps up to a weight of 2 and then hurts on both rows. Its weight 0 is not the base teacher: the Cochrane arousal weight of 0.05 is already in, which is why it starts at 0.337, not 0.266."><img src="https://desire-del.github.io/projects/hickathon-2026/figures/fig-weight-selection.png" class="plot img-fluid figure-img" alt="Two columns of two panels. Left column, valence, x axis the Cochrane sample weight from 0 to 1 (0, 0.05, 0.1, 0.2, 0.3, 0.5, 1). Top: in-domain Spearman rises from 0.621 at weight 0 to 0.747 at weight 1, with fold error bars of about 0.03; the chosen weight 0.3 is shaded, at 0.726. Bottom: EmoBank test Pearson falls from 0.607 to 0.582; the budget line is at 0.597; weights 0.5 and 1 fall below it and are drawn hollow. Right column, arousal, x axis the Gennaro and Ash weight (0, 0.25, 0.5, 1, 2, 4, 8) with the Cochrane arousal weight fixed at 0.05. Top: Spearman rises from 0.337 to a peak of 0.382 at weight 2, then falls to 0.373 at 8, with wide error bars of about 0.055. Bottom: EmoBank Pearson stays between 0.372 and 0.378 up to weight 2, then drops to 0.367 and 0.359, below the 0.370 budget line."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-weights-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Political weight helps in domain until the EmoBank budget stops it: 0.3 for Cochrane valence, 2 for Gennaro–Ash arousal. Top: in-domain Spearman correlation on Cochrane, mean over 5 speaker-grouped folds, with ±1 fold standard deviation. Bottom: Pearson correlation on EmoBank test; hollow points break the budget (dashed line, base minus 0.01). For valence, more Cochrane weight keeps helping in domain, but beyond 0.3 the teacher loses too much on EmoBank. For arousal, Gennaro &amp; Ash helps up to a weight of 2 and then hurts on both rows. Its weight 0 is not the base teacher: the Cochrane arousal weight of 0.05 is already in, which is why it starts at 0.337, not 0.266.
+</figcaption>
+</figure>
+</div>
+<p>Figure&nbsp;2 shows the trade-off. The chosen weights are 0.3 for Cochrane valence, 0.05 for Cochrane arousal and 2.0 for Gennaro–Ash. The arousal weight of Cochrane is small because its min–max-rescaled labels spread more than EmoBank’s, so each sentence pulls hard.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Measure</th>
+<th>Base teacher</th>
+<th>Adapted teacher</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Cochrane valence, Spearman (mean ± sd over 5 speaker folds)</td>
+<td>0.621 ± 0.037</td>
+<td><strong>0.726 ± 0.026</strong></td>
+</tr>
+<tr class="even">
+<td>Cochrane arousal, Spearman (mean ± sd over 5 speaker folds)</td>
+<td>0.266 ± 0.058</td>
+<td><strong>0.382 ± 0.055</strong></td>
+</tr>
+<tr class="odd">
+<td>Gennaro–Ash, pairwise accuracy (folds grouped by pair)</td>
+<td>0.812</td>
+<td><strong>0.852</strong></td>
+</tr>
+<tr class="even">
+<td>EmoBank test, Pearson V / A</td>
+<td>0.607 / 0.380</td>
+<td>0.600 / 0.372</td>
+</tr>
+<tr class="odd">
+<td>ParlaSent, 6 levels, Spearman</td>
+<td>0.621</td>
+<td>0.612</td>
+</tr>
+</tbody>
+</table>
+<p>The adapted teacher is better in the political domain and slightly worse outside it; the cost stays within the budget. The Gennaro–Ash baseline (0.812) already includes the Cochrane arousal weight and is measured with folds grouped by pair; the 0.822 above was measured without retraining or folds, so the two are not comparable. These are fold means and fold standard deviations, not confidence intervals (<a href="https://github.com/desire-del/hparis/blob/main/reports/v7_polit_training_ga_ext.json"><code>reports/v7_polit_training_ga_ext.json</code></a>, copied in this project’s <code>experiments/results/</code>).</p>
+<div class="takeaway" aria-label="Takeaway">
+<p><span class="takeaway-label">Takeaway</span></p>
+<p><strong>The teacher is a general model of emotion, nudged towards politics under a budget.</strong></p>
+<p>Learned vectors helped most where EmoBank’s vocabulary did not reach. Political labels added 0.1 of in-domain correlation on both axes, and the budget on EmoBank capped what the teacher could lose on general text at 0.01.</p>
+</div>
+</section>
+</section>
+<section id="sec-scoring" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-scoring">Stage 2 · From sentences to speeches, in two languages</h2>
+<section id="english-score-each-sentence-weight-by-length" class="level3">
+<h3 class="anchored" data-anchor-id="english-score-each-sentence-weight-by-length">English: score each sentence, weight by length</h3>
+<p>The teacher was trained on sentences, so it is applied to sentences. Each English speech is split into sentences, the teacher scores each one, and the speech’s score is the mean weighted by the number of words:</p>
+<p><span id="eq-agg"><img src="https://latex.codecogs.com/png.latex?%0A%5Chat%20y_%7B%5Ctext%7Bspeech%7D%7D%20=%20%5Cfrac%7B%5Csum_j%20n_j%5C,%20f(x_j)%7D%7B%5Csum_j%20n_j%7D,%0A%5Ctag%7B5%7D"></span></p>
+<p>where <img src="https://latex.codecogs.com/png.latex?x_j"> is sentence <img src="https://latex.codecogs.com/png.latex?j">, <img src="https://latex.codecogs.com/png.latex?n_j"> its number of words and <img src="https://latex.codecogs.com/png.latex?f"> the teacher. This mirrors the target’s own name, <em>chunks weighted mean</em>. Take a made-up speech of three sentences with 14, 6 and 22 words, whose valence scores are 0.62, 0.38 and 0.55. The weighted mean is <img src="https://latex.codecogs.com/png.latex?(14%20%5Ctimes%200.62%20+%206%20%5Ctimes%200.38%20+%2022%20%5Ctimes%200.55)/42%20=%200.549">; a plain mean would give 0.517, letting the six-word aside count as much as the 22-word argument.</p>
+<p>Scores stay on one global scale, the teacher’s <img src="https://latex.codecogs.com/png.latex?(r%20-%201)/4">, with no clipping and no standardization per language or per parliament. At this stage the aim is one scale for everyone: standardizing each parliament separately would erase real differences of level by construction. (Stage 3 makes a different choice for valence, for a stated reason.)</p>
+</section>
+<section id="french-a-bridge-through-the-shared-columns" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="french-a-bridge-through-the-shared-columns">French: a bridge through the shared columns</h3>
+<p>The teacher reads English. Applying it to French text would be meaningless, and we had no French ratings to train a French teacher, nor a translator. But the organizers had computed the <code>nrc_*</code>, <code>glove_mean_*</code>, <code>en_*</code> and <code>ctx_*</code> families on an <strong>English translation of every speech</strong>, French ones included. Those columns describe French and English speeches in the same space. The candidates for the bridge were 179 of the 214 columns: these four families and the <code>native_*</code> measures, without the reaction cues.</p>
+<p>The <strong>bridge</strong> is a regression from those columns to the teacher’s score. It is trained on English speeches, where the teacher can be applied, and then used on French speeches, where it cannot:</p>
+<div id="fig-bridge" class="excalidraw quarto-float quarto-figure quarto-figure-center anchored page-columns page-full" alt="Three rows. Row 1, choose columns that mean the same thing in both languages: 179 candidate columns (nrc_*, glove_mean_*, en_*, ctx_* computed on the English translation; native_* computed on the original text) go to an adversarial check, one column at a time, measuring the AUC for separating 20,000 English from 20,000 French speeches, then to: drop native_* columns with AUC above 0.70, 6 columns with AUC 0.705 to 0.889, leaving 173 columns. A dashed arrow takes these columns to row 2. Row 2, learn the teacher's score from those columns on English: 150,000 English speeches (75,000 Commons plus 75,000 Congress); inputs the 173 columns, target the teacher's score of the speech; LightGBM plus MLP (128, 64) averaged, out-of-fold Pearson 0.916 for valence and 0.839 for arousal, 5 folds grouped by sitting. An arrow labeled trained bridge goes down to row 3. Row 3, apply the bridge to French: French speech (Assemblée, Sénat), the same 173 columns, predicted teacher score on the teacher's raw scale. Note: audience-reaction columns (applause, laughter, interruptions) are never inputs.">
+<figure class="quarto-float quarto-float-fig figure page-columns page-full">
+<div aria-describedby="fig-bridge-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
+<a href="figures/fig-v7-bridge.svg" class="lightbox page-columns page-full" data-gallery="quarto-lightbox-gallery-3" title="Figure&nbsp;3: Bridge v2. Columns that betray the language are removed first, because the bridge would otherwise learn something true of English speeches and apply it to French ones where it does not hold. It is then trained on English to reproduce the teacher, and applied unchanged to French."><img src="https://desire-del.github.io/projects/hickathon-2026/figures/fig-v7-bridge.svg" class="img-fluid figure-img column-page-right" alt="Three rows. Row 1, choose columns that mean the same thing in both languages: 179 candidate columns (nrc_*, glove_mean_*, en_*, ctx_* computed on the English translation; native_* computed on the original text) go to an adversarial check, one column at a time, measuring the AUC for separating 20,000 English from 20,000 French speeches, then to: drop native_* columns with AUC above 0.70, 6 columns with AUC 0.705 to 0.889, leaving 173 columns. A dashed arrow takes these columns to row 2. Row 2, learn the teacher's score from those columns on English: 150,000 English speeches (75,000 Commons plus 75,000 Congress); inputs the 173 columns, target the teacher's score of the speech; LightGBM plus MLP (128, 64) averaged, out-of-fold Pearson 0.916 for valence and 0.839 for arousal, 5 folds grouped by sitting. An arrow labeled trained bridge goes down to row 3. Row 3, apply the bridge to French: French speech (Assemblée, Sénat), the same 173 columns, predicted teacher score on the teacher's raw scale. Note: audience-reaction columns (applause, laughter, interruptions) are never inputs."></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-bridge-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: Bridge v2. Columns that betray the language are removed first, because the bridge would otherwise learn something true of English speeches and apply it to French ones where it does not hold. It is then trained on English to reproduce the teacher, and applied unchanged to French.
+</figcaption>
+</figure>
+</div>
+<p><strong>Why filter columns.</strong> The bridge assumes that a given column value means the same thing in both languages. The translation-based columns are built for that. The <code>native_*</code> columns are computed on the original text, and some of them mostly measure the language itself. The test is adversarial: for each column alone, how well does it separate 20,000 English speeches from 20,000 French ones? An AUC of 0.5 means the column cannot tell the languages apart; 1.0 means it identifies the language perfectly (the AUC is folded into <img src="https://latex.codecogs.com/png.latex?%5B0.5,%201%5D">, so direction does not matter). Six <code>native_*</code> columns scored above the threshold of 0.70 and were removed:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Column</th>
+<th>AUC English vs French</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>native_nonascii_character_fraction</code></td>
+<td>0.889</td>
+</tr>
+<tr class="even">
+<td><code>native_first_singular_density</code></td>
+<td>0.751</td>
+</tr>
+<tr class="odd">
+<td><code>native_address_density</code></td>
+<td>0.723</td>
+</tr>
+<tr class="even">
+<td><code>native_char_punctuation_fraction</code></td>
+<td>0.718</td>
+</tr>
+<tr class="odd">
+<td><code>native_sentence_length_skew</code></td>
+<td>0.706</td>
+</tr>
+<tr class="even">
+<td><code>native_long_word_fraction</code></td>
+<td>0.705</td>
+</tr>
+</tbody>
+</table>
+<p>The rule removes only <code>native_*</code> columns, the ones computed on the original text, where a high AUC means the column mostly tells the language. The first is obvious: accented letters are not ASCII. The others are subtler, conventions of address and sentence structure that differ between the two languages. That left 173 of the 179 candidates.</p>
+<p>Eleven translation-based columns also exceeded 0.70 (between 0.705 and 0.730) and were kept. They are computed on the English translation, so they never see the language itself; they separate the two groups because maxima, quantiles and hit counts depend mostly on the length of the speech, and French interventions are much shorter.</p>
+<p><strong>Audience-reaction cues</strong> (applause, laughter, interruptions, stage directions) are never inputs, to the bridge or to any model: they describe the room, not the speaker, and the team used them as an external check, so feeding them to a model would make that check circular.</p>
+<p><strong>The regressor.</strong> A LightGBM model <span class="citation" data-cites="ke2017lightgbm">(Ke et al. 2017)</span> and an MLP with layers (128, 64) and early stopping, on standardized inputs and targets, are averaged. They were trained on 150,000 English speeches, 75,000 from each English-speaking parliament. <strong>Fidelity</strong>, the out-of-fold Pearson correlation between the bridge and the teacher on English speeches, measured with 5 folds grouped by sitting (parliament and date), was:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Bridge</th>
+<th>Valence</th>
+<th>Arousal</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>first v7 bridge (another column set, before the filter), LightGBM</td>
+<td>0.909</td>
+<td>0.794</td>
+</tr>
+<tr class="even">
+<td>173 filtered columns, LightGBM only</td>
+<td>0.909</td>
+<td>0.821</td>
+</tr>
+<tr class="odd">
+<td>173 filtered columns, LightGBM + MLP</td>
+<td><strong>0.916</strong></td>
+<td><strong>0.839</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Grouping by sitting matters: speeches of the same day share topics and speakers, and random folds would overstate fidelity. These numbers were measured with the base neural teacher. The submitted bridge was retrained in the same way on the scores of the final teacher (political adaptation and punctuation), whose fidelity is not reported (<a href="https://github.com/desire-del/hparis/blob/main/docs/V7_BRIDGE2.md"><code>docs/V7_BRIDGE2.md</code></a>, <a href="https://github.com/desire-del/hparis/blob/main/docs/RUN_V7.md"><code>docs/RUN_V7.md</code></a>).</p>
+<p><strong>Fidelity is not accuracy.</strong> It says how well the bridge copies the teacher on English. It says nothing direct about French: the assumption that the columns relate to emotion the same way in both languages is plausible, partly tested by the filter, and not proven.</p>
+</section>
+<section id="the-v7-mimic" class="level3">
+<h3 class="anchored" data-anchor-id="the-v7-mimic">The v7 mimic</h3>
+<p>Together, the two routes give the <strong>v7 mimic</strong> (<code>v7_mimic</code> in the code; it <em>mimics</em> the teacher in both languages): the teacher applied sentence by sentence in English, the bridge in French, one scale for all. A regression model’s predictions are less spread out than the ratings it learned from, since it pulls uncertain cases towards the mean, so the mimic’s global standard deviation, measured on an unlabeled sample, is stretched to that of the EmoBank human ratings. Its mean is the teacher’s own.</p>
+</section>
+<section id="sec-checks" class="level3">
+<h3 class="anchored" data-anchor-id="sec-checks">Checking without labels</h3>
+<p>How do you test a score with no target? The team used a <strong>validity protocol</strong> of 12 checks, each with a sign or a threshold set in advance (<a href="https://github.com/desire-del/hparis/blob/main/src/hparis/validity_checks.py"><code>validity_checks.py</code></a>):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Kind</th>
+<th>Checks</th>
+<th>Passes when</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Convergent (8)</td>
+<td>Spearman correlation of valence with five <code>en_*</code> word-list densities (positive framing, thanks, cooperation, negative framing, confrontation) and of arousal with exclamation, emphasis and intensifier densities</td>
+<td>each correlation has the expected sign</td>
+</tr>
+<tr class="even">
+<td>External (1)</td>
+<td>Do speeches followed by an audience reaction (applause, laughter, interruption) get a higher arousal? Measured as the AUC of arousal for separating them from the others</td>
+<td>AUC &gt; 0.5</td>
+</tr>
+<tr class="odd">
+<td>Discriminant (3)</td>
+<td>Valence vs arousal; each score vs log length</td>
+<td><img src="https://latex.codecogs.com/png.latex?%5Clvert%5Crho%5Crvert%20%3C%200.5"> and <img src="https://latex.codecogs.com/png.latex?%5Clvert%5Crho%5Crvert%20%3C%200.3"></td>
+</tr>
+</tbody>
+</table>
+<p>The <code>en_*</code> lists are fixed English word lists, built independently of the lexicons the models use, and the reaction cues are never model inputs, so neither check is circular. The checks are weak evidence, signs rather than sizes, but they catch a score that is mostly a length proxy or points the wrong way. The 0.5 limit on valence against arousal is a caution rather than a law: in the Cochrane ratings, humans themselves put the two at <img src="https://latex.codecogs.com/png.latex?-0.69">, so on political speech it could fail a correct model. On a 10,000-row sample, the mimic passed 11 of the 12 in English, in French and overall. The one it failed is the external check: speeches that drew a reaction did not get a higher arousal (AUC below 0.5).</p>
+</section>
+</section>
+<section id="sec-blend" class="level2">
+<h2 class="anchored" data-anchor-id="sec-blend">Stage 3 · Blend and calibrate: the s14 preset</h2>
+<section id="two-readers-for-valence-one-for-arousal" class="level3">
+<h3 class="anchored" data-anchor-id="two-readers-for-valence-one-for-arousal">Two readers for valence, one for arousal</h3>
+<p>The final model is a <strong>preset</strong>, a fixed recipe for combining saved models. The team built two, named s13 and s14; <strong>s14</strong> is the one we submitted. It combines the mimic with the earlier <strong>v5 ensemble</strong>.</p>
+<section id="sec-v5" class="level4">
+<h4 class="anchored" data-anchor-id="sec-v5">What v5 is</h4>
+<p>v5 is an <code>EnsembleScorer</code> from the second day. Each of its components reads the text of the speech in its own language: the EmoBank TF-IDF text model applied by chunks, the Warriner word norms in English and the FAN norms in French, VADER for valence, the French NRC lexicon, and a sentence-level reproduction of the NRC lexicon scores. Each component’s output is standardized, the standardized scores are averaged, and the average is mapped back to <img src="https://latex.codecogs.com/png.latex?%5B0,%201%5D">. Its strength is the one the mimic lacks in French: it reads the French words themselves. Its weakness is the one the mimic fixes: it is mostly lexical. The v5 model file is not in the repository; this description comes from the code and the live-run guide.</p>
+</section>
+<section id="how-s14-combines-the-two" class="level4">
+<h4 class="anchored" data-anchor-id="how-s14-combines-the-two">How s14 combines the two</h4>
+<ul>
+<li><strong>Arousal</strong>: the mimic alone. In s13 it was averaged with the v6 ensemble. s14 runs twice as fast (13.6 s vs 27.3 s for 10,000 rows) and, unlike v6, gives a speech the same score whatever batch it is scored in; the team’s documents do not record any other reason for the choice.</li>
+<li><strong>Valence</strong>: the mimic and v5, with weights that depend on the language. In English both read the text, so they count equally (1 : 1). In French, the mimic only sees the speech through the bridge, so v5, which reads the French text itself, counts twice (2 : 1).</li>
+</ul>
+<p>The weights follow the reliability of each reading path, not a fit to any target. Valence is standardized <strong>within each language</strong> because the language-specific weights only make sense if each reader is first put on the same footing in that language. The price is that French and English valence end up with the same mean, by construction. Arousal has a single reader, so it keeps one global standardization and the mimic’s differences between languages survive.</p>
+</section>
+</section>
+<section id="the-calibration-step-by-step" class="level3">
+<h3 class="anchored" data-anchor-id="the-calibration-step-by-step">The calibration, step by step</h3>
+<p>The CCC punishes a wrong mean or spread (Equation&nbsp;1), yet we have no target to measure them on. The blend therefore fixes them with constants. For a speech in language <img src="https://latex.codecogs.com/png.latex?%5Cell">, with component predictions <img src="https://latex.codecogs.com/png.latex?p_k">:</p>
+<p><span id="eq-blend"><img src="https://latex.codecogs.com/png.latex?%0Az_k%20=%20%5Cfrac%7Bp_k%20-%20%5Cmu_%7Bk,%5Cell%7D%7D%7B%5Csigma_%7Bk,%5Cell%7D%7D,%0A%5Cqquad%0As%20=%20%5Cfrac%7B%5Csum_k%20w_%7Bk,%5Cell%7D%5C,%20z_k%7D%7B%5Csigma_%7Bs,%5Cell%7D%7D,%0A%5Cqquad%0A%5Chat%20y%20=%20%5Coperatorname%7Bclip%7D%5Cbig(m%20+%20d%20%5Ccdot%20s,%5C%200,%5C%201%5Cbig),%0A%5Ctag%7B6%7D"></span></p>
+<p>where <img src="https://latex.codecogs.com/png.latex?%5Cmu_%7Bk,%5Cell%7D"> and <img src="https://latex.codecogs.com/png.latex?%5Csigma_%7Bk,%5Cell%7D"> are the mean and standard deviation of component <img src="https://latex.codecogs.com/png.latex?k"> in language <img src="https://latex.codecogs.com/png.latex?%5Cell">, <img src="https://latex.codecogs.com/png.latex?w_%7Bk,%5Cell%7D"> its weight, <img src="https://latex.codecogs.com/png.latex?%5Csigma_%7Bs,%5Cell%7D"> the standard deviation of the weighted sum, and <img src="https://latex.codecogs.com/png.latex?(m,%20d)"> the output scale: <img src="https://latex.codecogs.com/png.latex?(0.50,%200.09)"> for valence, <img src="https://latex.codecogs.com/png.latex?(0.513,%200.067)"> for arousal. Dividing by <img src="https://latex.codecogs.com/png.latex?%5Csigma_%7Bs,%5Cell%7D"> gives <img src="https://latex.codecogs.com/png.latex?s"> unit variance, so the weights only set proportions and need not sum to 1. Arousal uses one global set of moments instead of one per language; with a single component, <img src="https://latex.codecogs.com/png.latex?s"> is simply the mimic’s global z-score. Rows in any other language, such as the 438,394 unlabeled Italian speeches provided for Task 2, get the 1 : 1 blend with global moments.</p>
+<p>Take a made-up French speech for which v5 predicts 0.60 and the mimic 0.53. With the stored French moments, rounded here to four decimals (<img src="https://latex.codecogs.com/png.latex?%5Cmu%20=%200.4969">, <img src="https://latex.codecogs.com/png.latex?%5Csigma%20=%200.1007"> for v5; <img src="https://latex.codecogs.com/png.latex?%5Cmu%20=%200.4998">, <img src="https://latex.codecogs.com/png.latex?%5Csigma%20=%200.0806"> for the mimic), <img src="https://latex.codecogs.com/png.latex?z_%7B%5Ctext%7Bv5%7D%7D%20=%201.024"> and <img src="https://latex.codecogs.com/png.latex?z_%7B%5Ctext%7Bmimic%7D%7D%20=%200.375">. The weighted sum is <img src="https://latex.codecogs.com/png.latex?2%20%5Ctimes%201.024%20+%200.375%20%5Capprox%202.42">; divided by <img src="https://latex.codecogs.com/png.latex?%5Csigma_%7Bs,%5Ctext%7Bfr%7D%7D%20=%202.787">, it gives <img src="https://latex.codecogs.com/png.latex?s%20=%200.869">. The submitted valence is <img src="https://latex.codecogs.com/png.latex?0.50%20+%200.09%20%5Ctimes%200.869%20=%200.578">.</p>
+<p>The same constants say how much the two valence readers agree. For unit-variance components, <img src="https://latex.codecogs.com/png.latex?%5Csigma_s%5E2%20=%20w_1%5E2%20+%20w_2%5E2%20+%202%20w_1%20w_2%20r">, where <img src="https://latex.codecogs.com/png.latex?r"> is their correlation. In French, <img src="https://latex.codecogs.com/png.latex?2.787%5E2%20=%204%20+%201%20+%204r"> gives <img src="https://latex.codecogs.com/png.latex?r%20%5Capprox%200.69"> between v5 and the mimic; in English, <img src="https://latex.codecogs.com/png.latex?1.856%5E2%20=%201%20+%201%20+%202r"> gives <img src="https://latex.codecogs.com/png.latex?r%20%5Capprox%200.72">.</p>
+<p><strong>Where the constants come from.</strong> Every <img src="https://latex.codecogs.com/png.latex?%5Cmu">, <img src="https://latex.codecogs.com/png.latex?%5Csigma"> and <img src="https://latex.codecogs.com/png.latex?%5Csigma_s"> was computed <em>once</em>, on the component predictions for the 372,812 test speeches, and stored in the model file (<code>PRESET_STATS</code> in <code>v7_blend.py</code>). These are statistics of our own predictions on unlabeled inputs: a transductive step that uses no target. The training speeches come from the same distribution (the official split is random) and would have given close values; the test inputs give the exact moments of the rows that are scored. The output scale <img src="https://latex.codecogs.com/png.latex?(m,%20d)"> is the mean and spread of all the components’ predictions taken together (0.499 and 0.091 for valence, rounded to 0.50 and 0.09; 0.513 and 0.067 for arousal). Of those components, the mimic had its spread stretched to that of the EmoBank human ratings in Stage 2, so <img src="https://latex.codecogs.com/png.latex?d"> carries part of that human scale, and <img src="https://latex.codecogs.com/png.latex?m"> is the average level of our own predictions. Because the constants are stored, the score of a speech never depends on the other rows scored with it: the full test set, chunks of 2,000 rows or the 10,000 rows of the live run give the same values.</p>
+</section>
+<section id="the-live-run" class="level3">
+<h3 class="anchored" data-anchor-id="the-live-run">The live run</h3>
+<p>The submitted model is one self-contained file, <code>models/v7_final_s14.joblib</code>, that embeds the v5 ensemble, the teacher with its word vectors, the bridge and the constants: no external annotation file and no network at prediction time.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" style="background: #f1f3f5;"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><span class="va" style="color: #111111;
+background-color: null;
+font-style: inherit;">PYTHONPATH</span><span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span>src <span class="ex" style="color: null;
+background-color: null;
+font-style: inherit;">python</span> <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">-m</span> hparis.live_predict <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">--model</span> models/v7_final_s14.joblib <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">--nrows</span> 10000</span></code></pre></div></div>
+<p>On CPU, scoring 10,000 speeches in chunks of 2,000 took <strong>13.6 seconds</strong> with a memory peak of <strong>461 MB</strong>. On 29 November the team checked the live run against the offline recipe, row by row: Pearson correlation 1.0000000 and a maximum absolute difference of <img src="https://latex.codecogs.com/png.latex?2%20%5Ctimes%2010%5E%7B-16%7D"> on the 10,000 default rows, and below <img src="https://latex.codecogs.com/png.latex?10%5E%7B-7%7D"> on a stratified panel of 20,000 rows (<a href="https://github.com/desire-del/hparis/blob/main/docs/V7_FINAL.md"><code>docs/V7_FINAL.md</code></a>).</p>
+</section>
+</section>
+<section id="sec-evidence" class="level2">
+<h2 class="anchored" data-anchor-id="sec-evidence">What we measured, and what we could not</h2>
+<section id="what-was-tried-and-set-aside" class="level3">
+<h3 class="anchored" data-anchor-id="what-was-tried-and-set-aside">What was tried and set aside</h3>
+<p>Several pieces were built, measured and kept out of the default chain:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Idea</th>
+<th>What the measurements said</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A French text model trained on 60,000 Europarl v7 sentence pairs <span class="citation" data-cites="koehn2005europarl">(Koehn 2005)</span>, scored in English and learned in French</td>
+<td>Good fidelity (0.85 V, 0.77 A) and fast, but the polished register of the European Parliament transferred badly to national debates: the external reaction check fell to an AUC of 0.40 (checks) and scores correlated negatively with length</td>
+<td>Optional module only</td>
+</tr>
+<tr class="even">
+<td>The Hansard polarity lexicon <span class="citation" data-cites="rheault2016">(Rheault et al. 2016)</span></td>
+<td>+0.01 on ParlaSent, flat on EmoBank, and it pushed the correlation of French valence with speech length from 0.18 to 0.26, close to the 0.30 alarm level</td>
+<td>Off by default</td>
+</tr>
+<tr class="odd">
+<td>Emotion-intensity tweets (SemEval-2018 EI-reg) for arousal</td>
+<td>On the TF-IDF teacher of v6, EmoBank test arousal Spearman correlation fell from 0.313 to 0.290, and the English reaction AUC from 0.452 to 0.427</td>
+<td>Rejected</td>
+</tr>
+<tr class="even">
+<td>A tabular “student” that reads only the provided columns</td>
+<td>About 4 seconds for 10,000 rows, but it never reads the text</td>
+<td>Kept as a fallback for the live run</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="limits" class="level3">
+<h3 class="anchored" data-anchor-id="limits">Limits</h3>
+<ol type="1">
+<li><strong>No evaluation on the real task.</strong> Every number on this page is measured on public human ratings, on the bridge’s fidelity to the teacher, or on label-free checks. None measures the submitted model against the competition’s targets.</li>
+<li><strong>The selection data is not independent.</strong> EmoBank test enters the budget of Figure&nbsp;2, Cochrane folds choose the weights, and the Gennaro–Ash gain (0.337 to 0.382) is smaller than its fold spread (about 0.055). Neither is a clean final test; fresh annotations or nested validation would be needed.</li>
+<li><strong>French is never checked against French humans.</strong> The bridge’s quality on French rests on an assumption, not a measurement. The political adaptation is English and North American only.</li>
+<li><strong>Arousal is hard to read from transcripts.</strong> Cochrane et al.&nbsp;found it too: text carries sentiment well and vocal activation poorly. Our arousal correlations stay around 0.3 to 0.4 on human ratings, and the Gennaro–Ash score measures emotionality, not arousal itself.</li>
+<li><strong>The scale is a choice.</strong> Standardizing valence within each language gives French and English the same mean by construction; equal means are not a finding. The output scale need not match the hidden target’s.</li>
+<li><strong>Use with care.</strong> Very short procedural interventions carry little evidence. Scores describe speeches, not people, and do not measure the quality of a democratic debate.</li>
+</ol>
+</section>
+</section>
+<section id="sec-task2" class="level2">
+<h2 class="anchored" data-anchor-id="sec-task2">Task 2 and the mockup</h2>
+<p>The second task asked for an innovation built on the predictions. I wrote our analysis and the White Book, <em>Same topics, louder voices?</em>, and built the clickable mockup, <strong>PRISM</strong>, a static web observatory that @ayoub-aitkaddi then extended. The idea: a parliament’s average emotion moves either because it talks about other things (agenda) or because it says the same things more intensely (tone). We described each speech by its topic, chamber, year and format, and split its predicted emotion into what that context predicts and what remains, a <em>contextual emotional deviation</em>. Five interchangeable emotion models served as instruments, so that no conclusion rests on one model.</p>
+<p>The main finding: emotion follows the <em>kind</em> of speech (an exchange, a tribute, drafting, a vote) far more than the policy domain. Topics of that kind explain about 28% of the variation in predicted arousal, while parliament and year each explain less than 1 %. Holding the topic constant, the Commons and Congress became more activated over the period, and France’s apparent stability reflects its agenda rather than its tone. These are averages over thousands of predicted scores, with the limits listed above.</p>
+</section>
+<section id="sec-lessons" class="level2">
+<h2 class="anchored" data-anchor-id="sec-lessons">What I learned</h2>
+<p><strong>Read the metric before modeling.</strong> Writing out Equation&nbsp;1 changed the plan: a correlation is not enough, the mean and spread count, and without labels they have to come from somewhere defensible. Taking them from human ratings and our own unlabeled predictions, and storing them as constants, turned that worry into a design.</p>
+<p><strong>When labels are missing, borrow them, and say where from.</strong> Every useful signal in v7 comes from a public corpus rated by people, carried across one documented step at a time. Each step has its own check, which is what made the chain debuggable in 48 hours.</p>
+<p><strong>Validate the transfer, not only the model.</strong> A one-column-at-a-time adversarial test flagged six columns that mostly identify the language. Without the filter, the bridge could have learned something true of English and applied it to French.</p>
+<p><strong>Small rules save a weekend.</strong> Pull requests only, text-grouped folds from the first evening, documentation of every experiment in <code>docs/</code>: none of it is clever, and all of it let three of us commit to the same model for two days without breaking it.</p>
+<p>Put together, v7 is a short chain: a teacher learned from human ratings, a bridge checked column by column, and a scale fixed once and stored. All of it is in <a href="https://github.com/desire-del/hparis">the repository</a>, with the <code>hparis.live_predict</code> command that scores new rows with the submitted file. Task 2 deserves its own write-up, and I plan to give it one.</p>
+</section>
+<section id="references" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="references">References</h2>
+<div id="refs" class="references csl-bib-body hanging-indent">
+<div id="ref-arora2017sif" class="csl-entry">
+Arora, Sanjeev, Yingyu Liang, and Tengyu Ma. 2017. <span>“A Simple but Tough-to-Beat Baseline for Sentence Embeddings.”</span> <em>International Conference on Learning Representations (ICLR)</em>. <a href="https://openreview.net/forum?id=SyK00v5xx">https://openreview.net/forum?id=SyK00v5xx</a>.
+</div>
+<div id="ref-buechel2017emobank" class="csl-entry">
+Buechel, Sven, and Udo Hahn. 2017. <span>“<span>EmoBank</span>: Studying the Impact of Annotation Perspective and Representation Format on Dimensional Emotion Analysis.”</span> <em>Proceedings of the 15th Conference of the European Chapter of the Association for Computational Linguistics (EACL), Volume 2: Short Papers</em>, 578–85. <a href="https://aclanthology.org/E17-2092/">https://aclanthology.org/E17-2092/</a>.
+</div>
+<div id="ref-cochrane2022" class="csl-entry">
+Cochrane, Christopher, Ludovic Rheault, Jean-François Godbout, Tanya Whyte, Michael W.-C. Wong, and Sophie Borwein. 2022. <span>“The Automatic Analysis of Emotion in Political Speech Based on Transcripts.”</span> <em>Political Communication</em> 39 (1): 98–121. <a href="https://doi.org/10.1080/10584609.2021.1952497">https://doi.org/10.1080/10584609.2021.1952497</a>.
+</div>
+<div id="ref-gennaro2022" class="csl-entry">
+Gennaro, Gloria, and Elliott Ash. 2022. <span>“Emotion and Reason in Political Language.”</span> <em>The Economic Journal</em> 132 (643): 1037–59. <a href="https://doi.org/10.1093/ej/ueab104">https://doi.org/10.1093/ej/ueab104</a>.
+</div>
+<div id="ref-hunter2004mm" class="csl-entry">
+Hunter, David R. 2004. <span>“<span>MM</span> Algorithms for Generalized <span>Bradley-Terry</span> Models.”</span> <em>The Annals of Statistics</em> 32 (1): 384–406. <a href="https://doi.org/10.1214/aos/1079120141">https://doi.org/10.1214/aos/1079120141</a>.
+</div>
+<div id="ref-ke2017lightgbm" class="csl-entry">
+Ke, Guolin, Qi Meng, Thomas Finley, et al. 2017. <span>“<span>LightGBM</span>: A Highly Efficient Gradient Boosting Decision Tree.”</span> <em>Advances in Neural Information Processing Systems 30 (NIPS 2017)</em>, 3146–54. <a href="https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html">https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html</a>.
+</div>
+<div id="ref-koehn2005europarl" class="csl-entry">
+Koehn, Philipp. 2005. <span>“Europarl: A Parallel Corpus for Statistical Machine Translation.”</span> <em>Proceedings of Machine Translation Summit x</em>, 79–86. <a href="https://aclanthology.org/2005.mtsummit-papers.11/">https://aclanthology.org/2005.mtsummit-papers.11/</a>.
+</div>
+<div id="ref-levy2015" class="csl-entry">
+Levy, Omer, Yoav Goldberg, and Ido Dagan. 2015. <span>“Improving Distributional Similarity with Lessons Learned from Word Embeddings.”</span> <em>Transactions of the Association for Computational Linguistics</em> 3: 211–25. <a href="https://doi.org/10.1162/tacl_a_00134">https://doi.org/10.1162/tacl_a_00134</a>.
+</div>
+<div id="ref-lin1989" class="csl-entry">
+Lin, Lawrence I-Kuei. 1989. <span>“A Concordance Correlation Coefficient to Evaluate Reproducibility.”</span> <em>Biometrics</em> 45 (1): 255–68. <a href="https://doi.org/10.2307/2532051">https://doi.org/10.2307/2532051</a>.
+</div>
+<div id="ref-mochtak2024parlasent" class="csl-entry">
+Mochtak, Michal, Peter Rupnik, and Nikola Ljubešić. 2024. <span>“The <span>ParlaSent</span> Multilingual Training Dataset for Sentiment Identification in Parliamentary Proceedings.”</span> <em>Proceedings of the 2024 Joint International Conference on Computational Linguistics, Language Resources and Evaluation (LREC-COLING 2024)</em>. <a href="https://aclanthology.org/2024.lrec-main.1393/">https://aclanthology.org/2024.lrec-main.1393/</a>.
+</div>
+<div id="ref-mohammad2018semeval" class="csl-entry">
+Mohammad, Saif M., Felipe Bravo-Marquez, Mohammad Salameh, and Svetlana Kiritchenko. 2018. <span>“<span>SemEval-2018 Task 1</span>: Affect in Tweets.”</span> <em>Proceedings of the 12th International Workshop on Semantic Evaluation</em>, 1–17. <a href="https://aclanthology.org/S18-1001/">https://aclanthology.org/S18-1001/</a>.
+</div>
+<div id="ref-rheault2016" class="csl-entry">
+Rheault, Ludovic, Kaspar Beelen, Christopher Cochrane, and Graeme Hirst. 2016. <span>“Measuring Emotion in Parliamentary Debates with Automated Textual Analysis.”</span> <em>PLOS ONE</em> 11 (12): e0168843. <a href="https://doi.org/10.1371/journal.pone.0168843">https://doi.org/10.1371/journal.pone.0168843</a>.
+</div>
+</div>
+
+
+</section>
+
+ ]]></description>
+  <category>Transfer learning</category>
+  <category>From scratch</category>
+  <guid>https://desire-del.github.io/projects/hickathon-2026/</guid>
+  <pubDate>Sun, 06 Dec 2026 23:00:00 GMT</pubDate>
+  <media:content url="https://desire-del.github.io/projects/hickathon-2026/social-card.png" medium="image" type="image/png" height="76" width="144"/>
+</item>
 <item>
   <title>Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch</title>
   <dc:creator>Désiré Soussou</dc:creator>
