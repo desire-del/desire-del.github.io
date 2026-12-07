@@ -39,6 +39,12 @@
         "4318"
       ],
       "port": 4318
+    },
+    {
+      "name": "site-static",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "4320", "--bind", "127.0.0.1", "--directory", "_site"],
+      "port": 4320
     }
   ]
 }

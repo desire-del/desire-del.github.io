@@ -18,7 +18,7 @@ listing:
     template: article-preview.ejs
     template-params:
       figure: true   # show the article's key-figure (front matter) above its title
-    fields: [title, description, date, reading-time, categories, includes, key-figure]
+    fields: [title, description, date, reading-time, categories, includes, key-figure, series, series-part, author]
     date-format: "MMM D, YYYY"
     categories: false
     sort-ui: false
@@ -34,7 +34,7 @@ listing:
     sort: "date desc"
     max-items: 5
     template: article-preview.ejs
-    fields: [title, description, date, reading-time, categories, includes]
+    fields: [title, description, date, reading-time, categories, includes, series]
     date-format: "MMM D, YYYY"
     categories: false
     sort-ui: false
@@ -78,6 +78,14 @@ anchor-sections: false
 ---
 
 ```{=html}
+<!-- A training-loss curve that ends on the logo's dot: still going down, still learning.
+     The path was generated once (smooth decay plus small noise); styles.css draws it in, or shows
+     it still when the reader asks for reduced motion. -->
+<svg class="home-curve" viewBox="0 0 740 64" aria-hidden="true" focusable="false">
+  <path pathLength="1" d="M4 6.1L11 9.6L18 10.9L25 11.2L32 14.8L39 17.5L46 17.9L53 19.5L60 24.7L67 22.5L74 27.1L81 28.6L88 26.8L95 31.6L102 31.5L109 33.9L116 34.7L123 33.5L130 33.5L137 34.7L144 35.8L151 38.9L158 37.7L165 38.8L172 40.3L179 38.7L186 41.9L193 40.1L200 42.6L207 43.5L214 41.8L221 42.1L228 42.1L235 42.7L242 43.0L249 43.6L256 45.9L263 45.4L270 46.2L277 45.0L284 46.0L291 46.5L298 45.4L305 46.9L312 45.6L319 46.7L326 47.8L333 47.3L340 47.2L347 47.7L354 48.2L361 47.0L368 47.7L375 48.5L382 47.7L389 48.2L396 48.7L403 48.4L410 49.3L417 49.8L424 48.7L431 49.0L438 49.2L445 49.7L452 49.4L459 50.4L466 48.9L473 50.3L480 50.5L487 49.0L494 49.6L501 49.7L508 49.1L515 50.6L522 50.2L529 50.5L536 50.0L543 50.0L550 51.0L557 51.1L564 50.3L571 51.7L578 51.1L585 50.2L592 50.3L599 51.0L606 51.2L613 51.0L620 51.6L627 51.6L634 50.5L641 51.7L648 51.1L655 52.2L662 50.7L669 51.1L676 51.7L683 52.2L690 51.0L697 52.1L704 51.8"/>
+  <circle cx="716" cy="52" r="4.6"/>
+  <text x="702" y="36" text-anchor="end">still learning</text>
+</svg>
 <div class="home-byline">
   <a class="who" href="about.html" style="text-decoration:none">
     <img src="profile.jpg" alt="" width="40" height="40">

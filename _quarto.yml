@@ -53,11 +53,13 @@ format:
       light: [cosmo, brand, theme-light.scss]
       dark: [cosmo, brand, theme-dark.scss]
     css: styles.css
+    reference-location: margin   # footnotes sit beside the line that calls them (styles.css, "Margin notes")
     include-after-body:
       - assets/toc-labels.html
       - assets/table-scroll.html
       - assets/read-next.html
       - assets/reading-aids.html   # reading progress line and "Figure 2" caption labels
+      - assets/signature.html      # logo draw-in and coloured equation symbols
 
 
 

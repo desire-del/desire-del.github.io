@@ -1,0 +1,39 @@
+<script>
+// Small touches that give the site its signature (styles.css, "Signature"):
+// - the navbar logo draws its "s" and drops its dot, on the first page of a visit only;
+// - coloured symbols: hovering one symbol of an equation lights up every place it appears,
+//   in the equations and in the sentences that define it (markup in STYLE.md, "Math").
+// Without JavaScript the logo is the plain image and the symbols keep their colours.
+document.addEventListener("DOMContentLoaded", () => {
+  const mark = `<svg viewBox="0 0 32 32" width="22" height="22" role="img" aria-label="soussou. home">
+    <path pathLength="1" d="M22.5 7.5C19.5 4.3 9.5 4.5 8.5 10C7.1 17.3 23.1 14.7 22 22C21.2 27.5 11.3 28 7.5 24.5" fill="none" stroke="#315FAD" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="28" cy="26" r="1.8" fill="#315FAD"/></svg>`;
+  let firstView = false;
+  try {
+    firstView = !sessionStorage.getItem("soussou-logo");
+    sessionStorage.setItem("soussou-logo", "1");
+  } catch (error) { /* storage blocked: keep the logo still */ }
+  document.querySelectorAll("#quarto-header img.navbar-logo").forEach((img) => {
+    const holder = document.createElement("template");
+    holder.innerHTML = mark;
+    const svg = holder.content.firstElementChild;
+    svg.setAttribute("class", img.className + (firstView ? " is-drawing" : ""));
+    img.replaceWith(svg);
+  });
+
+  const main = document.querySelector("main.content");
+  if (!main) return;
+  const symbolOf = (target) => {
+    const element = target instanceof Element ? target.closest('[class*="sym-"]') : null;
+    const name = element && [...element.classList].find((c) => /^sym-[1-5]$/.test(c));
+    return name ? name.slice(4) : "";
+  };
+  const show = (event) => {
+    const symbol = symbolOf(event.target);
+    if (symbol) main.dataset.sym = symbol; else delete main.dataset.sym;
+  };
+  main.addEventListener("pointerover", show);
+  main.addEventListener("focusin", show);
+  main.addEventListener("pointerleave", () => delete main.dataset.sym);
+});
+</script>
