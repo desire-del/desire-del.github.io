@@ -86,7 +86,7 @@ flat even in FP32 (top five: `M` 3.1%, `鸸` 2.8%, `E` 2.2%, `The` 1.2%, `I` 1.1
 wins after BF16 rounding: here, `鸸鹋` repeated. With the plain-text prompt it is confident (` {\n` 19.5%,
 ` [\n` 19.2%). This is the handicap the article's Section 6 warns about.
 
-**Data findings.** 15 of the 12,000 sampled rows break the prefix assertion in `build_labels`: an answer that starts
+**Data findings.** 15 of the roughly 9,200 sampled rows that passed the length filter break the prefix assertion in `build_labels`: an answer that starts
 with a newline merges with the newline that ends the assistant header into one token (`\n\n`), so the generation
 prompt is not a token prefix of the training sequence. The assertion caught it, as intended; those conversations were
 dropped. 2,803 rows were longer than 1,024 tokens, 3 named another model's identity, 25 first prompts appeared more
