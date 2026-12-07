@@ -16,6 +16,20 @@
       "port": 4317
     },
     {
+      "name": "hickathon-page",
+      "runtimeExecutable": "quarto",
+      "runtimeArgs": [
+        "preview",
+        "projects/hickathon-2026/index.qmd",
+        "--no-browser",
+        "--port",
+        "4319",
+        "-M",
+        "draft:false"
+      ],
+      "port": 4319
+    },
+    {
       "name": "site",
       "runtimeExecutable": "quarto",
       "runtimeArgs": [
