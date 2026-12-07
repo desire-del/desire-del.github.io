@@ -4,7 +4,7 @@ This guide is for anyone, human or AI agent, who writes, reviews or illustrates 
 
 ## 1. The blog and its reader
 
-- **Blog:** "soussou." — *Notes on ideas, research, and engineering.* Author: SOUSSOU Koffi Désiré, Data Science engineering student (Télécom Paris & INPT). Built with Quarto 1.10.19, published to GitHub Pages.
+- **Blog:** "soussou." — *Notes on ideas, research, and engineering.* Author: SOUSSOU Koffi Désiré, Data Science engineering student (Télécom Paris). Built with Quarto 1.10.19, published to GitHub Pages.
 - **Language:** English, with American spelling (optimize, normalize, behavior, color).
 - **Reader:** a technically literate learner — a student or practitioner comfortable with calculus, probability and PyTorch, who wants to understand *why* a method works, not only how to call it. When prerequisites matter, state them in the opening ("for readers familiar with causal Transformers and gradient descent").
 - **Two kinds of pages:**

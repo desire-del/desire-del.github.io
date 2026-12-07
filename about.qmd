@@ -16,7 +16,7 @@ anchor-sections: false
 
 Hi, I'm Désiré.
 
-I'm a Data Science engineering student at Télécom Paris, pursuing a double degree with INPT.
+I'm a Data Science engineering student at Télécom Paris.
 
 I'm curious about how things work, especially where mathematics, research, and engineering come together. I enjoy digging into ideas, understanding the theory behind them, and experimenting to see how they hold up in practice.
 
