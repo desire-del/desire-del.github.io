@@ -1,9 +1,10 @@
 ---
 title: "Building a Language Model from Scratch"
 subtitle: "My work on Assignment 1 of Stanford CS336: a byte-level BPE tokenizer, a Transformer, an optimizer and a training loop, written by hand and documented as I go."
-description: "A living project write-up of CS336 Assignment 1. Part 1 explains byte-level BPE: the algorithm, pre-tokenization, parallel counting on gigabyte files, and how my implementation works."
+description: "A living project write-up of CS336 Assignment 1. Part 1 explains byte-level BPE: the algorithm, pre-tokenization, parallel counting on gigabyte files, and an incremental merge loop."
 author: "Désiré Soussou"   # the same name as the home page and the footer
 date: 2026-11-27
+date-modified: 2026-12-08
 draft: false
 status: "In progress · Part 1 of 4 done"   # shown on the Projects page; keep in step with the status list below
 code: https://github.com/desire-del/llm-from-scratch
@@ -56,6 +57,7 @@ Assignment handouts, starter code and tests belong to the CS336 course staff. Ex
 <details>
 <summary>Changelog</summary>
 
+- **2026-12-08.** Section 1.4: the merge loop with incremental pair counts and an inverted index, measured against the naive loop. The three algorithms are now written in paper style, with numbered lines.
 - **2026-11-27.** Part 1, sections 1.0 to 1.3: why bytes, the BPE algorithm, pre-tokenization and parallel counting.
 
 </details>
@@ -96,24 +98,39 @@ Byte-pair encoding (BPE) began as a compression algorithm (Gage, 1994): find the
 
 Training a BPE tokenizer means deciding, in order, which pairs to merge. The output is two things: the **vocabulary**, a map from ID to the bytes it stands for, and the **list of merges** in the order they were learned. The order matters, because encoding new text will replay the merges in that same order.
 
-::: {.a1-algorithm}
-Algorithm 1 · Naive byte-level BPE training
+Algorithm 1 states the procedure with the notation used in the rest of Part 1. The training text is cut into pre-tokens ([1.2](#sec-pretokenization)); $w_1, \ldots, w_m$ are the **distinct** pre-tokens and $f_j$ is the number of times $w_j$ occurs. Each $w_j$ is held as a sequence of tokens $t_j$, which starts as its UTF-8 bytes and gets shorter with every merge. $N(a, b)$ is the number of times token $a$ is directly followed by token $b$, counted inside pre-tokens and weighted by $f_j$. $V$ is the target vocabulary size and $a \Vert b$ is the concatenation of two byte strings.
 
-1. **Initialise the vocabulary** with the 256 single bytes and the special tokens, such as `<|endoftext|>`.
-2. **Pre-tokenize** the corpus into chunks such as words, and count how often each distinct chunk occurs ([1.2](#sec-pretokenization)).
-3. **Represent each chunk** as a sequence of single-byte tokens, keeping its count.
-4. **Repeat** until the vocabulary reaches `vocab_size`:
-    a. Count every adjacent pair of tokens inside every chunk, weighted by the chunk's count.
-    b. Take the most frequent pair $(A, B)$. Break ties by taking the **lexicographically greater** pair.
-    c. Replace every adjacent $A\,B$ by the new token $AB$ in every chunk.
-    d. Append $(A, B)$ to the merges and add $AB$ to the vocabulary.
+::: {.algorithm}
+[Algorithm 1]{.algo-label} [Byte-level BPE training, naive version, following Sennrich et al. (2016)]{.algo-title}
 
-[Step 4a rescans every chunk on every merge. With about 10,000 merges, that rescan is what makes the naive version slow; [1.4](#sec-next) replaces it with incremental updates.]{.a1-cost}
+**Input:** training text $\mathcal C$; special tokens $s_1, \ldots, s_k$; target vocabulary size $V \ge 256 + k$
+
+**Output:** vocabulary $\mathrm{vocab}$, a map from ID to bytes; ordered list of merges $\mathcal M$
+
+1. $\mathrm{vocab} \leftarrow \{\, i \mapsto \text{the byte } i : 0 \le i < 256 \,\} \cup \{\, 255 + i \mapsto \operatorname{utf8}(s_i) : 1 \le i \le k \,\}$; $\;\mathcal M \leftarrow ()$
+2. $(w_j, f_j)_{j=1}^m \leftarrow$ distinct pre-tokens of $\mathcal C$ and their counts [Algorithm 2]{.algo-comment}
+3. **for** $j = 1, \ldots, m$ **do** $t_j \leftarrow$ the bytes of $\operatorname{utf8}(w_j)$, one token each
+4. **while** $|\mathrm{vocab}| < V$ **do**
+    1. $N \leftarrow 0$
+    2. **for** $j = 1, \ldots, m$ **do** [rescans every pre-token, every round]{.algo-comment}
+        1. **for** each adjacent pair $(a, b)$ in $t_j$ **do** $N(a, b) \leftarrow N(a, b) + f_j$
+    3. **end for**
+    4. **if** $N$ has no pair **then break** [every pre-token is a single token]{.algo-comment}
+    5. $(a^\star, b^\star) \leftarrow \arg\max_{(a, b)} \big(N(a, b), (a, b)\big)$ [ties: the lexicographically greater pair]{.algo-comment}
+    6. **for** $j = 1, \ldots, m$ **do** $t_j \leftarrow \operatorname{Merge}(t_j, a^\star, b^\star)$
+    7. Append $(a^\star, b^\star)$ to $\mathcal M$; $\;\mathrm{vocab}[\,|\mathrm{vocab}|\,] \leftarrow a^\star \Vert b^\star$
+5. **end while**
+6. **return** $\mathrm{vocab}, \mathcal M$
 :::
 
-Three rules in this algorithm are easy to get wrong:
+$\operatorname{Merge}(t, a, b)$ reads $t$ from left to right. Each time the next two tokens are $a$ then $b$, it writes the single token $a \Vert b$ and skips both; otherwise it copies one token. Occurrences never overlap: merging $(\texttt{a}, \texttt{a})$ turns `a a a` into `aa a`, not `aa aa`.
 
-- **Merges never cross chunk boundaries.** Pairs are counted *inside* pre-tokens only, so a token can never contain the end of one word and the start of the next.
+Lines 5 to 8 rescan every pre-token for every merge, and line 11 rewrites every one of them, even though most do not contain the pair just chosen. With about 10,000 merges, that is what makes this version slow; [1.4](#sec-merge-loop) keeps the counts from one round to the next instead.
+
+Four rules in this algorithm are easy to get wrong:
+
+- **The 256 base tokens are bytes, not characters.** Entry $i$ is `bytes([i])`, one byte. `chr(i).encode("utf-8")` looks equivalent and is not: for $i \ge 128$ it gives two bytes (`chr(233)` is `é`, encoded as `b'\xc3\xa9'`), so the base vocabulary would not cover all 256 byte values.
+- **Merges never cross pre-token boundaries.** Pairs are counted *inside* pre-tokens only, so a token can never contain the end of one word and the start of the next.
 - **Ties are broken deterministically.** When several pairs have the same count, the assignment requires the lexicographically greater one, so everyone's tokenizer comes out identical. In Python this is simply `max` over `(count, pair)`, because tuples of `bytes` compare element by element.
 - **No end-of-word marker.** The original BPE added a special end-of-word symbol. Byte-level BPE does not need one: spaces are bytes too, and the pre-tokenizer attaches them to the word that follows, so word boundaries are already in the data.
 
@@ -210,33 +227,42 @@ Python has no single-byte type, so each element is a `bytes` object of length on
 
 Even as a single pass, running the GPT-2 regex over 2.23 GB of text in one Python process is slow. That pass is the main bottleneck before any merge happens. The regex work is independent from one document to the next, so it can be split across CPU cores with `multiprocessing`. The only constraint is where to cut the file.
 
+Algorithm 2 is the whole procedure. Lines 1 to 11 choose where to cut, lines 12 to 18 are the work each process does on its slice, and line 19 combines the results. Its output is exactly what line 2 of Algorithm 1 needs.
+
+::: {.algorithm}
+[Algorithm 2]{.algo-label} [Parallel pre-tokenization of a large file]{.algo-title}
+
+**Input:** file $F$ of $L$ bytes; number of workers $K$; separator $\sigma = $ `<|endoftext|>`; special tokens $s_1, \ldots, s_k$; pre-tokenization pattern $P$
+
+**Output:** the distinct pre-tokens $w_1, \ldots, w_m$ of $F$ and their counts $f_1, \ldots, f_m$
+
+1. $\beta_i \leftarrow i \lfloor L/K \rfloor$ for $0 \le i < K$; $\;\beta_K \leftarrow L$ [evenly spaced guesses]{.algo-comment}
+2. **for** $i = 1, \ldots, K-1$ **do**
+    1. $x \leftarrow \beta_i$
+    2. **loop**
+        1. $B \leftarrow$ the 4,096 bytes of $F$ starting at offset $x$ [never the whole file]{.algo-comment}
+        2. **if** $B$ is empty **then** $\beta_i \leftarrow L$; **break** [end of file]{.algo-comment}
+        3. **if** $\sigma$ occurs in $B$, first at offset $o$, **then** $\beta_i \leftarrow x + o$; **break** [snap to the next separator]{.algo-comment}
+        4. $x \leftarrow x + 4096$
+    3. **end loop**
+3. **end for**
+4. Sort $\beta$ and remove duplicates [two guesses can snap to the same separator]{.algo-comment}
+5. **for each** slice $[\beta_i, \beta_{i+1})$ with $\beta_i < \beta_{i+1}$, **in parallel on $K$ workers do** [a worker receives two offsets, not text]{.algo-comment}
+    1. $T \leftarrow \operatorname{decode}_{\text{UTF-8}}\big(F[\beta_i : \beta_{i+1}]\big)$ [a cut never falls inside a character]{.algo-comment}
+    2. $c_i \leftarrow$ an empty counter
+    3. **for each** segment of $T$ between two special tokens **do** [split longest token first; the tokens are dropped]{.algo-comment}
+        1. **for each** match $u$ of $P$ in the segment, from left to right, **do** $c_i(u) \leftarrow c_i(u) + 1$
+    4. **end for**
+6. **end for**
+7. $c \leftarrow \sum_i c_i$ [added as workers finish, in any order]{.algo-comment}
+8. **return** the keys $w_j$ of $c$ and their counts $f_j = c(w_j)$
+:::
+
 #### Cutting on document boundaries
 
-If a cut lands in the middle of a word, the two halves are counted as two different pre-tokens and the counts are wrong. Cutting **at the start of an `<|endoftext|>`** is always safe, because merges never cross documents anyway. The course provides a function for this, which I use unchanged. It places evenly spaced guesses in the file, then moves each guess forward, 4 KB at a time, until it finds the next special token:
+If a cut lands in the middle of a word, the two halves are counted as two different pre-tokens and the counts are wrong. Cutting **at the start of an `<|endoftext|>`** is always safe, because merges never cross documents anyway. The course provides a function for this, `find_chunk_boundaries`, which I use unchanged: it is lines 1 to 11 of Algorithm 2. It places evenly spaced guesses in the file, then moves each guess forward, 4 KB at a time, until it finds the next special token.
 
-```{.python filename="cs336_basics/tokenizer.py · find_chunk_boundaries (course starter code, condensed)"}
-chunk_size = file_size // desired_num_chunks
-chunk_boundaries = [i * chunk_size for i in range(desired_num_chunks + 1)]
-chunk_boundaries[-1] = file_size
-
-for bi in range(1, len(chunk_boundaries) - 1):
-    initial_position = chunk_boundaries[bi]
-    file.seek(initial_position)
-    while True:
-        mini_chunk = file.read(4096)
-        if mini_chunk == b"":                       # reached the end of the file
-            chunk_boundaries[bi] = file_size
-            break
-        found_at = mini_chunk.find(split_special_token)
-        if found_at != -1:                          # snap to the next separator
-            chunk_boundaries[bi] = initial_position + found_at
-            break
-        initial_position += 4096
-
-return sorted(set(chunk_boundaries))                # duplicates collapse
-```
-
-The file is opened in binary mode, and only the bytes near each guess are read. Choosing the boundaries costs a few kilobytes of reading, whatever the size of the file.
+The file is opened in binary mode, and only the bytes near each guess are read. Choosing the boundaries costs a few kilobytes of reading, whatever the size of the file. Two guesses that fall in the same long document snap to the same separator, which is why line 11 removes duplicates and why there can be fewer slices than workers.
 
 ::: {.a1-demo data-demo="chunks"}
 :::
@@ -269,7 +295,7 @@ def parallel_pretokenize(input_path, pattern, special_tokens, num_processes=10):
 Decoding each slice separately is safe for the same reason cutting is: a boundary sits at the first byte of `<|endoftext|>`, which is ASCII, so it never falls inside a multi-byte character. `imap_unordered` lets the main process merge each `Counter` as soon as its worker finishes, in whatever order they finish; the sum is the same.
 
 ::: {.a1-callout}
-**Measured on TinyStories (12 cores, 15 GB RAM under WSL).** Pre-tokenizing the 2.23 GB training file with 10 worker processes takes **68 seconds**. Each worker's memory peaks at about **1.3 GB**, while the main process stays under 40 MB. With this in place, the merge loop takes longer than pre-tokenization ([1.4](#sec-next)).
+**Measured on TinyStories (12 cores, 15 GB RAM under WSL).** Pre-tokenizing the 2.23 GB training file with 10 worker processes takes **68 seconds**. Each worker's memory peaks at about **1.3 GB**, while the main process stays under 40 MB. With this in place, the merge loop takes longer than pre-tokenization ([1.4](#sec-merge-loop)).
 :::
 
 #### Where this design stops scaling
@@ -278,11 +304,158 @@ Each worker holds its whole slice in memory: the raw bytes, the decoded string, 
 
 The fix does not change the algorithm. **Cut the file into many more chunks than there are processes**, for example chunks of about 50 MB, and let the pool hand them out. Memory per worker then depends on the chunk size, not the file size, and the total stays bounded however large the corpus gets. Training the OpenWebText tokenizer is the next step, and it will need this change.
 
+### 1.4 The merge loop, from naive to fast {#sec-merge-loop}
+
+Pre-tokenization reduces 2.23 GB of text to about 60,000 weighted pre-tokens, read once. The merge loop then runs about 10,000 times on those pre-tokens, and in Algorithm 1 every round starts from scratch: lines 5 to 8 recount every pair of every pre-token, and line 11 rewrites every pre-token. Yet one merge changes very little.
+
+#### Most pre-tokens never see a given merge
+
+A merge of $(a^\star, b^\star)$ changes a pre-token only if $a^\star$ is directly followed by $b^\star$ somewhere in it. On the TinyStories validation split, I recorded how many of the 13,111 distinct pre-tokens each of the first 1,000 merges actually changes. **The median merge changes 8 of them**, about 0.06 %; the mean is 47 and the largest is 1,768. On the training split the picture is the same: over all 9,743 merges, the median merge changes 3 of the 59,933 pre-tokens. A few merges touch thousands of pre-tokens, because they join very common pairs, such as a space followed by `t`, the first merge on TinyStories. Most merges build a longer, rarer piece of a few words. For all the other pre-tokens, the recount in lines 5 to 8 finds exactly the pairs it found in the previous round.
+
+So the counts can be kept from one round to the next and corrected only where a merge changes something. That needs two structures, both built once before the first merge:
+
+- the **pair counts** $N(a, b)$, as in Algorithm 1, but kept up to date instead of being recomputed;
+- an **inverted index** $I(a, b)$: the set of indices $j$ of the pre-tokens whose tokens $t_j$ contain the pair $(a, b)$, at least once.
+
+The index is what makes the update cheap. Without it, finding the pre-tokens that contain $(a^\star, b^\star)$ would again mean scanning all of them. With it, the merge visits exactly $I(a^\star, b^\star)$.
+
+#### The first merge, step by step
+
+Take the handout's corpus again, with its pre-tokens numbered in order: `low` ($j = 0$, 5 times), `lower` ($j = 1$, twice), `widest` ($j = 2$, 3 times) and `newest` ($j = 3$, 6 times). After the initial count, part of the two structures reads:
+
+| Pair | $N$ | $I$ |
+|:--|--:|:--|
+| `(s, t)` | 9 | $\{2, 3\}$ |
+| `(e, s)` | 9 | $\{2, 3\}$ |
+| `(w, e)` | 8 | $\{1, 3\}$ |
+| `(l, o)` | 7 | $\{0, 1\}$ |
+| `(o, w)` | 7 | $\{0, 1\}$ |
+
+The tie between `(s, t)` and `(e, s)` goes to `(s, t)`. Its index sends the update to `widest` and `newest` only; `low` and `lower` are not read at all. For each of the two, the update removes the pre-token's old pairs from $N$ and adds its new ones, weighted by its count:
+
+| $j$ | Before | After | Change to $N$ |
+|:--|:--|:--|:--|
+| 2 | `w i d e s t` | `w i d e st` | `(e, s)` $-3$, `(s, t)` $-3$, `(e, st)` $+3$ |
+| 3 | `n e w e s t` | `n e w e st` | `(e, s)` $-6$, `(s, t)` $-6$, `(e, st)` $+6$ |
+
+The pairs `w i`, `i d`, `d e`, `n e`, `e w` and `w e` are removed and added back unchanged, so their counts do not move. After the update, `(s, t)` and `(e, s)` have count 0 and leave both structures, and the new pair `(e, st)` has count 9 and index $\{2, 3\}$. It is now the most frequent pair, ahead of `(w, e)` with 8, which is the handout's second merge, `e st`.
+
+#### The algorithm
+
+::: {.algorithm}
+[Algorithm 3]{.algo-label} [Byte-level BPE training with incremental pair counts and an inverted index]{.algo-title}
+
+**Input:** distinct pre-tokens $w_1, \ldots, w_m$ and their counts $f_1, \ldots, f_m$ (Algorithm 2); special tokens $s_1, \ldots, s_k$; target vocabulary size $V$
+
+**Output:** vocabulary $\mathrm{vocab}$; ordered list of merges $\mathcal M$
+
+1. $\mathrm{vocab} \leftarrow$ the 256 bytes and $s_1, \ldots, s_k$, as in Algorithm 1; $\;\mathcal M \leftarrow ()$
+2. **for** $j = 1, \ldots, m$ **do** $t_j \leftarrow$ the bytes of $\operatorname{utf8}(w_j)$, one token each
+3. $N \leftarrow 0$; $\;I(p) \leftarrow \varnothing$ for every pair $p$ [built once, before the first merge]{.algo-comment}
+4. **for** $j = 1, \ldots, m$ **do**
+    1. **for** each adjacent pair $p$ in $t_j$ **do** $N(p) \leftarrow N(p) + f_j$; $\;I(p) \leftarrow I(p) \cup \{j\}$
+5. **end for**
+6. **while** $|\mathrm{vocab}| < V$ **and** $N$ has a pair **do**
+    1. $p^\star = (a^\star, b^\star) \leftarrow \arg\max_{p} \big(N(p), p\big)$ [still a pass over all pairs]{.algo-comment}
+    2. $\Delta \leftarrow \varnothing$ [pairs whose count changes]{.algo-comment}
+    3. **for each** $j \in I(p^\star)$ **do** [only the pre-tokens that contain $p^\star$]{.algo-comment}
+        1. $D_{\text{old}} \leftarrow$ the pairs of $t_j$, each counted $f_j$ times per occurrence
+        2. $t_j \leftarrow \operatorname{Merge}(t_j, a^\star, b^\star)$; $\;D_{\text{new}} \leftarrow$ the pairs of $t_j$, counted the same way
+        3. $N \leftarrow N - D_{\text{old}} + D_{\text{new}}$ [no other count changes]{.algo-comment}
+        4. **for each** pair $p$ in $D_{\text{old}}$ but not in $D_{\text{new}}$ **do** $I(p) \leftarrow I(p) \setminus \{j\}$
+        5. **for each** pair $p$ in $D_{\text{new}}$ but not in $D_{\text{old}}$ **do** $I(p) \leftarrow I(p) \cup \{j\}$
+        6. $\Delta \leftarrow \Delta \cup D_{\text{old}} \cup D_{\text{new}}$
+    4. **end for**
+    5. **for each** $p \in \Delta$ with $N(p) = 0$ **do** delete $N(p)$ and $I(p)$ [$p^\star$ always leaves here]{.algo-comment}
+    6. Append $p^\star$ to $\mathcal M$; $\;\mathrm{vocab}[\,|\mathrm{vocab}|\,] \leftarrow a^\star \Vert b^\star$
+7. **end while**
+8. **return** $\mathrm{vocab}, \mathcal M$
+:::
+
+Algorithm 3 learns the same merges as Algorithm 1, in the same order. After line 18 the counts $N$ are exactly what lines 5 to 8 of Algorithm 1 would recount from the new tokens: the pre-tokens outside $I(p^\star)$ did not change, and each one inside it has had its old contribution replaced by its new one. The arg max on line 8 therefore sees the same counts, and the same tie-break chooses the same pair.
+
+Three details of lines 10 to 18 keep this correct.
+
+- **Remove the whole old pre-token, add the whole new one.** It is tempting to update only the neighbors of each merged occurrence: in `n e w e s t`, decrease `(e, s)` and increase `(e, st)`. That needs special cases as soon as two occurrences touch, as in `a a a a` merged on `(a, a)`, where the neighbor of one merge is the other. Subtracting $D_{\text{old}}$ and adding $D_{\text{new}}$ costs a little more and has no special case.
+- **The index records presence, not occurrences.** A pre-token can contain a pair twice, and a merge can remove one occurrence and keep the other. So $j$ leaves $I(p)$ only when $p$ is absent from $D_{\text{new}}$ (line 14), not whenever one occurrence disappears. Because $I(p)$ is a set, $j$ is listed once however often $p$ occurs.
+- **$p^\star$ disappears completely.** $\operatorname{Merge}$ replaces every occurrence of $p^\star$, so its count drops to 0 and line 18 removes it. Without that clean-up, pairs with count 0 would pile up in $N$ and slow down every later arg max.
+
+In my implementation, the pre-tokens move from the dictionary of [1.2](#sec-pretokenization) into two parallel lists, so a pre-token is identified by its position $j$ and can be rewritten in place, without rehashing a dictionary key. The initial count is lines 2 to 6 of Algorithm 3:
+
+```{.python filename="cs336_basics/tokenizer.py · train_bpe, building the counts and the index"}
+words = list(tokens_freq.keys())            # t_j, rewritten by each merge
+freqs = list(tokens_freq.values())          # f_j, never changes
+
+pair_counts = Counter()                     # N
+pair_to_words = defaultdict(set)            # I
+
+for idx, (tokens, freq) in enumerate(zip(words, freqs)):
+    local_stats = get_token_stats(tokens, freq)   # pairs of t_j, weighted by f_j
+    pair_counts.update(local_stats)
+    for pair in local_stats:
+        pair_to_words[pair].add(idx)
+```
+
+and each round of the loop is lines 8 to 19:
+
+```{.python filename="cs336_basics/tokenizer.py · train_bpe, one merge (condensed)"}
+best_pair = max(pair_counts, key=lambda p: (pair_counts[p], p))
+
+touched_pairs = set()
+for idx in list(pair_to_words[best_pair]):  # a copy: the loop edits this set
+    old_stats = get_token_stats(words[idx], freqs[idx])
+    words[idx] = merge_word(words[idx], best_pair)
+    new_stats = get_token_stats(words[idx], freqs[idx])
+
+    pair_counts.subtract(old_stats)         # N - D_old
+    pair_counts.update(new_stats)           #   + D_new
+
+    for pair in old_stats.keys() - new_stats.keys():
+        pair_to_words[pair].discard(idx)
+    for pair in new_stats.keys() - old_stats.keys():
+        pair_to_words[pair].add(idx)
+    touched_pairs.update(old_stats)
+    touched_pairs.update(new_stats)
+
+for pair in touched_pairs:                  # forget pairs that disappeared
+    if pair_counts[pair] <= 0:
+        pair_counts.pop(pair, None)
+        pair_to_words.pop(pair, None)
+
+vocab[len(vocab)] = best_pair[0] + best_pair[1]
+merges.append(best_pair)
+```
+
+The `list(...)` copy on the loop line is required. Each pre-token in `pair_to_words[best_pair]` loses `best_pair` when it is merged, so the loop removes elements from the very set it walks through, and Python raises `RuntimeError: Set changed size during iteration` without the copy.
+
+#### What it changes
+
+To measure the difference, I wrote a direct implementation of Algorithm 1 that uses the same helper functions, `get_token_stats` and `merge_word`, and timed both versions on the TinyStories validation split for the first 1,000 merges. Both produce the same 1,000 merges, in the same order. The timing script, [`experiments/merge_loop_timing.py`](https://github.com/desire-del/desire-del.github.io/blob/master/projects/cs336-assignment-1/experiments/merge_loop_timing.py), sits next to this page.
+
+| First 1,000 merges, TinyStories validation (13,111 pre-tokens) | Algorithm 1 (naive) | Algorithm 3 (incremental) |
+|:--|--:|--:|
+| Building $N$ and $I$ once | n/a | 0.08 s |
+| Recounting all pairs (lines 5–8) | 30.8 s | n/a |
+| Choosing the best pair (arg max) | included above | 1.6 s |
+| Merging and updating | 19.1 s | 1.1 s |
+| **Total** | **49.9 s** | **2.8 s** |
+
+The incremental loop is about 18 times faster here, and the gap grows with the size of the corpus, because the naive version pays for every pre-token on every merge.
+
+::: {.a1-callout}
+**Measured on the TinyStories training split (12 cores, 15 GB RAM under WSL), vocabulary of 10,000.** Starting from the 59,933 pre-tokens, building $N$ and $I$ takes **0.9 s** and the 9,743 merges take **250 s**. Of those, applying the merges and updating $N$ and $I$ takes only **10 s**; the other **239 s, 96 % of the loop**, are spent in the arg max on line 8. The complete `train_bpe`, pre-tokenization included, runs in **357 s**, about 6 minutes. Its merges are the same 9,743, in the same order, as the instrumented copy of the loop used for these timings.
+:::
+
+#### What is still slow
+
+The incremental update removed the cost it was designed to remove: rewriting pre-tokens and recounting pairs now takes 10 seconds for the whole vocabulary. What is left is line 8. To find the best pair, `max` still visits every pair in $N$ and builds a `(count, pair)` key for each, on every merge. $N$ starts with 2,108 distinct pairs, and each merge adds the pairs its new token forms with its neighbors, so this single line now does almost all the work of the loop, and it is the part that does not shrink when a merge is small.
+
+The next step is therefore to stop scanning all pairs to find the largest one. A max-heap of $(N(p), p)$ gives the best pair in logarithmic time. Its entries go stale when counts change, so a common approach is to push a new entry at every change and, when popping, discard entries whose count no longer matches $N$. The ordering also has to respect the tie-break, which with Python's `heapq` (a min-heap) means wrapping pairs of `bytes` in a key that reverses their comparison. I have not implemented this yet.
+
 ### Next in Part 1 {#sec-next .unnumbered}
 
 The rest of Part 1 is being written:
 
-- **1.4 · The merge loop, from naive to fast.** Incremental pair counts and an inverted index from pairs to the words that contain them, the profile that shows choosing the best pair now takes about half the training time, and a priority queue to fix it.
 - **1.5 · Training results.** Time, memory and the longest tokens for TinyStories (10K vocabulary) and OpenWebText (32K).
 - **1.6 · Encoding and decoding.** Replaying merges by rank, special tokens, malformed bytes and streaming large files with `encode_iterable`.
 - **1.7 · Tokenizer experiments.** Compression ratios (TinyStories: 4.03 bytes per token), cross-domain tokenization, throughput, and why `uint16` is enough for token IDs.
