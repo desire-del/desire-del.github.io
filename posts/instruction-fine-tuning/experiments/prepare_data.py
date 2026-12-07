@@ -9,7 +9,7 @@
 5. Write the system message explicitly when a conversation has none (Section 2).
    Drop conversations on which `build_labels`' prefix assertion fails: an answer that starts
    with a newline merges with the newline of the assistant header into one token, so the
-   generation prompt is not a token prefix of the training sequence (8 of the first 3,400).
+   generation prompt is not a token prefix of the training sequence (15 of the ~9,200 rows that passed the length filter).
 6. Split by first user message, so that duplicate prompts never straddle train and
    validation, and drop training conversations whose user text contains an IFEval prompt.
 
