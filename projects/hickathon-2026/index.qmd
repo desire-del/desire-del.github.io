@@ -140,7 +140,7 @@ The rules asked for four deliverables by Sunday 18:00: the code (published under
 
 ## Method v7 at a glance {#sec-glance}
 
-::: {#fig-architecture .excalidraw .column-page-right}
+::: {#fig-architecture .excalidraw}
 ![](figures/fig-v7-architecture.svg){fig-alt="Three panels. (a) English teacher: speeches and EmoBank sentences feed PPMI plus SVD word vectors, then SIF sentence vectors v_s; general ratings (EmoBank V and A, SemEval V) and political ratings weighted by lambda (Cochrane V and A, Gennaro-Ash A) train the teacher f, the sum of a Ridge with weight 0.85 and an MLP with weight 0.15, on TF-IDF, punctuation and v_s. (b) Score every speech: an English speech is split into sentences of n_j words, each scored by f, then averaged with weights n_j; a French speech goes through 173 shared columns, two of them shown grey as dropped, into the bridge g, LightGBM plus MLP, which imitates f; both give the v7 mimic on one scale. (c) Blend and calibrate, s14: for valence, per language, v5 and the mimic are z-scored, summed with weights 1 to 1 in English and 2 to 1 in French, divided by sigma_s, then mapped to m plus d times s with (0.50, 0.09) and clipped to 0 to 1; for arousal, globally, the mimic is z-scored and mapped with (0.513, 0.067). z is p minus mu over sigma, with mu, sigma and sigma_s computed once on unlabeled predictions and stored."}
 
 Method v7 in three stages. The teacher learns emotion from human ratings, in English only (a). Each speech is scored with it, directly in English and through a bridge in French (b). The final preset, s14, combines that score with the earlier v5 ensemble for valence, uses it alone for arousal, and maps both to a fixed scale (c).
@@ -289,7 +289,7 @@ The teacher reads English. Applying it to French text would be meaningless, and 
 
 The **bridge** is a regression from those columns to the teacher's score. It is trained on English speeches, where the teacher can be applied, and then used on French speeches, where it cannot:
 
-::: {#fig-bridge .excalidraw .column-page-right}
+::: {#fig-bridge .excalidraw}
 ![](figures/fig-v7-bridge.svg){fig-alt="Three panels. (a) Filter the columns: 179 candidate columns, nrc, glove, en and ctx computed on the English translation and native_* computed on the original text. For each column, the AUC for telling 20,000 English from 20,000 French speeches; the axis starts at the 0.70 threshold. Six native_* columns exceed it, with AUC 0.889, 0.751, 0.723, 0.718, 0.706 and 0.705, and are dropped; eleven translation columns between 0.705 and 0.730 are kept because their separation comes from length; 162 others are at or below 0.70. 173 of 179 columns are kept. (b) Distill f on English: 150,000 English speeches from the Commons and Congress go to the teacher f, which gives the target y, and to the 173 columns X; the bridge g, LightGBM plus MLP, learns y from X, with out-of-fold Pearson 0.916 for valence and 0.839 for arousal over 5 folds grouped by sitting. (c) Apply to French: a French speech gives the same 173 columns, the trained g maps them to an approximation of f on the teacher's scale. Applause, laughter and interruptions are never inputs and are kept for the validity checks. The assumption that the columns mean the same in both languages is tested, not proven."}
 
 Bridge v2. Columns that betray the language are removed first, because the bridge would otherwise learn something true of English speeches and apply it to French ones where it does not hold. It is then trained on English to reproduce the teacher, and applied unchanged to French.

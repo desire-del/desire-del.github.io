@@ -419,6 +419,8 @@ body.quarto-dark main.content .quarto-figure img:is([src$=".png"], [src$=".jpg"]
 .author-card .author-links a { font-weight: 500; text-decoration: none; }
 .author-card .author-links a:hover { text-decoration: underline; }
 .author-card + .read-next { margin-top: 2.25rem; }
+/* A page with a wide figure turns main into a grid, where an <aside> would drop into the margin. */
+main.page-columns > :is(aside.author-card, nav.read-next) { grid-column: body-content-start / body-content-end !important; }
 
 /* ---------- Keep reading (end of every article, built by assets/read-next.html) ---------- */
 .read-next { margin-top: 3.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-family: var(--sans); }
