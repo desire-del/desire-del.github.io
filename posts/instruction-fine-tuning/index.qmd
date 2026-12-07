@@ -1,13 +1,14 @@
 ---
 title: "Instruction Fine-Tuning, Step by Step with Qwen"
-description: "From demonstrations to assistant responses: Qwen's chat format, assistant-only loss, LoRA, and how to evaluate instruction following."
+subtitle: "One request, followed from a dataset row to an evaluation: what the chat template, the loss mask, LoRA and the evaluation each contribute."
+description: "Turn a base Qwen model into an instruction follower: chat templates, assistant-only loss, LoRA adapters, a token-normalized training step, and an evaluation that separates content from format."
 author: "Désiré Soussou"   # the same name as the home page and the footer
 date: 2026-11-07
-date-modified: 2026-11-08
+date-modified: 2026-12-07
 draft: false
 categories: [LLMs, Post-training, Instruction tuning]
-includes: [code]   # badges in the listings: demos, code, experiments
-key-figure: assets/assistant-loss.svg   # shown above the title when the article is featured
+includes: [code, experiments]   # badges in the listings: demos, code, experiments
+key-figure: figures/fig-assistant-loss.svg   # shown above the title when the article is featured
 series: Post-training   # reading paths on the home page; see index.qmd
 series-part: 1
 image: social-card.png   # link-preview card, made by tools/social-cards.mjs
@@ -20,23 +21,42 @@ format:
   html:
     code-copy: true
     code-overflow: scroll
+    lightbox: true
 execute:
   enabled: false
 ---
 
-*Post-training, part 1.* A practical explanation for readers familiar with causal Transformers and gradient descent. Qwen provides the concrete example; the training setup below is proposed and has **not been run**. All example responses are illustrative.
+*Post-training, part 1.* A practical explanation for readers familiar with causal Transformers, PyTorch and gradient descent. Qwen provides the concrete example. The full training run below is proposed and has **not been run**. A small pilot was: 100 optimizer steps on 3,200 conversations on a 6 GB laptop GPU, one seed. It is reported in [Section 5](#sec-pilot), and it found a stopping failure that the proposed setup must fix before the full run. Example responses outside the pilot are illustrative.
 
-A pretrained language model predicts the next token. Instruction fine-tuning keeps that mechanism and trains it on demonstrations of how to answer requests. The central question is what changes between a conversation in a dataset and an optimizer update.
+A pretrained language model predicts the next token. That is all it does, and it does it well: given the start of a web page, it continues the web page. Ask it a question and it may answer, or it may continue with three more questions, as a forum thread would. **Instruction fine-tuning** keeps the next-token mechanism and trains it on demonstrations of how to answer requests, so that the most probable continuation of a request becomes a response to it [@wei2021flan; @ouyang2022instructgpt].
 
-We will follow five steps: **choose demonstrations → serialize messages → supervise answer tokens → update adapters → evaluate behavior**.
+The idea fits in a sentence. The difficulty is in the details between a conversation in a dataset and an optimizer update: which tokens the model sees, which ones it is graded on, which weights move, and how we know the result follows instructions better rather than just imitating a style. This article follows one request through every one of those steps (@fig-pipeline).
 
-## 1. Define the behavior through demonstrations
+::: {.roadmap role="navigation" aria-label="Article reading guide"}
+**The path from a dataset row to an instruction follower**
+
+1. [Define the behavior through demonstrations](#sec-data): what a target answer teaches.
+2. [Turn messages into Qwen tokens](#sec-template): the chat template and its special tokens.
+3. [Compute loss on the assistant's answer](#sec-loss): labels, the causal shift and the loss mask.
+4. [Update a small set of parameters with LoRA](#sec-lora): what trains, what stays frozen, and why it fits in memory.
+5. [Put the training step together](#sec-train): optimizer, schedule and gradient accumulation.
+6. [Evaluate correctness and instruction following separately](#sec-eval): IFEval and paired instruction variants.
+7. [Diagnose common failures](#sec-failures): symptoms, causes and checks.
+:::
+
+::: {#fig-pipeline .excalidraw}
+![](figures/fig-pipeline.svg){fig-alt="Five boxes in a row joined by arrows, each labeled with what it controls. Data: 1. Choose demonstrations, request plus target answer, example [\"Elias\", \"Mina\"]. Format: 2. Serialize messages, chat template to one token sequence, example ending with <|im_end|>. Objective: 3. Supervise answer tokens, labels equal -100 outside the answers, example 9 targets, 8 answer tokens plus the end marker. Parameters: 4. Update adapters, train A and B and freeze W0, example 18.5M of 1.54B parameters. Behavior: 5. Evaluate, IFEval plus paired instruction variants, example: right order? JSON only?"}
+
+Instruction fine-tuning in five steps, each controlling one thing: the data, the format, the objective, the trainable parameters and the measured behavior. Each can fail on its own, so each gets its own check. Sections 1 to 4 and 6 follow these steps; Section 5 assembles them into a training step, and Section 7 lists how each one can fail.
+:::
+
+## 1. Define the behavior through demonstrations {#sec-data}
 
 Consider this request:
 
 > Mina submitted her report on 14 March. Elias submitted his on 11 March. Return the names in submission order as a JSON array. Return nothing else.
 
-The target is `["Elias", "Mina"]`. It combines two requirements: recover the correct order and obey the output constraint.
+The target is `["Elias", "Mina"]`. It combines two requirements: recover the correct order, and obey the output constraint. A response can satisfy either one without the other:
 
 | Illustrative response | Correct order? | JSON array only? |
 |:--|:--:|:--:|
@@ -44,82 +64,130 @@ The target is `["Elias", "Mina"]`. It combines two requirements: recover the cor
 | `["Mina", "Elias"]` | No | Yes |
 | `["Elias", "Mina"]` | Yes | Yes |
 
-Instruction tuning uses request–answer examples to make desired responses more probable. **Instruction fine-tuning (IFT)** names the goal; **supervised fine-tuning (SFT)** names the procedure of learning from supplied targets. A base model may already answer some requests correctly. SFT aims to make that behavior more reliable under the chosen interface.
+Instruction tuning uses request–answer examples to make desired responses more probable. Two names are often used interchangeably, and they describe different things: **instruction fine-tuning** names the goal; **supervised fine-tuning (SFT)** names the procedure of learning from supplied targets. A base model may already answer some requests correctly. SFT aims to make that behavior reliable under one chosen interface, the chat format of [Section 2](#sec-template).
 
-The targets teach more than facts. They also teach verbosity, formatting, when to ask for clarification, and when to stop. If a JSON-only target begins with “Certainly!”, the loss rewards a violation of the instruction. If it contains a false fact, the loss rewards that too.
+**The targets teach more than facts.** They also teach verbosity, formatting, when to ask for clarification, and when to stop. If a JSON-only target begins with "Certainly!", the loss rewards a violation of the instruction. If it contains a false fact, the loss rewards that too. The model has no way to tell a good demonstration from a bad one: it imitates both. Zhou et al. push this observation to a hypothesis: most of what a model knows comes from pretraining, and instruction tuning mostly teaches the format of an answer; their LIMA model was tuned on only 1,000 carefully chosen examples [@zhou2023lima, Sections 1–2]. Whatever the exact share, imitation makes data quality the first lever, before any hyperparameter.
 
-For the proposed Qwen experiment, use a subset of the public [Tülu 3 SFT mixture](https://huggingface.co/datasets/allenai/tulu-3-sft-mixture), which provides conversations with record IDs and source labels [@lambert2024tulu]. Three checks matter before training:
+### Select a subset of a public mixture
+
+For the proposed Qwen experiment, we use a subset of the public [Tülu 3 SFT mixture](https://huggingface.co/datasets/allenai/tulu-3-sft-mixture/tree/b14afda60f1bbebe55d5d2fa1e4df5042f97f8be), which provides 939,343 conversations at revision `b14afda`, each with a record ID and a source label [@lambert2024tulu]. Three checks matter before training:
 
 - **Target quality:** inspect examples for correctness and agreement with the request.
 - **Split integrity:** group duplicate and near-duplicate prompts before separating training and validation; check overlap with evaluation prompts.
-- **Coverage:** inspect task sources, conversation lengths, and assistant-token counts. Long answers contribute more supervised tokens than short ones.
+- **Coverage:** inspect task sources, conversation lengths and assistant-token counts. Long answers contribute more supervised tokens than short ones, so they weigh more in the loss.
 
-The proposed subset contains 20,000 training conversations and 1,000 validation conversations. Retain well-formed English text conversations that fit completely within 2,048 tokens; exclude unsupported tool interactions and conflicting assistant identities. Record selection rules, source proportions, IDs, and source licenses. Filtering changes the mixture, so inspect the retained subset rather than assuming it represents the full dataset.
+The proposed subset contains 20,000 training conversations and 1,000 validation conversations. We keep well-formed English text conversations that fit completely within 2,048 tokens, and exclude tool interactions and conflicting assistant identities ("I am Tülu" next to a Qwen system message).
 
-## 2. Turn messages into Qwen tokens
+The code in this article was checked with the versions below. `datasets` is pinned at 4.0.0 because newer releases require a `huggingface-hub` that Transformers 4.56.2 refuses to load. With another Transformers version, first check that `apply_chat_template(..., tokenize=True)` still returns a plain list of token IDs, which every snippet assumes.
 
-The working checkpoint is [`Qwen/Qwen2.5-1.5B`](https://huggingface.co/Qwen/Qwen2.5-1.5B), the **base** model. The controlled comparison will be this checkpoint before and after adapter training.
+```bash
+pip install "transformers==4.56.2" "peft==0.22.0" "datasets==4.0.0" torch
+```
 
-A model receives token IDs, not a list of role/content dictionaries. Its chat template turns those messages into a sequence. For Qwen, our running example becomes:
+The mechanical part of the selection rules is a short filter:
+
+```python
+from datasets import load_dataset
+from transformers import AutoTokenizer
+
+tokenizer = AutoTokenizer.from_pretrained(
+    "Qwen/Qwen2.5-1.5B",
+    revision="8faed761d45a263340a0528343f099c05c9a4323",
+)
+mixture = load_dataset(
+    "allenai/tulu-3-sft-mixture",
+    split="train",
+    revision="b14afda60f1bbebe55d5d2fa1e4df5042f97f8be",
+    streaming=True,
+)
+
+def keep(example, max_tokens=2048):
+    messages = example["messages"]
+    if {m["role"] for m in messages} - {"system", "user", "assistant"}:
+        return False  # tool calls or other roles
+    if messages[-1]["role"] != "assistant":
+        return False  # nothing to supervise at the end
+    ids = tokenizer.apply_chat_template(messages, tokenize=True)
+    return len(ids) <= max_tokens  # keep whole conversations, never cut answers
+
+candidates = mixture.filter(keep)
+```
+
+Language identification, identity conflicts and deduplication need their own tools and are not shown. Record the selection rules, source proportions, IDs and source licenses. Filtering changes the mixture, so inspect the retained subset rather than assuming it represents the full dataset.
+
+## 2. Turn messages into Qwen tokens {#sec-template}
+
+The working checkpoint is [`Qwen/Qwen2.5-1.5B`](https://huggingface.co/Qwen/Qwen2.5-1.5B), the **base** model [@qwen2024qwen25]. The controlled comparison will be this checkpoint before and after adapter training.
+
+A model receives token IDs, not a list of role/content dictionaries. Its **chat template** turns those messages into one sequence (@fig-chat-template). For Qwen, our running example becomes:
 
 ```text
 <|im_start|>system
 You are a helpful assistant.<|im_end|>
 <|im_start|>user
-Mina submitted on 14 March. Elias submitted on 11 March.
-Return the names in submission order as a JSON array. Return nothing else.<|im_end|>
+Mina submitted her report on 14 March. Elias submitted his on 11 March. Return the names in submission order as a JSON array. Return nothing else.<|im_end|>
 <|im_start|>assistant
 ["Elias", "Mina"]<|im_end|>
 ```
 
-The delimiters `<|im_start|>` and `<|im_end|>` are special tokens; role names such as `assistant` are text between them. These delimiters already exist in the [pinned tokenizer](https://huggingface.co/Qwen/Qwen2.5-1.5B/blob/8faed761d45a263340a0528343f099c05c9a4323/tokenizer_config.json), so this experiment does not add vocabulary entries or resize embeddings.
+::: {#fig-chat-template .excalidraw}
+![](figures/fig-chat-template.svg){fig-alt="Left: a Python list of three message dictionaries, system, user and assistant, the assistant content being [\"Elias\", \"Mina\"]. An arrow labeled apply_chat_template points to the right, where the token sequence is drawn line by line: <|im_start|> system, You are a helpful assistant, <|im_end|>; <|im_start|> user, Mina submitted on 14 March, <|im_end|>; <|im_start|> assistant. A dashed line follows the assistant header. Below it, the answer [\"Elias\", \"Mina\"] in a blue box and its <|im_end|>. Notes: generation stops the prompt at the dashed line, with add_generation_prompt=True; training adds the demonstrated answer and its <|im_end|>, with add_generation_prompt=False. Special tokens are yellow, the answer is blue."}
 
-The sequence ends differently during training and generation:
+From messages to a token sequence. The same template produces the generation prompt, which stops after the assistant header, and the training sequence, which continues with the answer and its end marker.
+:::
 
-| Stage | What the sequence contains |
-|:--|:--|
-| Training | Messages, the demonstrated answer, and its `<|im_end|>` marker |
-| Generation | Messages followed by the opening assistant header; the model generates the answer |
+The delimiters `<|im_start|>` (ID 151644) and `<|im_end|>` (151645) are special tokens; role names such as `assistant` are ordinary text between them. These delimiters already exist in the [pinned tokenizer](https://huggingface.co/Qwen/Qwen2.5-1.5B/blob/8faed761d45a263340a0528343f099c05c9a4323/tokenizer_config.json), so this experiment adds no vocabulary entries and does not resize embeddings. Two details of this template matter later:
 
-Use `apply_chat_template` to construct the sequence. In this format, `add_generation_prompt=True` appends the assistant header for generation; training uses `False` because the demonstrated answer is already present. The [Transformers documentation](https://huggingface.co/docs/transformers/chat_templating) explains this distinction.
+- **A system message appears even if we do not write one.** When the conversation has no system message, the pinned template inserts `You are a helpful assistant.` itself. Training and evaluation must agree on this. Training records without a system message get this default from the template, so our evaluation prompts use the same one, written explicitly.
+- **Each message ends with `<|im_end|>` and a newline.** The final newline after the last `<|im_end|>` is part of the training sequence, which matters for the labels in [Section 3](#sec-loss).
 
-**Stopping needs explicit configuration.** The base tokenizer's EOS is `<|endoftext|>` (151643), while our assistant targets end with `<|im_end|>` (151645). Evaluation should stop on either ID. Otherwise, the model can emit the taught end-of-message marker and still continue generating.
+Use `apply_chat_template` to construct the sequence; never assemble the string by hand. In this format, `add_generation_prompt=True` appends the assistant header for generation; training uses `False` because the demonstrated answer is already present. The [Transformers documentation](https://huggingface.co/docs/transformers/chat_templating) explains this distinction.
 
-A template supplies a consistent representation. The demonstrations and weight updates teach the model how to use it.
+**Stopping needs explicit configuration.** The base tokenizer's end-of-sequence (EOS) token is `<|endoftext|>` (151643), while our assistant targets end with `<|im_end|>` (151645). Evaluation should stop on either ID. Otherwise, the model can emit the taught end-of-message marker and still continue generating, inventing the next user turn.
 
-## 3. Compute loss on the assistant's answer
+A template supplies a consistent representation. It does not teach anything by itself: the demonstrations and weight updates teach the model how to use it.
+
+## 3. Compute loss on the assistant's answer {#sec-loss}
 
 ### The objective
 
-For a request $u$ and target answer $y$, SFT increases
+For a request $u$ and target answer $y$, SFT increases the probability of the answer, token by token:
 
 $$
 p_\theta(y\mid u)=\prod_{t=1}^{|y|}p_\theta(y_t\mid u,y_{<t}).
 $$
 
-Training uses **teacher forcing**: each answer token is predicted from the request and the preceding *target* tokens. The model does not sample an answer during this forward pass. Causal attention lets us compute all these predictions together while preventing access to future tokens.
+Training uses **teacher forcing**: each answer token is predicted from the request and the preceding *target* tokens. The model does not sample an answer during this forward pass. Causal attention lets us compute all these predictions in one pass while preventing any position from seeing the future.
 
-Our convention is to supervise assistant content and each assistant's closing `<|im_end|>`. User messages, system messages, assistant headers, padding, and newlines outside those spans provide no direct loss.
+Our convention is to supervise assistant content and each assistant's closing `<|im_end|>`; these are the **supervised tokens**. User messages, system messages, assistant headers, padding, and newlines outside those spans provide no direct loss. The reason is what we want to change: the model will always be given the prompt, never asked to write it, so predicting user text would spend updates on a skill we do not need. It would also distort the average: the system message and template tokens repeat in every example and are trivial to predict, and a long prompt can outnumber its answer many times over. Supervising the end marker is what teaches the model to stop.
 
-For a batch of token sequences $s_b$, let $m_{b,t}$ equal one at a supervised target position and zero elsewhere. Then
+For a batch of token sequences $s_b$ of lengths $L_b$, let $m_{b,t}$ equal one when position $t$ holds a supervised target and zero elsewhere. Then
 
 $$
 \mathcal L(\theta)=
--\frac{1}{N}\sum_b\sum_{t=1}^{L_b-1}
+-\frac{1}{N}\sum_b\sum_{t=2}^{L_b}
 m_{b,t}\log p_\theta(s_{b,t}\mid s_{b,<t}),
 \qquad
-N=\sum_b\sum_{t=1}^{L_b-1}m_{b,t}.
+N=\sum_b\sum_{t=2}^{L_b}m_{b,t}.
 $$ {#eq-sft}
 
-![Assistant targets and their preceding prediction positions. The request remains visible as context even where its own prediction has zero loss.](assets/assistant-loss.svg){#fig-assistant-loss fig-alt="Two aligned rows show the user request and assistant header as context, followed by supervised answer tokens and an end marker. Prediction positions are shifted one place left relative to their targets." width=900}
+The sum starts at $t=2$ because the first token has nothing to its left to be predicted from. $N$ counts supervised tokens across the whole batch: the loss is an average per answer token, not per conversation.
 
-**The loss mask is not the attention mask.** Masking a user token's target does not hide it from the model. The answer still depends on the prompt, and answer-loss gradients flow through computations involving that prompt.
+To see individual tokens, we switch to a shorter request for the rest of this section: *Return the integer two. Nothing else.* Its answer, `2`, is a single token, so the whole supervised span fits in one figure (@fig-assistant-loss). The Mina/Elias answer works the same way with eight answer tokens instead of one (`["`, `E`, `lias`, `",`, ` "`, `M`, `ina`, `"]`), plus the end marker.
+
+::: {#fig-assistant-loss .excalidraw}
+![](figures/fig-assistant-loss.svg){fig-alt="Three aligned rows for the end of a training sequence. Top row, input token at position t: a grey box for the system and user messages, then <|im_start|>, assistant, newline, 2, <|im_end|>, newline. Middle row, what the logits at each position predict: the next token, so under the newline that ends the header the prediction is 2, and under 2 it is <|im_end|>; these two are highlighted in blue, the others are dashed. Bottom row, label scored: -100 everywhere except 17, the ID of 2, and 151645, the ID of <|im_end|>. A bracket over the prompt and header reads: attended to, never a target. A bracket over 2 and <|im_end|> reads: answer plus end marker."}
+
+Assistant-only supervision for the answer "2". Labels keep the token IDs of the answer and its end marker and set every other position to $-100$. Because each position predicts the next token, the newline that ends the assistant header is the position whose logits must produce the first answer token.
+:::
+
+**The loss mask is not the attention mask.** Masking a user token's label does not hide it from the model. The answer still depends on the prompt, and gradients from the answer loss flow through every computation that involved the prompt. The loss mask decides what the model is graded on; the attention mask decides what it can read.
 
 ### Construct the labels
 
-In the usual causal-LM interface, `input_ids` holds the full conversation. `labels` holds the same tokens, with unsupervised positions replaced by `-100`. That value tells the loss to ignore a target; it never belongs in `input_ids`.
+In the usual causal-LM interface, `input_ids` holds the full conversation. `labels` holds the same tokens, with unsupervised positions replaced by `-100`. That value tells PyTorch's cross-entropy to ignore a target; it never belongs in `input_ids`.
 
-This example constructs labels for **one user–assistant exchange** and verifies that the generation prefix matches the beginning of the training sequence:
+The code below constructs labels for **one user–assistant exchange** and verifies that the generation prefix matches the beginning of the training sequence:
 
 ```python
 from transformers import AutoTokenizer
@@ -149,43 +217,103 @@ for token_id, label in zip(input_ids, labels):
     print(repr(tokenizer.decode([token_id])), label != -100)
 ```
 
-For multi-turn training, repeat the span construction for every assistant answer. The pinned Qwen template does not provide the generation-block annotations needed for automatic assistant masks; a trainer option alone is insufficient. Verify the resulting token spans, including end markers, before training. Finding the word “assistant” in decoded text is not a reliable substitute.
+The sequence has 30 tokens, 27 of them in the prefix. Only two are supervised; the last six lines of the output are:
+
+```text
+'<|im_start|>' False
+'assistant' False
+'\n' False
+'2' True
+'<|im_end|>' True
+'\n' False
+```
+
+The newline after the last `<|im_end|>` belongs to the template, not to the answer, so it stays unsupervised.
+
+### Extend the labels to multi-turn conversations
+
+Tülu conversations can contain several assistant turns, and each one is a target. The same idea generalizes: the span of assistant message $i$ starts where the generation prompt for the first $i$ messages ends, and stops at the next `<|im_end|>`.
+
+```python
+def build_labels(messages, tokenizer):
+    input_ids = tokenizer.apply_chat_template(messages, tokenize=True)
+    labels = [-100] * len(input_ids)
+    end_id = tokenizer.convert_tokens_to_ids("<|im_end|>")
+    for i, message in enumerate(messages):
+        if message["role"] != "assistant":
+            continue
+        prefix = tokenizer.apply_chat_template(
+            messages[:i], tokenize=True, add_generation_prompt=True
+        )
+        assert input_ids[:len(prefix)] == prefix  # the template is prefix-stable
+        end = input_ids.index(end_id, len(prefix))
+        labels[len(prefix):end + 1] = input_ids[len(prefix):end + 1]
+    return input_ids, labels
+```
+
+On a conversation that adds a second exchange ("And three?" answered by "3"), the supervised tokens are exactly `2`, `<|im_end|>`, `3`, `<|im_end|>`. The assertion is not decoration: it holds for the pinned Qwen template, but a template that rewrites earlier turns (some reasoning models drop past "thinking" text, for example) would break it, and the labels would silently land on the wrong tokens. The pilot met a second cause on real data: an answer that *starts* with a newline. The newline that ends the assistant header and the answer's own newline merge into a single token (`
+
+`), so the generation prompt is no longer a token prefix of the training sequence. This affected 15 of 12,000 sampled Tülu rows; the assertion caught every one, and the pilot dropped them. Stripping leading whitespace from answers is the alternative.
+
+Transformers can build this mask itself (`return_assistant_tokens_mask=True`), and trainers such as TRL rely on it for their assistant-only loss, but only for templates that mark assistant text with `{% generation %}`. The pinned Qwen template has no such markers, and trainers differ in how they handle that. Whatever builds the mask, decode the supervised spans of a few examples, end markers included, before training; searching decoded text for the word "assistant" is not a reliable substitute.
+
+### Pad by position, not by token
+
+Conversations have different lengths, so a batch pads them to a common width. Qwen's tokenizer reuses `<|endoftext|>` (151643) as its padding token, the same ID as its EOS. Token identity alone therefore cannot tell a padded position from a real end of text: padding must be tracked by *position*, in the attention mask and in the labels.
+
+```python
+import torch
+
+def collate(examples, pad_id):
+    width = max(len(ids) for ids, _ in examples)
+    batch = {
+        "input_ids": torch.full((len(examples), width), pad_id),
+        "labels": torch.full((len(examples), width), -100),
+        "attention_mask": torch.zeros((len(examples), width), dtype=torch.long),
+    }
+    for row, (ids, labels) in enumerate(examples):
+        batch["input_ids"][row, :len(ids)] = torch.tensor(ids)
+        batch["labels"][row, :len(ids)] = torch.tensor(labels)
+        batch["attention_mask"][row, :len(ids)] = 1
+    return batch
+```
+
+Padding goes on the right for training. With a **microbatch** (the examples of one forward and backward pass) of a single conversation, as in the setup of [Section 5](#sec-train), there is no padding at all, but the function keeps evaluation and diagnostic batches correct.
 
 ### Align predictions with targets
 
-Logits have shape $[B,L,V]$, while labels have shape $[B,L]$. The logits at position $t-1$ predict the target at position $t$:
+Logits have shape $[B,L,V]$, while labels have shape $[B,L]$. The logits at position $t-1$ predict the target at position $t$, so we drop the last logits and the first labels:
 
 ```python
 import torch.nn.functional as F
 
-shift_logits = logits[:, :-1, :].contiguous()
-shift_labels = labels[:, 1:].contiguous()
-n_targets = (shift_labels != -100).sum()
-assert n_targets.item() > 0
-loss = F.cross_entropy(
-    shift_logits.float().reshape(-1, shift_logits.size(-1)),
-    shift_labels.reshape(-1),
-    ignore_index=-100,
-    reduction="sum",
-) / n_targets
-loss.backward()
+def summed_loss(model, batch):
+    logits = model(
+        input_ids=batch["input_ids"], attention_mask=batch["attention_mask"]
+    ).logits
+    shift_logits = logits[:, :-1, :].float()
+    shift_labels = batch["labels"][:, 1:]
+    return F.cross_entropy(
+        shift_logits.reshape(-1, shift_logits.size(-1)),
+        shift_labels.reshape(-1),
+        ignore_index=-100,
+        reduction="sum",
+    )
 ```
 
-This is a reference loss calculation. A standard causal-LM model typically shifts labels internally when computing its loss: pass it **unshifted** labels to avoid shifting twice. The snippets illustrate preprocessing and loss; they do not form a complete training pipeline.
+This is a reference loss calculation. It returns the *sum* over supervised tokens; [Section 5](#sec-train) divides it by $N$. A standard causal-LM model also computes this loss internally when given `labels`, and shifts them itself: pass it **unshifted** labels to avoid shifting twice. Computing the cross-entropy in float32 (`.float()`) avoids rounding a 151,936-way softmax in BF16.
 
-Three implementation checks follow directly from @eq-sft:
+::: {.takeaway role="note" aria-label="Takeaway"}
+[Takeaway]{.takeaway-label}
 
-| Check | Why it matters |
-|:--|:--|
-| Mask padding by position | Qwen reuses `<|endoftext|>` for padding; token identity alone cannot distinguish real tokens from padded positions. |
-| Keep complete answers and their end markers | Truncation can remove the stopping behavior the model should learn. |
-| Normalize by supervised-token count | Equal averaging of microbatch means gives a different objective when their target counts differ. |
+**Every token is context; only the answer tokens are targets.**
 
-With gradient accumulation, use the total supervised-token count across the optimizer step, accounting for the trainer's own scaling. Compare accumulated gradients with a full-batch calculation on an uneven-length diagnostic batch before the main run.
+Labels decide what the model is graded on, the attention mask decides what it can read, and the shift by one position decides which logits answer for which label. Check all three on a decoded example before spending any GPU time.
+:::
 
-## 4. Update a small set of parameters with LoRA
+## 4. Update a small set of parameters with LoRA {#sec-lora}
 
-SFT defines the objective. **LoRA defines which parameters can change.** It freezes a pretrained linear weight $W_0$ and learns an additive low-rank update [@hu2021lora]:
+SFT defines the objective. **LoRA** (low-rank adaptation) **defines which parameters can change.** It freezes a pretrained linear weight $W_0$ and learns an additive low-rank update [@hu2021lora]:
 
 $$
 h=W_0x+\frac{\alpha}{r}BAx,
@@ -194,53 +322,248 @@ A\in\mathbb R^{r\times d_{\mathrm{in}}},\quad
 B\in\mathbb R^{d_{\mathrm{out}}\times r}.
 $$ {#eq-lora}
 
-Only $A$ and $B$ are trained. They contain $r(d_{\mathrm{in}}+d_{\mathrm{out}})$ parameters instead of $d_{\mathrm{in}}d_{\mathrm{out}}$. For a $1536\times1536$ matrix with $r=16$, that is **49,152 trainable parameters instead of 2,359,296**, a 48-fold reduction for that layer.
+Here $x$ is the layer's input, $h$ its output, $r$ the **rank** of the update and $\alpha$ a scaling constant. Only $A$ and $B$ are trained. They contain $r(d_{\mathrm{in}}+d_{\mathrm{out}})$ parameters instead of $d_{\mathrm{in}}d_{\mathrm{out}}$. For a $1536\times1536$ matrix with $r=16$, that is **49,152 trainable parameters instead of 2,359,296**, a 48-fold reduction for that layer (@fig-lora).
 
-![LoRA's trainable branch and its merge into a pretrained matrix. Reproduced unchanged from Hugging Face's PEFT documentation image repository, under CC BY-NC-SA 4.0. The label B = 0 describes initialization; a trained B is generally nonzero. The diagram omits the scaling factor α/r used in @eq-lora.](assets/lora-merging.png){#fig-lora fig-alt="LoRA diagram showing a frozen pretrained matrix in parallel with trainable matrices A and B, followed by a merged weight matrix." width=720}
+::: {#fig-lora .excalidraw}
+![](figures/fig-lora.svg){fig-alt="Left: the input x with d_in = 1536 feeds two paths. One goes through a grey box W0, 1536 by 1536, frozen. The other goes through a blue trapezoid A, r by d_in or 16 by 1536, narrowing to a bottleneck labeled r = 16, then a blue trapezoid B, d_out by r or 1536 by 16, widening again, then a box times alpha over r. The two paths meet at a plus node whose output is h = W0 x + (alpha / r) B A x. A note says: at step 0, B = 0, so h = W0 x. Right: after training, merge W = W0 + (alpha / r) B A, same shape as W0, so no extra inference cost. A small table: full matrix 2,359,296 parameters; LoRA with r = 16, 49,152, that is 16 times (1536 + 1536), 48 times fewer."}
 
-Initializing $B$ to zero preserves the base layer's output at the start. After training, the scaled update can be merged into $W_0$. The [PEFT library](https://huggingface.co/docs/peft/package_reference/lora) implements this parameterization. LoRA reduces trainable weights and optimizer state, but activation memory and backpropagation through the network still matter.
+LoRA on one $1536\times1536$ projection. The frozen weight and the trainable low-rank branch run in parallel; after training, the scaled product $BA$ is added to $W_0$ and the layer is an ordinary linear layer again.
+:::
 
-### Proposed Qwen setup
+Initializing $B$ to zero makes $BA=0$, so the adapted model starts exactly at the base model; $A$ is initialized randomly so that gradients can reach $B$. After training, the scaled update can be merged into $W_0$, and the model runs at the base model's speed. The [PEFT library](https://huggingface.co/docs/peft/package_reference/lora) implements this parameterization.
 
-The following is a starting configuration to validate, not a measured result or a reproduction of Qwen's training recipe.
+### Count the parameters and the memory
+
+Qwen2.5-1.5B has 28 Transformer layers. We attach adapters to the seven linear projections of each layer: the attention projections `q_proj`, `k_proj`, `v_proj`, `o_proj` and the MLP projections `gate_proj`, `up_proj`, `down_proj`. The key and value projections are narrow (the model uses grouped-query attention: 2 key-value heads of 128 dimensions, an output of 256), and the MLP's inner width is 8,960, so the count per layer is
+
+$$
+16\times\big[\underbrace{2(1536+1536)}_{q,\,o}+\underbrace{2(1536+256)}_{k,\,v}+\underbrace{3(1536+8960)}_{\text{gate, up, down}}\big]=659{,}456,
+$$
+
+or **18,464,768 trainable parameters** for the 28 layers, 1.2% of the base model's 1,543,714,304.
+
+The memory saving is larger than that ratio suggests, because most training memory goes to optimizer state. Mixed-precision training with Adam keeps, per trained parameter, a weight and a gradient in BF16 (the 16-bit "brain" floating-point format, 2 bytes each) plus an FP32 copy of the weight and Adam's two moment estimates (4 bytes each): 16 bytes in total [@rajbhandari2020zero, Section 3.1]. LoRA adapters kept entirely in FP32 reach the same 16 bytes differently: a 4-byte weight, a 4-byte gradient and 8 bytes of moments, with no separate copy. Applied to our model:
+
+| Model state, before activations | Full fine-tuning | LoRA, $r=16$ |
+|:--|--:|--:|
+| Trained parameters | 1,543,714,304 | 18,464,768 |
+| Weights, gradients and Adam state of trained parameters | 24.7 GB (16 bytes each: 2 + 2 + 4 + 8) | 0.30 GB (16 bytes each: 4 + 4 + 8, all FP32) |
+| Frozen BF16 weights | — | 3.09 GB |
+| **Total model state** | **24.7 GB** | **3.4 GB** |
+
+These are estimates of model states only. Activations, temporary buffers and the CUDA context come on top. Full fine-tuning would fill almost all of a 24 GB GPU (24.7 GB is 23 GiB) before storing a single activation; the LoRA model state leaves most of the card for them.
+
+Activations grow with sequence length, so the setup uses **gradient checkpointing**: the forward pass stores only some layers' activations and the backward pass recomputes the others, trading about one extra forward pass for memory. The real peak is measured in the pilot run, not predicted here.
+
+### Attach the adapters
+
+```python
+import torch
+from transformers import AutoModelForCausalLM
+from peft import LoraConfig, get_peft_model
+
+model = AutoModelForCausalLM.from_pretrained(
+    "Qwen/Qwen2.5-1.5B",
+    revision="8faed761d45a263340a0528343f099c05c9a4323",
+    dtype=torch.bfloat16,
+)
+model.gradient_checkpointing_enable()
+model.enable_input_require_grads()
+model.config.use_cache = False  # the generation cache is useless during training
+
+config = LoraConfig(
+    r=16,
+    lora_alpha=32,
+    lora_dropout=0.0,
+    bias="none",
+    task_type="CAUSAL_LM",
+    target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
+                    "gate_proj", "up_proj", "down_proj"],
+)
+model = get_peft_model(model, config)
+model.print_trainable_parameters()
+```
+
+```text
+trainable params: 18,464,768 || all params: 1,562,179,072 || trainable%: 1.1820
+```
+
+Two lines need a word. With the embeddings frozen, the input of the first layer does not require a gradient, and the reentrant checkpointing that Transformers uses by default then skips the backward pass through the recomputed layers, so no adapter would receive a gradient; `enable_input_require_grads` marks the embedding output as requiring one. And the **key-value cache**, which speeds up generation by keeping past attention keys and values, is turned off for training.
+
+The trainable count matches the calculation above; "all params" includes the adapters themselves. PEFT stores the adapters in FP32 even though the base weights are BF16, which is the 16-bytes-per-parameter case of the table. LoRA reduces trainable weights and optimizer state, but activation memory and backpropagation through the whole network remain: the gradient must still flow through every frozen layer to reach the adapters below it.
+
+## 5. Put the training step together {#sec-train}
+
+The training run is configured as follows. It is a starting configuration to validate, not a measured result or a reproduction of Qwen's own training recipe.
 
 | Component | Starting choice |
 |:--|:--|
 | Model and tokenizer | `Qwen/Qwen2.5-1.5B`, revision `8faed761d45a263340a0528343f099c05c9a4323` |
-| Data | 20,000 training / 1,000 validation conversations; maximum 2,048 tokens |
-| LoRA | Rank 16, $\alpha=32$, dropout 0; attention and MLP projections |
+| Data | Tülu 3 SFT mixture, revision `b14afda`; 20,000 training / 1,000 validation conversations; maximum 2,048 tokens |
+| LoRA | Rank 16, $\alpha=32$, dropout 0; the seven attention and MLP projections |
 | Frozen parameters | Base weights, embeddings, output head, normalization parameters, and biases |
 | Optimization | AdamW, learning rate $10^{-4}$, zero weight decay, gradient clipping 1.0 |
-| Schedule | One epoch, linear decay, 3% warmup; effective batch of 32 conversations |
-| Memory settings | BF16, gradient checkpointing, microbatch 1; no quantization or packing |
+| Schedule | One epoch, linear decay, 3% warmup; effective batch of 32 conversations, so 625 optimizer steps |
+| Memory settings | BF16, gradient checkpointing, microbatch 1; no quantization of the base weights, no packing of several conversations into one sequence |
 | Repeats | Three training seeds with the same data split |
 
-First run a small pilot: check finite and decreasing loss, gradients on the intended adapters, correct response termination, and measured peak GPU memory. A 24 GB GPU is the target, but fit remains to be tested. Use validation data to settle the configuration before final evaluation; retain the final checkpoint of the fixed schedule for each seed.
+These are common starting points for LoRA, not tuned values. With $\alpha=2r$ the update is scaled by 2; the learning rate is about ten times what full fine-tuning of a model this size typically uses, because only the small adapters move and $B$ starts at zero. The pilot below and the validation set decide whether they hold.
 
-## 5. Evaluate correctness and instruction following separately
+We now have every piece: conversations become `(input_ids, labels)` with `build_labels`, `collate` turns them into tensors, `summed_loss` scores them, and the model trains only its adapters. The remaining subtlety is **gradient accumulation**. An **effective batch** of 32 conversations does not fit in memory at once, so we run 32 microbatches of one conversation each through the forward and backward passes, let their gradients add up, and take a single optimizer step.
 
-Lower training loss means better prediction of the demonstrations. To test behavior, return to the opening example: does the answer contain the right information, and does it obey the request?
+@eq-sft divides by $N$, the number of supervised tokens in the *whole* effective batch. The tempting alternative, averaging each microbatch's own mean loss, gives a short answer the same weight as a long one, which is a different objective. Counting the targets first avoids it:
+
+```python
+from transformers import get_linear_schedule_with_warmup
+
+params = [p for p in model.parameters() if p.requires_grad]
+optimizer = torch.optim.AdamW(params, lr=1e-4, weight_decay=0.0)
+total_steps = 20_000 // 32  # one epoch: 625 optimizer steps
+scheduler = get_linear_schedule_with_warmup(
+    optimizer, num_warmup_steps=round(0.03 * total_steps), num_training_steps=total_steps
+)
+
+def optimizer_step(model, microbatches):
+    n_targets = sum((mb["labels"][:, 1:] != -100).sum() for mb in microbatches)
+    step_loss = 0.0
+    for mb in microbatches:
+        loss = summed_loss(model, mb) / n_targets
+        loss.backward()  # gradients add up across microbatches
+        step_loss += loss.item()
+    torch.nn.utils.clip_grad_norm_(params, max_norm=1.0)
+    optimizer.step()
+    scheduler.step()
+    optimizer.zero_grad(set_to_none=True)
+    return step_loss  # @eq-sft for this effective batch
+```
+
+`optimizer_step` takes a list of 32 collated microbatches and returns the loss of @eq-sft for that effective batch. The outer loop shuffles the selected training conversations (`train`, the 20,000 records selected from `candidates` after deduplication and the split of [Section 1](#sec-data)), builds one microbatch per conversation on the model's device, and groups them by 32 with `itertools.batched` (Python 3.12+):
+
+```python
+import itertools
+import random
+
+def microbatches(conversations, seed):
+    order = list(range(len(conversations)))
+    random.Random(seed).shuffle(order)
+    for i in order:
+        example = build_labels(conversations[i]["messages"], tokenizer)
+        batch = collate([example], tokenizer.pad_token_id)
+        yield {k: v.to(model.device) for k, v in batch.items()}
+
+model.train()
+for step, group in enumerate(itertools.batched(microbatches(train, seed=0), 32)):
+    loss = optimizer_step(model, list(group))  # 625 steps for one epoch
+    if step % 10 == 0:
+        print(f"step {step}: loss {loss:.3f}")
+```
+
+The validation loss is the same calculation under `torch.no_grad()`, summed over the 1,000 validation conversations and divided by their total supervised-token count. Built-in trainers also scale losses across accumulation steps, in ways that have changed between library versions: if you use one, check which normalization it applies rather than assuming @eq-sft.
+
+**Test the normalization before the main run.** We compared the two on a tiny randomly initialized Qwen2 model in BF16, with one conversation of 2 supervised tokens and one of 4 (the "And three?" example). Token-normalized accumulation over two microbatches matched the gradient of the padded full batch to within BF16 rounding (largest difference 0.001, for gradients up to 0.37). Averaging the two microbatch means instead changed the gradient by up to 0.047. The script is in the post folder, [`tests/plumbing_check.py`](https://github.com/desire-del/desire-del.github.io/blob/master/posts/instruction-fine-tuning/tests/plumbing_check.py); run the same comparison on a few real conversations of uneven length before trusting a long run.
+
+### Start with a pilot
+
+Run a few dozen optimizer steps on a small slice before the full schedule, and check:
+
+- the loss is finite and decreases on the training slice;
+- every $B$ matrix has a nonzero gradient at the first step, and every $A$ matrix from the second step on (while $B=0$, no gradient reaches $A$); no frozen weight has one;
+- the number of supervised tokens per step matches the decoded answers;
+- generations from the pilot checkpoint stop on `<|im_end|>`;
+- peak GPU memory fits the target GPU with margin: check `torch.cuda.max_memory_reserved()` as well as `max_memory_allocated()`, because PyTorch's caching allocator can hold far more than the tensors need.
+
+Use the validation conversations to settle the configuration before final evaluation. Keep the final checkpoint of the fixed schedule for each seed, rather than the best one on the test benchmarks, which would turn the benchmark into a training signal.
+
+### What a small pilot found {#sec-pilot}
+
+We ran this pilot, scaled down to a laptop: an RTX 4050 Laptop GPU with 6 GB, `Qwen/Qwen2.5-1.5B` at the pinned revision, the configuration of [Section 4](#sec-lora) unchanged, and the article's code as written. Only the data differ: 3,200 training and 200 validation conversations from a uniform sample of the Tülu mixture, at most 1,024 tokens each, so 100 optimizer steps, with one seed. It is a plumbing and early-learning check, not the proposed run, and none of its numbers is a benchmark result. The code, logs and every generation are in the post folder, [`experiments/`](https://github.com/desire-del/desire-del.github.io/tree/master/posts/instruction-fine-tuning/experiments).
+
+**The plumbing held.** The adapters counted 18,464,768 trainable parameters, as printed above. Before the first step, all 196 $B$ matrices had a gradient and none of the 196 $A$ matrices or frozen weights did; after training, all 392 adapter matrices had one. Validation loss per supervised token went from 1.100 before training to 0.997 after 100 steps (@fig-pilot-loss).
+
+![Validation loss fell from 1.100 to 0.997 over 100 optimizer steps of the pilot. The training loss of each step varies between 0.63 and 1.43 because each step sees 32 different conversations.](figures/fig-pilot-loss.png){#fig-pilot-loss .plot fig-alt="Line chart. X axis: optimizer step, 0 to 100, effective batch of 32 conversations. Y axis: loss per supervised token in nats, 0.6 to 1.45. A thin blue line, the training loss of each step, oscillates between about 0.63 and 1.43 with no clear trend. An orange dashed line with dots, the validation loss on 200 conversations, falls from 1.100 at step 0 to 1.032 at step 20, then 1.010, 1.002, 0.999 and 0.997 at step 100."}
+
+**Memory depends on length, and on the allocator.** One training step on a 1,024-token conversation peaked at 4.92 GiB allocated and 5.67 GiB reserved by PyTorch's caching allocator; a 2,048-token conversation, the limit of [Section 1](#sec-data), needs 6.75 GiB allocated and does not fit in 6 GB (@fig-pilot-memory). Over the whole run, allocated memory peaked at 4.99 GiB, but the reserved pool grew to 12.35 GiB as conversations of different lengths came and went, more than the card holds, so on Windows part of it lived in shared system memory. `max_memory_allocated()` alone would not have shown it.
+
+![Peak GPU memory of one training step against conversation length. Allocated memory grows from 3.55 GiB at 256 tokens to 6.75 GiB at 2,048; the reserved pool is 0.4 to 1.2 GiB higher and crosses the card's 6.0 GiB between 1,024 and 1,536 tokens.](figures/fig-pilot-memory.png){#fig-pilot-memory .plot fig-alt="Line chart with two series. X axis: conversation length in tokens, microbatch of one: 256, 512, 1024, 1536, 2048. Y axis: peak GPU memory of one step in GiB. Blue solid line, allocated by tensors: 3.55, 4.02, 4.92, 5.84, 6.75. Orange dashed line, reserved by PyTorch's caching allocator: 3.97, 4.50, 5.67, 6.83, 7.95. A dotted horizontal line at 6.0 GiB marks the GPU's dedicated memory; another at 2.95 GiB marks the weights and adapters before the first step."}
+
+**The tuned model did not learn to stop.** On the paired test of [Section 6](#sec-eval), every one of its eight generations ran to the 1,024-token limit: it wrote a sentence, `["Elias", "Mina"]` in a code block, then kept going ("I hope it's correct. If you have any other questions…", over and over). It also wrote `["Elias", "Mina"]` for every request, whatever the dates and the requested order, so it passed none of the four pairs. Supervising `<|im_end|>` was not enough, and the reason is in the checkpoint. In the base model, `<|im_start|>` and `<|im_end|>` look untrained: their embeddings have the same small norm and the same direction as 2,234 rows of the embedding matrix, among them all 271 unused rows past the tokenizer and 1,942 byte-level entries such as `À`. Qwen2.5-1.5B ties its output layer to those embeddings, and our LoRA setup freezes both, so all 2,234 rows always receive the same logit, and `<|im_end|>` can never get more than $1/2{,}234 \approx 4.5\times10^{-4}$ of the probability. Training took it from a median of $3.1\times10^{-7}$ to $1.7\times10^{-4}$ where it is the target, close to that ceiling, and no further. The other answer tokens did improve: their loss fell from 1.344 to 1.272 on the same conversations.
+
+**Fix this before the full run.** The end marker's embedding row must be able to change. PEFT can train selected rows only (`trainable_token_indices=[151644, 151645]` in `LoraConfig`); whether that also updates the tied output layer has to be checked, and the next pilot has to show generations that stop on `<|im_end|>`. IFEval was not run on the pilot checkpoint: a model that never stops would mostly be scored on its missing end marker.
+
+**The base model needs its plain-text prompt.** Under the chat template, the base model's next-token distribution after `<|im_start|>assistant\n` is nearly flat even in FP32 (top token 3.1%), and greedy decoding produced a repeated rare character. With the request followed by `Answer:`, the same model answered in JSON, though it too wrote `["Elias", "Mina"]` for both orders of the paraphrased request. Comparing a tuned model with the base model under the chat template alone would credit the tuning with the base model's handicap.
+
+### Save or merge the adapters
+
+`model.save_pretrained(path)` saves only the adapters: 18.5 million FP32 parameters, about 74 MB, next to a 3.1 GB base model. Several adapters can share one base model; `PeftModel.from_pretrained(base_model, path)` attaches a saved one again. For deployment, `model.merge_and_unload()` adds $\frac{\alpha}{r}BA$ into each $W_0$ and returns an ordinary Qwen2 model with no LoRA code path left.
+
+## 6. Evaluate correctness and instruction following separately {#sec-eval toc-label="6. Evaluate content and format separately"}
+
+Lower training loss means better prediction of the demonstrations. It does not mean better behavior. To test behavior, return to the opening example: does the answer contain the right information, and does it obey the request?
+
+### Generate under a fixed protocol
+
+Every model in the comparison is evaluated under the same protocol: the same system message, chat template, greedy decoding, 1,024-new-token limit, and stop tokens.
+
+```python
+model.eval()
+model.config.use_cache = True  # turned off for training
+stop_ids = [tokenizer.convert_tokens_to_ids("<|im_end|>"), tokenizer.eos_token_id]
+prompt = tokenizer.apply_chat_template(
+    messages, add_generation_prompt=True, return_tensors="pt"
+)
+output = model.generate(
+    prompt,
+    attention_mask=torch.ones_like(prompt),
+    max_new_tokens=1024,
+    do_sample=False,
+    eos_token_id=stop_ids,
+    pad_token_id=tokenizer.pad_token_id,
+)
+new_tokens = output[0, prompt.shape[1]:]
+stopped = new_tokens[-1].item() in stop_ids  # False means the token limit was hit
+response = tokenizer.decode(new_tokens, skip_special_tokens=True)
+```
+
+Here `messages` ends with the user's request: the template appends the assistant header. Score the decoded responses without repairing JSON or removing unwanted prose. Record token-limit hits (`stopped` is false) separately from normal stopping: a model that never stops is a different failure from a model that stops with a wrong answer.
 
 ### Check verifiable constraints
 
-Use **IFEval**, which evaluates mechanically checkable instructions [@zhou2023ifeval], with its [official evaluator](https://github.com/google-research/google-research/tree/master/instruction_following_eval). The primary measure is **strict prompt-level accuracy**: a prompt passes only if all its constraints pass. Instruction-level accuracy can show partial compliance.
+Use **IFEval**, which evaluates mechanically checkable instructions, such as "answer in fewer than 100 words" or "do not use any commas", in 541 prompts covering 25 types of instruction [@zhou2023ifeval], with its [official evaluator](https://github.com/google-research/google-research/tree/master/instruction_following_eval). The primary measure is **strict prompt-level accuracy**: a prompt passes only if all its constraints pass. Instruction-level accuracy, the share of individual constraints satisfied, can show partial compliance.
 
-Compare the base checkpoint and each trained adapter using the same system message, chat template, greedy decoding, 1,024-new-token limit, and stop tokens. Score the generated responses without repairing JSON or removing unwanted prose. Record token-limit hits separately from normal stopping.
-
-Before final testing, check the base model on a separate development set with both chat and plain-text prompts. A base model's sensitivity to the wrapper affects how we interpret the comparison. The released Qwen Instruct checkpoint can provide context, but it is not a controlled SFT-only baseline: its data and training procedure differ.
+Before final testing, check the base model on a separate development set with both chat prompts and plain-text prompts, such as the request followed by a line `Answer:`. A base model's sensitivity to the wrapper affects how we interpret the comparison: part of an apparent gain may come from the model learning the format rather than the behavior. The released Qwen Instruct checkpoint can provide context, but it is not a controlled SFT-only baseline: its data and training procedure differ [@qwen2024qwen25].
 
 ### Change the instruction while holding the facts fixed
 
-IFEval checks compliance; it does not establish general answer correctness. Add a small, source-grounded test where the required facts are supplied and only the request changes:
+IFEval checks compliance; it does not establish answer correctness. Add a small, source-grounded test where the required facts are supplied and only the request changes:
 
 | Same Mina/Elias facts, different request | Expected answer |
 |:--|:--|
 | Names in chronological order, JSON only | `["Elias", "Mina"]` |
 | Names in reverse chronological order, JSON only | `["Mina", "Elias"]` |
 
-Use fresh conversations for each variant. Include changes to ordering, selected fields, and output format, with gold answers and parsing rules defined before generation. Score **content correctness**, **constraint compliance**, and **success on both instruction variants** separately. Count unparsable answers as failures rather than dropping them.
+Score content and format with two separate functions, so that one cannot hide the other:
 
-This exposes shortcuts: a model that always emits the same list can pass one request while ignoring the instruction change. Paraphrases help check whether success depends on one wording.
+```python
+import json
+
+def names_in_order(text, names=("Elias", "Mina")):
+    found = sorted((text.find(name), name) for name in names if name in text)
+    return [name for _, name in found]
+
+def score(text, gold):
+    try:
+        value = json.loads(text)
+        compliant = isinstance(value, list) and all(isinstance(v, str) for v in value)
+    except json.JSONDecodeError:
+        compliant = False
+    return {"correct": names_in_order(text) == gold, "compliant": compliant}
+```
+
+On the three responses of the opening table, `score` returns exactly their two columns: the sentence is correct but not compliant, `["Mina", "Elias"]` is compliant but wrong, and only `["Elias", "Mina"]` passes both. A response such as `Sure! ["Elias", "Mina"]` is correct and not compliant, which is the failure a JSON-only instruction is meant to catch.
+
+Use fresh conversations for each variant. Include changes to ordering, selected fields and output format, with gold answers and parsing rules defined before generation. Report **content correctness**, **constraint compliance** and **success on both instruction variants** separately. Count unparsable answers as failures rather than dropping them.
+
+The paired success rate exposes shortcuts: a model that always emits the same list passes one variant while ignoring the instruction change, and fails the pair. Paraphrases of each request check whether success depends on one wording.
 
 ### Report what the comparison supports
 
@@ -248,7 +571,43 @@ Show each training seed, aggregate scores, and examples of both improvements and
 
 Improved held-out compliance would support a useful, specific claim: the tuned model follows these requests more reliably under this generation setup. It would not by itself establish improved factual knowledge or general reasoning.
 
-The complete path is now explicit: demonstrations specify the desired response, the template makes roles visible, the loss selects prediction targets, and LoRA provides trainable updates. Evaluation checks whether those updates improve the behavior we actually wanted. Preference optimization, the subject of the next article, adds a different signal: which response is preferred when several continuations are possible.
+## 7. Diagnose common failures {#sec-failures}
+
+Most SFT failures come from the plumbing of [Section 2](#sec-template) and [Section 3](#sec-loss), not from the optimizer. Each has a recognizable symptom:
+
+| Symptom | Likely cause | Check |
+|:--|:--|:--|
+| Generations run to the token limit or invent the next user turn | `<|im_end|>` not supervised, cut by truncation, not a stop token at generation, or its embedding frozen while untrained | Decode the supervised tokens of one example; pass both stop IDs to `generate`; measure the probability of `<|im_end|>` where it is the target |
+| Loss is low from the first steps and barely moves | Prompt tokens supervised: the repeated system message and template tokens are easy targets that pull the average down | Count supervised tokens per step; they must equal answer tokens plus end markers |
+| Loss stays well above expectations; generations skip or garble words | Labels shifted twice, by hand and by the model, so each position predicts two tokens ahead | Wherever a label is not `-100`, it must equal the `input_ids` token at the same position: labels are passed unshifted |
+| Good validation loss, poor IFEval | Targets ignore the constraints, or training and evaluation templates differ | Read 20 targets by hand; render evaluation prompts with the training template and system message |
+| Answers get longer or open with "Certainly!" | The style of the demonstrations | Compare answer lengths in the data and in the generations |
+| A large gain over the base model that shrinks when the base model gets a plain-text prompt | The base model was handicapped by an unfamiliar chat format, not improved upon | Evaluate the base model with the same template and system message, and with plain text |
+| Suspiciously high benchmark scores | Evaluation prompts present in the training data | Check n-gram overlap between training and evaluation prompts |
+| Loss spikes or becomes NaN | Learning rate too high or warmup too short | Lower the rate or lengthen warmup; check for empty batches with no supervised token |
+
+## What can instruction fine-tuning teach, and what can it not? {#sec-conclusion}
+
+We followed one request, and its one-token cousin "Return the integer two", from a dataset row to an evaluation. The demonstration fixed the desired response, including its format. The chat template turned the conversation into tokens with visible roles and an explicit end marker. Labels chose the answer tokens as the only targets, the causal shift matched each target to the logits that predict it, and the token-normalized loss weighted every answer token equally across the effective batch. LoRA confined the update to 18.5 million parameters, which brings the model state from about 25 GB to about 3.4 GB. The evaluation then asked two separate questions, is the answer right and does it obey the request, under a generation protocol that stops where training taught it to.
+
+**Strengths.** SFT is ordinary supervised learning: one stable objective, no separate model to score answers, no sampling during training, and a loss whose every term can be inspected by decoding a label. It is effective at teaching format and behavior from relatively few good examples [@zhou2023lima]. With LoRA, it is cheap: the adapter is 74 MB and its model state fits in about 3.4 GB, so by the estimate of [Section 4](#sec-lora) it should train on a single 24 GB GPU; it can be swapped per task over one base model, and it merges back with no inference cost.
+
+**Limitations.** SFT is *imitation*: the model learns to reproduce its demonstrations, errors and style included, and has no signal about which of two plausible answers is better, or why an answer is wrong. It trains on gold prefixes and generates from its own, so an early mistake at generation time leads into states never seen in training, the problem known as **exposure bias** [@ranzato2016sequence]. It teaches format more readily than knowledge: demonstrations that introduce new facts are learned more slowly than those consistent with what the model already knows, and once learned they increase its tendency to hallucinate [@gekhman2024newknowledge]. And LoRA's low rank limits how far the model can move; on harder targets such as code and mathematics, full fine-tuning learns more, while LoRA forgets less of the base model's abilities [@biderman2024lora].
+
+### Cheat sheet
+
+| Step | What to get right | Where |
+|:--|:--|:--|
+| Data | Correct, constraint-respecting targets; whole conversations; split before training | [Section 1](#sec-data) |
+| Template | `apply_chat_template`; explicit system message; `add_generation_prompt` only for generation | [Section 2](#sec-template) |
+| Labels | Token IDs on each assistant answer and its `<|im_end|>`, `-100` elsewhere | [Section 3](#sec-loss) |
+| Loss | $\mathcal L=-\frac1N\sum m_{b,t}\log p_\theta(s_{b,t}\mid s_{b,<t})$, logits $t-1$ against label $t$ | @eq-sft |
+| Adapters | $h=W_0x+\frac{\alpha}{r}BAx$, $B=0$ at start; $r(d_{\mathrm{in}}+d_{\mathrm{out}})$ parameters per matrix | @eq-lora |
+| Accumulation | Divide by the supervised-token count of the whole effective batch | [Section 5](#sec-train) |
+| Generation | Greedy, fixed token limit, stop on 151645 and 151643 | [Section 6](#sec-eval) |
+| Evaluation | Strict prompt-level IFEval; paired variants scored for content and format separately | [Section 6](#sec-eval) |
+
+The limitations of imitation point to the next step of post-training. Instead of showing the model one good answer, we can let it produce answers, score them, and push it toward the better ones. That is reinforcement learning, and its core algorithm for language models is the subject of [part 2 of this series, *From Policy Gradients to PPO*](../from-policy-gradients-to-ppo/).
 
 ## References {.unnumbered}
 
@@ -264,4 +623,6 @@ Changelog
 - [2026-12-01]{.date} The table of contents now stays beside the article while reading, as a minimal rail with one line per section.
 - [2026-12-06]{.date} Table of contents entries wrap onto two lines instead of being cut off, and phones get a Contents list under the title. The article ends with links to the other articles and the RSS feed. The byline shows the author's name as on the rest of the site, with a portrait, and a short author card comes before those links.
 - [2026-12-07]{.date} Figures sit on a white card with a thin border, and each caption opens with a "Figure N" label. A thin line at the top of the window shows how far you are through the article. The tags under the title open the Topics page.
+- [2026-12-07]{.date} The article is now complete. New: Section 5 on the training step and Section 7 on diagnosing failures; parameter and memory counts for LoRA; multi-turn labels, padding and dataset filtering; a conclusion with strengths, limitations and a cheat sheet. Four new diagrams, including an original LoRA figure that replaces a borrowed one. The new code was checked on the real tokenizer and a tiny model; the full training run has still not been run. The closing pointer now leads to part 2, *From Policy Gradients to PPO*.
+- [2026-12-07]{.date} New pilot results: 100 training steps on a 6 GB laptop GPU, with the loss curve and memory measurements. The pilot found that the proposed setup cannot teach the base model to stop, because the frozen end-marker embedding is shared with 2,233 other rows; the article now says so and points to the fix. A second cause of the prefix assertion failing (answers that start with a newline) is described.
 :::

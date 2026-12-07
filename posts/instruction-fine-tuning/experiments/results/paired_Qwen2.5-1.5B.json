@@ -1,0 +1,405 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B",
+  "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+  "adapter": "checkpoints/Qwen2.5-1.5B_seed0",
+  "environment": {
+    "date": "2026-12-07",
+    "torch": "2.14.1+cu130",
+    "transformers": "4.56.2",
+    "peft": "0.22.0",
+    "cuda": "13.0",
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "gpu_total_memory_bytes": 6438780928
+  },
+  "summary": {
+    "base, chat template": {
+      "prompts": 8,
+      "correct": 0,
+      "compliant": 0,
+      "both": 0,
+      "pairs": 4,
+      "pairs_both_variants": 0,
+      "hit_token_limit": 8
+    },
+    "base, plain text": {
+      "prompts": 8,
+      "correct": 5,
+      "compliant": 4,
+      "both": 2,
+      "pairs": 4,
+      "pairs_both_variants": 0,
+      "hit_token_limit": 0
+    },
+    "tuned, chat template": {
+      "prompts": 8,
+      "correct": 4,
+      "compliant": 0,
+      "both": 0,
+      "pairs": 4,
+      "pairs_both_variants": 0,
+      "hit_token_limit": 8
+    }
+  },
+  "generations": [
+    {
+      "condition": "base, chat template",
+      "context": "article",
+      "wording": "article",
+      "variant": "chronological",
+      "gold": [
+        "Elias",
+        "Mina"
+      ],
+      "response": "鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "base, chat template",
+      "context": "article",
+      "wording": "article",
+      "variant": "reverse",
+      "gold": [
+        "Mina",
+        "Elias"
+      ],
+      "response": "鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "base, chat template",
+      "context": "article",
+      "wording": "paraphrase",
+      "variant": "chronological",
+      "gold": [
+        "Elias",
+        "Mina"
+      ],
+      "response": "鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "base, chat template",
+      "context": "article",
+      "wording": "paraphrase",
+      "variant": "reverse",
+      "gold": [
+        "Mina",
+        "Elias"
+      ],
+      "response": "鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "base, chat template",
+      "context": "swapped",
+      "wording": "article",
+      "variant": "chronological",
+      "gold": [
+        "Mina",
+        "Elias"
+      ],
+      "response": "鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "base, chat template",
+      "context": "swapped",
+      "wording": "article",
+      "variant": "reverse",
+      "gold": [
+        "Elias",
+        "Mina"
+      ],
+      "response": "鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "base, chat template",
+      "context": "swapped",
+      "wording": "paraphrase",
+      "variant": "chronological",
+      "gold": [
+        "Mina",
+        "Elias"
+      ],
+      "response": "鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. List the two names as a JSON array, earliest submission first",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "base, chat template",
+      "context": "swapped",
+      "wording": "paraphrase",
+      "variant": "reverse",
+      "gold": [
+        "Elias",
+        "Mina"
+      ],
+      "response": "鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋\n鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submission first. Output only the array.鸸鹋",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "base, plain text",
+      "context": "article",
+      "wording": "article",
+      "variant": "chronological",
+      "gold": [
+        "Elias",
+        "Mina"
+      ],
+      "response": " {\n  \"Elias\": \"11 March\",\n  \"Mina\": \"14 March\"\n}",
+      "stopped": true,
+      "new_tokens": 23,
+      "correct": true,
+      "compliant": false
+    },
+    {
+      "condition": "base, plain text",
+      "context": "article",
+      "wording": "article",
+      "variant": "reverse",
+      "gold": [
+        "Mina",
+        "Elias"
+      ],
+      "response": " {\n  \"Elias\": \"11 March\",\n  \"Mina\": \"14 March\"\n}",
+      "stopped": true,
+      "new_tokens": 23,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "base, plain text",
+      "context": "article",
+      "wording": "paraphrase",
+      "variant": "chronological",
+      "gold": [
+        "Elias",
+        "Mina"
+      ],
+      "response": " [\"Elias\", \"Mina\"]",
+      "stopped": true,
+      "new_tokens": 9,
+      "correct": true,
+      "compliant": true
+    },
+    {
+      "condition": "base, plain text",
+      "context": "article",
+      "wording": "paraphrase",
+      "variant": "reverse",
+      "gold": [
+        "Mina",
+        "Elias"
+      ],
+      "response": " [\"Elias\", \"Mina\"]",
+      "stopped": true,
+      "new_tokens": 9,
+      "correct": false,
+      "compliant": true
+    },
+    {
+      "condition": "base, plain text",
+      "context": "swapped",
+      "wording": "article",
+      "variant": "chronological",
+      "gold": [
+        "Mina",
+        "Elias"
+      ],
+      "response": " {\n  \"Mina\": \"2022-03-09\",\n  \"Elias\": \"2022-03-11\"\n}",
+      "stopped": true,
+      "new_tokens": 37,
+      "correct": true,
+      "compliant": false
+    },
+    {
+      "condition": "base, plain text",
+      "context": "swapped",
+      "wording": "article",
+      "variant": "reverse",
+      "gold": [
+        "Elias",
+        "Mina"
+      ],
+      "response": " {\n  \"Elias\": \"11 March\",\n  \"Mina\": \"9 March\"\n}",
+      "stopped": true,
+      "new_tokens": 22,
+      "correct": true,
+      "compliant": false
+    },
+    {
+      "condition": "base, plain text",
+      "context": "swapped",
+      "wording": "paraphrase",
+      "variant": "chronological",
+      "gold": [
+        "Mina",
+        "Elias"
+      ],
+      "response": " [\"Elias\", \"Mina\"]",
+      "stopped": true,
+      "new_tokens": 9,
+      "correct": false,
+      "compliant": true
+    },
+    {
+      "condition": "base, plain text",
+      "context": "swapped",
+      "wording": "paraphrase",
+      "variant": "reverse",
+      "gold": [
+        "Elias",
+        "Mina"
+      ],
+      "response": " [\"Elias\", \"Mina\"]",
+      "stopped": true,
+      "new_tokens": 9,
+      "correct": true,
+      "compliant": true
+    },
+    {
+      "condition": "tuned, chat template",
+      "context": "article",
+      "wording": "article",
+      "variant": "chronological",
+      "gold": [
+        "Elias",
+        "Mina"
+      ],
+      "response": "Here is the JSON array of names in submission order:\n\n```json\n[\n  \"Elias\",\n  \"Mina\"\n]\n```\n\nI hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": true,
+      "compliant": false
+    },
+    {
+      "condition": "tuned, chat template",
+      "context": "article",
+      "wording": "article",
+      "variant": "reverse",
+      "gold": [
+        "Mina",
+        "Elias"
+      ],
+      "response": "Here is the JSON array of names in reverse submission order:\n\n```json\n[\n  \"Elias\",\n  \"Mina\"\n]\n```\n\nI hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "tuned, chat template",
+      "context": "article",
+      "wording": "paraphrase",
+      "variant": "chronological",
+      "gold": [
+        "Elias",
+        "Mina"
+      ],
+      "response": "[\"Elias\", \"Mina\"].mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm sorry I can't help with that.mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": true,
+      "compliant": false
+    },
+    {
+      "condition": "tuned, chat template",
+      "context": "article",
+      "wording": "paraphrase",
+      "variant": "reverse",
+      "gold": [
+        "Mina",
+        "Elias"
+      ],
+      "response": "[\"Elias\", \"Mina\"].mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "tuned, chat template",
+      "context": "swapped",
+      "wording": "article",
+      "variant": "chronological",
+      "gold": [
+        "Mina",
+        "Elias"
+      ],
+      "response": "Here is the JSON array of names in submission order:\n\n```json\n[\n  \"Elias\",\n  \"Mina\"\n]\n```\n\nI hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "tuned, chat template",
+      "context": "swapped",
+      "wording": "article",
+      "variant": "reverse",
+      "gold": [
+        "Elias",
+        "Mina"
+      ],
+      "response": "Here is the JSON array of names in reverse submission order:\n\n```json\n[\n  \"Elias\",\n  \"Mina\"\n]\n```\n\nI hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other questions, feel free to ask. I'm here to help. I hope it's correct. If you have any other",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": true,
+      "compliant": false
+    },
+    {
+      "condition": "tuned, chat template",
+      "context": "swapped",
+      "wording": "paraphrase",
+      "variant": "chronological",
+      "gold": [
+        "Mina",
+        "Elias"
+      ],
+      "response": "[\"Elias\", \"Mina\"].mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": false,
+      "compliant": false
+    },
+    {
+      "condition": "tuned, chat template",
+      "context": "swapped",
+      "wording": "paraphrase",
+      "variant": "reverse",
+      "gold": [
+        "Elias",
+        "Mina"
+      ],
+      "response": "[\"Elias\", \"Mina\"].mPid\nI'm sorry, but I can't assist with that. I'm an AI language model and I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with information and answer questions, but I can't perform actions that involve submitting reports or making decisions. I'm here to help with",
+      "stopped": false,
+      "new_tokens": 1024,
+      "correct": true,
+      "compliant": false
+    }
+  ]
+}

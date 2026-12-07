@@ -1,0 +1,7 @@
+chat template: 'M' 0.031, '鸸' 0.028, 'E' 0.022, 'The' 0.012, 'I' 0.011
+plain text (request, then 'Answer:'): ' {\n' 0.195, ' [\n' 0.192, ' {"' 0.068, ' ["' 0.068, ' [' 0.048
+embedding norm: <|im_start|> 0.414, <|im_end|> 0.414, <|endoftext|> 1.151, median of ordinary tokens 1.032
+cosine(<|im_start|>, <|im_end|>) = 1.000000
+norms of the unused rows 151665-151935: min 0.414, max 0.414
+rows pointing the same way as <|im_end|> (cosine > 0.9999): 2234; ordinary vocabulary 1942, special tokens 151643-151664 21 of 22, unused rows 271 of 271; norms 0.4142-0.4143
+first ordinary tokens among them: ['À', 'Á', 'õ', 'ö', '÷', 'ø', 'ù', 'ú']

@@ -1,0 +1,53 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B",
+  "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+  "setup": "LoRA r=16 on 7 projections, BF16 base, gradient checkpointing, microbatch 1",
+  "gpu_total_memory_bytes": 6438780928,
+  "model_state_allocated_bytes": 3162205696,
+  "environment": {
+    "date": "2026-12-07",
+    "torch": "2.14.1+cu130",
+    "transformers": "4.56.2",
+    "peft": "0.22.0",
+    "cuda": "13.0",
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "gpu_total_memory_bytes": 6438780928
+  },
+  "rows": [
+    {
+      "length": 256,
+      "peak_allocated_bytes": 3816527360,
+      "peak_reserved_bytes": 4265607168,
+      "seconds_per_pass": 1.000711999993655,
+      "fits_dedicated_memory": true
+    },
+    {
+      "length": 512,
+      "peak_allocated_bytes": 4314228736,
+      "peak_reserved_bytes": 4829741056,
+      "seconds_per_pass": 0.9710264000023017,
+      "fits_dedicated_memory": true
+    },
+    {
+      "length": 1024,
+      "peak_allocated_bytes": 5287849984,
+      "peak_reserved_bytes": 6085935104,
+      "seconds_per_pass": 1.2809337000071537,
+      "fits_dedicated_memory": true
+    },
+    {
+      "length": 1536,
+      "peak_allocated_bytes": 6270110208,
+      "peak_reserved_bytes": 7337934848,
+      "seconds_per_pass": 2.063664899993455,
+      "fits_dedicated_memory": false
+    },
+    {
+      "length": 2048,
+      "peak_allocated_bytes": 7248986112,
+      "peak_reserved_bytes": 8535408640,
+      "seconds_per_pass": 3.3479867999994894,
+      "fits_dedicated_memory": false
+    }
+  ]
+}
