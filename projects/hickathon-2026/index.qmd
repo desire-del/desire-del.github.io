@@ -46,12 +46,13 @@ The Hi!ckathon is a student data-science competition run by [Hi! PARIS](https://
 9. [What I learned](#sec-lessons).
 :::
 
-**What this page is.** A write-up of a team project. The numbers come from the experiment logs and reports in [our public repository](https://github.com/desire-del/hparis), which are linked where they are used; I re-ran none of the training for this page. The competition data belongs to the organizers and is not published here: there is no speech excerpt and no name of a member of parliament on this page, and the short speeches used as examples are made up. Leaderboard results are not discussed.
+**What this page is.** A write-up of a team project. The numbers come from the team's experiment notes, which are not published, and from the code and reports in [our public repository](https://github.com/desire-del/hparis), which are linked where they are used; I re-ran none of the training for this page. The competition data belongs to the organizers and is not published here: there is no speech excerpt and no name of a member of parliament on this page, and the short speeches used as examples are made up. Leaderboard results are not discussed.
 
 <details>
 <summary>Changelog</summary>
 
 - **2026-12-07.** First version: the challenge, the weekend, and method v7 in detail.
+- **2026-12-07.** Redrew the architecture diagram in a flat, paper style; removed links to the team's unpublished notes.
 
 </details>
 
@@ -140,9 +141,9 @@ The rules asked for four deliverables by Sunday 18:00: the code (published under
 ## Method v7 at a glance {#sec-glance}
 
 ::: {#fig-architecture .excalidraw .column-page-right}
-![](figures/fig-v7-architecture.svg){fig-alt="Three columns. Left, train an English teacher: competition speeches and EmoBank sentences give PPMI+SVD word vectors and SIF sentence vectors; with human ratings (EmoBank, SemEval-2018 V-reg, Cochrane et al. 2022, Gennaro and Ash 2022) they train one teacher per axis, 0.85 times a Ridge plus 0.15 times an MLP. Middle, score every speech: English speeches sentence by sentence with the teacher, French speeches through bridge v2 on 173 shared columns; both give the v7 mimic. The earlier v5 ensemble sits below. Right, preset s14: arousal is the mimic alone, mean 0.513, sd 0.067; valence blends v5 and the mimic within each language, 1 to 1 in English and 2 to 1 in French, mean 0.50, sd 0.09; both clipped to 0 to 1, with constants computed once on unlabeled predictions."}
+![](figures/fig-v7-architecture.svg){fig-alt="Three panels. (a) English teacher: speeches and EmoBank sentences feed PPMI plus SVD word vectors, then SIF sentence vectors v_s; general ratings (EmoBank V and A, SemEval V) and political ratings weighted by lambda (Cochrane V and A, Gennaro-Ash A) train the teacher f, the sum of a Ridge with weight 0.85 and an MLP with weight 0.15, on TF-IDF, punctuation and v_s. (b) Score every speech: an English speech is split into sentences of n_j words, each scored by f, then averaged with weights n_j; a French speech goes through 173 shared columns, two of them shown grey as dropped, into the bridge g, LightGBM plus MLP, which imitates f; both give the v7 mimic on one scale. (c) Blend and calibrate, s14: for valence, per language, v5 and the mimic are z-scored, summed with weights 1 to 1 in English and 2 to 1 in French, divided by sigma_s, then mapped to m plus d times s with (0.50, 0.09) and clipped to 0 to 1; for arousal, globally, the mimic is z-scored and mapped with (0.513, 0.067). z is p minus mu over sigma, with mu, sigma and sigma_s computed once on unlabeled predictions and stored."}
 
-Method v7 in three stages. The teacher learns emotion from human ratings, in English only (left). Each speech is scored with it, directly in English and through a bridge in French (middle). The final preset, s14, combines that score with the earlier v5 ensemble for valence, uses it alone for arousal, and maps both to a fixed scale (right).
+Method v7 in three stages. The teacher learns emotion from human ratings, in English only (a). Each speech is scored with it, directly in English and through a bridge in French (b). The final preset, s14, combines that score with the earlier v5 ensemble for valence, uses it alone for arousal, and maps both to a fixed scale (c).
 :::
 
 @fig-architecture is the whole method. One idea runs through it: **learn emotion where humans have rated it, then carry it, step by step, to where they have not.** Each stage has its own check:
@@ -201,7 +202,7 @@ where $p(w)$ is the word's frequency, $a$ a small constant, and $u$ the first pr
 
 ### Five candidate heads
 
-On top of these representations, five regression heads were compared, with hyperparameters tuned on EmoBank dev (Spearman correlation) and then measured on EmoBank test and on ParlaSent, a parliamentary corpus none of them saw ([`docs/V7_TEXT_MODEL.md`](https://github.com/desire-del/hparis/blob/main/docs/V7_TEXT_MODEL.md)):
+On top of these representations, five regression heads were compared, with hyperparameters tuned on EmoBank dev (Spearman correlation) and then measured on EmoBank test and on ParlaSent, a parliamentary corpus none of them saw:
 
 | Head | EmoBank test V (Pearson) | EmoBank test A (Pearson) | ParlaSent, 6 levels (Spearman) |
 |---|---|---|---|
@@ -219,7 +220,7 @@ The head kept is (e), called `DualAxisNeuralModel` in the code: a Ridge regressi
 
 The default TF-IDF tokenizer lowercases text and drops punctuation. On a short interjection, punctuation and capitals *are* the arousal. The `--punctuation` option changes the word tokenizer to keep `!`, `?`, `...` and `!!` as tokens and to add a token `__ALLCAPS__` after any word of two or more letters written in capitals. It also adds five standardized features: the counts of `!`, `?` and ellipses, the share of words in capitals, and whether punctuation is repeated (`[!?]{2,}`).
 
-Measured on the TF-IDF teacher trained on EmoBank only, an older model than the table's, the option raised EmoBank test arousal from 0.316 to 0.336 Spearman and from 0.360 to 0.451 Pearson, with no loss on valence or on ParlaSent ([`docs/V7_PUNCT.md`](https://github.com/desire-del/hparis/blob/main/docs/V7_PUNCT.md)). That Pearson of 0.451 is higher than the base teacher's 0.380, but on Spearman, the measure the heads were tuned on, the two are level for arousal (0.336 and 0.328). The final teacher uses it.
+Measured on the TF-IDF teacher trained on EmoBank only, an older model than the table's, the option raised EmoBank test arousal from 0.316 to 0.336 Spearman and from 0.360 to 0.451 Pearson, with no loss on valence or on ParlaSent. That Pearson of 0.451 is higher than the base teacher's 0.380, but on Spearman, the measure the heads were tuned on, the two are level for arousal (0.336 and 0.328). The final teacher uses it.
 
 ### Adapting the teacher to political speech
 
@@ -237,7 +238,7 @@ $$ {#eq-bt}
 
 where $s_i > 0$ is the latent strength of sentence $i$, $W_i$ its number of wins and $n_{ij}$ the number of comparisons between $i$ and $j$. The update on the right is Hunter's minorization–maximization iteration [@hunter2004mm], which increases the likelihood at every step. Each sentence also receives one virtual win and one virtual loss against a reference of strength 1, a light prior that keeps sentences with only wins from drifting to infinity. Judgments from workers who failed an attention check, and empty answers, were removed first. The resulting score is standardized to the mean and spread of EmoBank arousal. It is an *emotionality* score, a proxy for arousal rather than a direct rating of it.
 
-**Validation first.** Before any retraining, both teachers were scored on these corpora ([`docs/V7_POLITICAL_LABELS.md`](https://github.com/desire-del/hparis/blob/main/docs/V7_POLITICAL_LABELS.md)). The neural teacher beat the TF-IDF one everywhere: Cochrane valence 0.616 vs 0.509 Pearson, Cochrane activation 0.285 vs 0.188, Gennaro–Ash **pairwise accuracy** (the share of human judgments in which the teacher scores the winning sentence higher) 0.822 vs 0.788. Valence transfers well to parliamentary speech; activation read from transcripts stays weak, which Cochrane et al. report too.
+**Validation first.** Before any retraining, both teachers were scored on these corpora. The neural teacher beat the TF-IDF one everywhere: Cochrane valence 0.616 vs 0.509 Pearson, Cochrane activation 0.285 vs 0.188, Gennaro–Ash **pairwise accuracy** (the share of human judgments in which the teacher scores the winning sentence higher) 0.822 vs 0.788. Valence transfers well to parliamentary speech; activation read from transcripts stays weak, which Cochrane et al. report too.
 
 **Adaptation.** Only the Ridge member of the teacher (weight 0.85) is refitted, on EmoBank plus the political sentences with a **sample weight** $\lambda$; the MLP member is kept as it is. With $\lambda = 0$ the base teacher is reproduced exactly. The weights were chosen by a constrained search:
 
@@ -319,7 +320,7 @@ Eleven translation-based columns also exceeded 0.70 (between 0.705 and 0.730) an
 | 173 filtered columns, LightGBM only | 0.909 | 0.821 |
 | 173 filtered columns, LightGBM + MLP | **0.916** | **0.839** |
 
-Grouping by sitting matters: speeches of the same day share topics and speakers, and random folds would overstate fidelity. These numbers were measured with the base neural teacher. The submitted bridge was retrained in the same way on the scores of the final teacher (political adaptation and punctuation), whose fidelity is not reported ([`docs/V7_BRIDGE2.md`](https://github.com/desire-del/hparis/blob/main/docs/V7_BRIDGE2.md), [`docs/RUN_V7.md`](https://github.com/desire-del/hparis/blob/main/docs/RUN_V7.md)).
+Grouping by sitting matters: speeches of the same day share topics and speakers, and random folds would overstate fidelity. These numbers were measured with the base neural teacher. The submitted bridge was retrained in the same way on the scores of the final teacher (political adaptation and punctuation), whose fidelity is not reported.
 
 **Fidelity is not accuracy.** It says how well the bridge copies the teacher on English. It says nothing direct about French: the assumption that the columns relate to emotion the same way in both languages is plausible, partly tested by the filter, and not proven.
 
@@ -347,7 +348,7 @@ The final model is a **preset**, a fixed recipe for combining saved models. The 
 
 #### What v5 is {#sec-v5}
 
-v5 is an `EnsembleScorer` from the second day. Each of its components reads the text of the speech in its own language: the EmoBank TF-IDF text model applied by chunks, the Warriner word norms in English and the FAN norms in French, VADER for valence, the French NRC lexicon, and a sentence-level reproduction of the NRC lexicon scores. Each component's output is standardized, the standardized scores are averaged, and the average is mapped back to $[0, 1]$. Its strength is the one the mimic lacks in French: it reads the French words themselves. Its weakness is the one the mimic fixes: it is mostly lexical. The v5 model file is not in the repository; this description comes from the code and the live-run guide.
+v5 is an `EnsembleScorer` from the second day. Each of its components reads the text of the speech in its own language: the EmoBank TF-IDF text model applied by chunks, the Warriner word norms in English and the FAN norms in French, VADER for valence, the French NRC lexicon, and a sentence-level reproduction of the NRC lexicon scores. Each component's output is standardized, the standardized scores are averaged, and the average is mapped back to $[0, 1]$. Its strength is the one the mimic lacks in French: it reads the French words themselves. Its weakness is the one the mimic fixes: it is mostly lexical. The v5 model file is not in the repository; this description comes from the code.
 
 #### How s14 combines the two
 
@@ -384,7 +385,7 @@ The submitted model is one self-contained file, `models/v7_final_s14.joblib`, th
 PYTHONPATH=src python -m hparis.live_predict --model models/v7_final_s14.joblib --nrows 10000
 ```
 
-On CPU, scoring 10,000 speeches in chunks of 2,000 took **13.6 seconds** with a memory peak of **461 MB**. On 29 November the team checked the live run against the offline recipe, row by row: Pearson correlation 1.0000000 and a maximum absolute difference of $2 \times 10^{-16}$ on the 10,000 default rows, and below $10^{-7}$ on a stratified panel of 20,000 rows ([`docs/V7_FINAL.md`](https://github.com/desire-del/hparis/blob/main/docs/V7_FINAL.md)).
+On CPU, scoring 10,000 speeches in chunks of 2,000 took **13.6 seconds** with a memory peak of **461 MB**. On 29 November the team checked the live run against the offline recipe, row by row: Pearson correlation 1.0000000 and a maximum absolute difference of $2 \times 10^{-16}$ on the 10,000 default rows, and below $10^{-7}$ on a stratified panel of 20,000 rows.
 
 ## What we measured, and what we could not {#sec-evidence}
 
@@ -422,7 +423,7 @@ The main finding: emotion follows the *kind* of speech (an exchange, a tribute, 
 
 **Validate the transfer, not only the model.** A one-column-at-a-time adversarial test flagged six columns that mostly identify the language. Without the filter, the bridge could have learned something true of English and applied it to French.
 
-**Small rules save a weekend.** Pull requests only, text-grouped folds from the first evening, documentation of every experiment in `docs/`: none of it is clever, and all of it let three of us commit to the same model for two days without breaking it.
+**Small rules save a weekend.** Pull requests only, text-grouped folds from the first evening, a written note for every experiment: none of it is clever, and all of it let three of us commit to the same model for two days without breaking it.
 
 Put together, v7 is a short chain: a teacher learned from human ratings, a bridge checked column by column, and a scale fixed once and stored. All of it is in [the repository](https://github.com/desire-del/hparis), with the `hparis.live_predict` command that scores new rows with the submitted file. Task 2 deserves its own write-up, and I plan to give it one.
 
