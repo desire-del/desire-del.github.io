@@ -1,0 +1,5 @@
+{'length': 256, 'peak_allocated_bytes': 3816527360, 'peak_reserved_bytes': 4265607168, 'seconds_per_pass': 1.000711999993655, 'fits_dedicated_memory': True}
+{'length': 512, 'peak_allocated_bytes': 4314228736, 'peak_reserved_bytes': 4829741056, 'seconds_per_pass': 0.9710264000023017, 'fits_dedicated_memory': True}
+{'length': 1024, 'peak_allocated_bytes': 5287849984, 'peak_reserved_bytes': 6085935104, 'seconds_per_pass': 1.2809337000071537, 'fits_dedicated_memory': True}
+{'length': 1536, 'peak_allocated_bytes': 6270110208, 'peak_reserved_bytes': 7337934848, 'seconds_per_pass': 2.063664899993455, 'fits_dedicated_memory': False}
+{'length': 2048, 'peak_allocated_bytes': 7248986112, 'peak_reserved_bytes': 8535408640, 'seconds_per_pass': 3.3479867999994894, 'fits_dedicated_memory': False}

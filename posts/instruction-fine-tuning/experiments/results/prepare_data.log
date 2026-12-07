@@ -1,0 +1,11 @@
+{'sampled': 1000, 'system_message_added': 968, 'dropped_by_keep': 32}
+{'sampled': 5000, 'system_message_added': 2754, 'dropped_by_keep': 2229, 'dropped_identity': 3, 'dropped_prefix_unstable': 1}
+{'sampled': 6000, 'system_message_added': 3731, 'dropped_by_keep': 2252, 'dropped_identity': 3, 'dropped_prefix_unstable': 1}
+{'sampled': 7000, 'system_message_added': 4483, 'dropped_by_keep': 2500, 'dropped_identity': 3, 'dropped_prefix_unstable': 1}
+{'sampled': 8000, 'system_message_added': 5438, 'dropped_by_keep': 2545, 'dropped_identity': 3, 'dropped_prefix_unstable': 1}
+{'sampled': 9000, 'system_message_added': 6380, 'dropped_by_keep': 2603, 'dropped_identity': 3, 'dropped_prefix_unstable': 1}
+{'sampled': 10000, 'system_message_added': 7376, 'dropped_by_keep': 2607, 'dropped_identity': 3, 'dropped_prefix_unstable': 1}
+{'sampled': 11000, 'system_message_added': 8270, 'dropped_by_keep': 2713, 'dropped_identity': 3, 'dropped_prefix_unstable': 3}
+{'sampled': 12000, 'system_message_added': 9180, 'dropped_by_keep': 2803, 'dropped_identity': 3, 'dropped_prefix_unstable': 15}
+{'sampled': 12000, 'system_message_added': 9180, 'dropped_by_keep': 2803, 'dropped_identity': 3, 'dropped_prefix_unstable': 15, 'kept': 9179}
+train 1239059 tokens; val 71353 tokens

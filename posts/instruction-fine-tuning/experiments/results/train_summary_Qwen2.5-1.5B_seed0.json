@@ -1,0 +1,49 @@
+{
+  "run": "Qwen2.5-1.5B_seed0",
+  "model": "Qwen/Qwen2.5-1.5B",
+  "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+  "seed": 0,
+  "trainable_params": 18464768,
+  "all_params": 1562179072,
+  "train_conversations": 3200,
+  "val_conversations": 200,
+  "effective_batch": 32,
+  "optimizer_steps": 100,
+  "lr": 0.0001,
+  "warmup_steps": 3,
+  "environment": {
+    "date": "2026-12-07",
+    "torch": "2.14.1+cu130",
+    "transformers": "4.56.2",
+    "peft": "0.22.0",
+    "cuda": "13.0",
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "gpu_total_memory_bytes": 6438780928
+  },
+  "gradients_before_training": {
+    "lora_A_nonzero": 0,
+    "lora_A_total": 196,
+    "lora_B_nonzero": 196,
+    "lora_B_total": 196,
+    "frozen_with_grad": 0
+  },
+  "val_loss_before": 1.1003336925159801,
+  "gradients_after_training": {
+    "lora_A_nonzero": 196,
+    "lora_A_total": 196,
+    "lora_B_nonzero": 196,
+    "lora_B_total": 196,
+    "frozen_with_grad": 0
+  },
+  "val_loss_after": 0.997316527587098,
+  "train_loss_first_step": 0.8758619739674032,
+  "train_loss_last_step": 0.9176512220874429,
+  "peak_allocated_bytes": 5363091456,
+  "peak_reserved_bytes": 13264486400,
+  "tokens": 1239059,
+  "supervised_tokens": 801506,
+  "step_seconds_total": 5191.974512000015,
+  "wall_seconds_including_validation": 5560.319349700003,
+  "tokens_per_second": 238.64889882186625,
+  "supervised_tokens_per_second": 154.37402440006386
+}

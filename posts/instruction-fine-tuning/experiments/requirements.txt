@@ -1,0 +1,17 @@
+# Exact versions of the executed environment (Python 3.12.11, Windows 11, CUDA 13.0 wheels).
+# torch comes from the PyTorch index:  --index-url https://download.pytorch.org/whl/cu130
+torch==2.14.1
+transformers==4.56.2
+peft==0.22.0
+datasets==4.0.0
+huggingface-hub==0.36.2
+tokenizers==0.22.2
+safetensors==0.8.0
+accelerate==1.16.0
+matplotlib==3.11.2
+numpy==2.5.5
+# official IFEval evaluator
+absl-py==2.5.1
+langdetect==1.0.9
+nltk==3.10.4
+immutabledict==4.3.1

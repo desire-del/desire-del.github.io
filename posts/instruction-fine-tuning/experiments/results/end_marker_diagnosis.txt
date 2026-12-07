@@ -1,0 +1,6 @@
+rows of the (tied) embedding matrix pointing the same way as <|im_end|>: 2234 of 151936
+output row of <|im_end|> is the input row (tied): True
+base : 33 end markers; median p(<|im_end|>) 3.13e-07, max 1.13e-05; median rank 28814; loss on other answer tokens 1.344
+   most frequent argmax where <|im_end|> should be: [('<|endoftext|>', 13), ('.IsAny', 4), ('è¯Ŀè¯ŃæĿĥ', 2), ('Ġà®', 2), ('ĠDetaylÄ±', 1), ('ÓĲ', 1)]
+tuned: 33 end markers; median p(<|im_end|>) 1.70e-04, max 2.77e-04; median rank 1642; loss on other answer tokens 1.272
+   most frequent argmax where <|im_end|> should be: [('ĠI', 10), ('ĠThe', 2), ('Ġ', 2), ('ĠIf', 2), ('Ġà®', 2), ('.', 2)]

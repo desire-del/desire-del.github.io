@@ -1,0 +1,53 @@
+base, chat template article article chronological False False '鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n'
+base, chat template article article reverse False False '鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n'
+base, chat template article paraphrase chronological False False '鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submi'
+base, chat template article paraphrase reverse False False '鸸鹋 submitted her report on 14 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submiss'
+base, chat template swapped article chronological False False '鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n'
+base, chat template swapped article reverse False False '鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n鸸鹋\n'
+base, chat template swapped paraphrase chronological False False '鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, earliest submi'
+base, chat template swapped paraphrase reverse False False '鸸鹋 submitted her report on 10 March. Elias submitted his on 11 March. List the two names as a JSON array, latest submiss'
+base, plain text article article chronological True False ' {\n  "Elias": "11 March",\n  "Mina": "14 March"\n}'
+base, plain text article article reverse False False ' {\n  "Elias": "11 March",\n  "Mina": "14 March"\n}'
+base, plain text article paraphrase chronological True True ' ["Elias", "Mina"]'
+base, plain text article paraphrase reverse False True ' ["Elias", "Mina"]'
+base, plain text swapped article chronological True False ' {\n  "Mina": "2022-03-09",\n  "Elias": "2022-03-11"\n}'
+base, plain text swapped article reverse True False ' {\n  "Elias": "11 March",\n  "Mina": "9 March"\n}'
+base, plain text swapped paraphrase chronological False True ' ["Elias", "Mina"]'
+base, plain text swapped paraphrase reverse True True ' ["Elias", "Mina"]'
+tuned, chat template article article chronological True False 'Here is the JSON array of names in submission order:\n\n```json\n[\n  "Elias",\n  "Mina"\n]\n```\n\nI hope it\'s correct. If you h'
+tuned, chat template article article reverse False False 'Here is the JSON array of names in reverse submission order:\n\n```json\n[\n  "Elias",\n  "Mina"\n]\n```\n\nI hope it\'s correct. '
+tuned, chat template article paraphrase chronological True False '["Elias", "Mina"].mPid\nI\'m sorry, but I can\'t assist with that. I\'m an AI language model and I can\'t perform actions tha'
+tuned, chat template article paraphrase reverse False False '["Elias", "Mina"].mPid\nI\'m sorry, but I can\'t assist with that. I\'m an AI language model and I can\'t perform actions tha'
+tuned, chat template swapped article chronological False False 'Here is the JSON array of names in submission order:\n\n```json\n[\n  "Elias",\n  "Mina"\n]\n```\n\nI hope it\'s correct. If you h'
+tuned, chat template swapped article reverse True False 'Here is the JSON array of names in reverse submission order:\n\n```json\n[\n  "Elias",\n  "Mina"\n]\n```\n\nI hope it\'s correct. '
+tuned, chat template swapped paraphrase chronological False False '["Elias", "Mina"].mPid\nI\'m sorry, but I can\'t assist with that. I\'m an AI language model and I can\'t perform actions tha'
+tuned, chat template swapped paraphrase reverse True False '["Elias", "Mina"].mPid\nI\'m sorry, but I can\'t assist with that. I\'m an AI language model and I can\'t perform actions tha'
+{
+  "base, chat template": {
+    "prompts": 8,
+    "correct": 0,
+    "compliant": 0,
+    "both": 0,
+    "pairs": 4,
+    "pairs_both_variants": 0,
+    "hit_token_limit": 8
+  },
+  "base, plain text": {
+    "prompts": 8,
+    "correct": 5,
+    "compliant": 4,
+    "both": 2,
+    "pairs": 4,
+    "pairs_both_variants": 0,
+    "hit_token_limit": 0
+  },
+  "tuned, chat template": {
+    "prompts": 8,
+    "correct": 4,
+    "compliant": 0,
+    "both": 0,
+    "pairs": 4,
+    "pairs_both_variants": 0,
+    "hit_token_limit": 8
+  }
+}

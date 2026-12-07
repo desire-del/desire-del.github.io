@@ -1,0 +1,45 @@
+trainable params: 18,464,768 || all params: 1,562,179,072
+gradients before training: {'lora_A_nonzero': 0, 'lora_A_total': 196, 'lora_B_nonzero': 196, 'lora_B_total': 196, 'frozen_with_grad': 0}
+val loss before training: 1.1003
+step 0: loss 0.876 (480 tok/s, peak 4.42 GiB)
+step 10: loss 0.867 (283 tok/s, peak 4.97 GiB)
+step 19: loss 0.935 val 1.032 (308 tok/s, peak 4.97 GiB)
+step 20: loss 0.820 (211 tok/s, peak 4.98 GiB)
+step 30: loss 1.257 (206 tok/s, peak 4.99 GiB)
+step 39: loss 0.885 val 1.010 (226 tok/s, peak 4.99 GiB)
+step 40: loss 1.055 (217 tok/s, peak 4.99 GiB)
+step 50: loss 1.396 (211 tok/s, peak 4.99 GiB)
+step 59: loss 0.871 val 1.002 (246 tok/s, peak 4.99 GiB)
+step 60: loss 0.977 (279 tok/s, peak 4.99 GiB)
+step 70: loss 1.371 (269 tok/s, peak 4.99 GiB)
+step 79: loss 1.142 val 0.999 (253 tok/s, peak 4.99 GiB)
+step 80: loss 0.737 (271 tok/s, peak 4.99 GiB)
+step 90: loss 0.887 (236 tok/s, peak 4.99 GiB)
+step 99: loss 0.918 val 0.997 (259 tok/s, peak 4.99 GiB)
+gradients after training: {'lora_A_nonzero': 196, 'lora_A_total': 196, 'lora_B_nonzero': 196, 'lora_B_total': 196, 'frozen_with_grad': 0}
+{
+  "run": "Qwen2.5-1.5B_seed0",
+  "model": "Qwen/Qwen2.5-1.5B",
+  "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+  "seed": 0,
+  "trainable_params": 18464768,
+  "all_params": 1562179072,
+  "train_conversations": 3200,
+  "val_conversations": 200,
+  "effective_batch": 32,
+  "optimizer_steps": 100,
+  "lr": 0.0001,
+  "warmup_steps": 3,
+  "val_loss_before": 1.1003336925159801,
+  "val_loss_after": 0.997316527587098,
+  "train_loss_first_step": 0.8758619739674032,
+  "train_loss_last_step": 0.9176512220874429,
+  "peak_allocated_bytes": 5363091456,
+  "peak_reserved_bytes": 13264486400,
+  "tokens": 1239059,
+  "supervised_tokens": 801506,
+  "step_seconds_total": 5191.974512000015,
+  "wall_seconds_including_validation": 5560.319349700003,
+  "tokens_per_second": 238.64889882186625,
+  "supervised_tokens_per_second": 154.37402440006386
+}
