@@ -939,25 +939,25 @@ A small $\beta$ allows large moves; a large one stalls learning. The PPO paper a
 
 #### Why clipping the ratio alone is not enough
 
-Take one sample from the corridor batch: *right* in $s_3$, with advantage $\hat A=+14$, collected at $p=0.2$. Its ratio is $\rho=p'/0.2$. The unclipped term $\rho\hat A$ keeps rewarding larger $p'$ without limit. Clipping the ratio to $[1-\epsilon,1+\epsilon]=[0.8,1.2]$ stops that reward once $p'>0.24$, which is what we want.
+Take one sample from the corridor batch: *right* in $s_3$, with [advantage]{.sym-2} $\class{sym-2}{\hat A}=+14$, collected at $p=0.2$. Its [ratio]{.sym-1} is $\class{sym-1}{\rho}=p'/0.2$. The unclipped term $\class{sym-1}{\rho}\class{sym-2}{\hat A}$ keeps rewarding larger $p'$ without limit. Clipping the ratio to $[1-\class{sym-3}{\epsilon},1+\class{sym-3}{\epsilon}]=[0.8,1.2]$, the band set by the [clipping threshold]{.sym-3} $\class{sym-3}{\epsilon}=0.2$, stops that reward once $p'>0.24$, which is what we want.
 
-Now take *right* in $s_2$, with $\hat A=-6$. If $p'$ has drifted *up*, this sample's term $\rho\hat A$ becomes more negative and its gradient pushes $p'$ back down: a useful correction. Clipping the ratio alone would flatten that term above $\rho=1.2$ and delete the correction. We want to stop rewarding moves that look profitable, but keep penalizing moves that look harmful. Taking the smaller of the unclipped and clipped terms does exactly that:
+Now take *right* in $s_2$, with $\class{sym-2}{\hat A}=-6$. If $p'$ has drifted *up*, this sample's term $\class{sym-1}{\rho}\class{sym-2}{\hat A}$ becomes more negative and its gradient pushes $p'$ back down: a useful correction. Clipping the ratio alone would flatten that term above $\class{sym-1}{\rho}=1.2$ and delete the correction. We want to stop rewarding moves that look profitable, but keep penalizing moves that look harmful. Taking the smaller of the unclipped and clipped terms does exactly that:
 
 ::: {.pg-equation}
 $$
-\boxed{L^{\rm CLIP}(\theta)=\mathbb E_{\rm old}\Big[{\color{#426B9A}{\min}}\Big(\rho_t(\theta)\hat A_t,\ \operatorname{clip}\big(\rho_t(\theta),1-\epsilon,1+\epsilon\big)\hat A_t\Big)\Big].}
+\boxed{L^{\rm CLIP}(\theta)=\mathbb E_{\rm old}\Big[{\color{#426B9A}{\min}}\Big(\class{sym-1}{\rho_t(\theta)}\class{sym-2}{\hat A_t},\ \operatorname{clip}\big(\class{sym-1}{\rho_t(\theta)},1-\class{sym-3}{\epsilon},1+\class{sym-3}{\epsilon}\big)\class{sym-2}{\hat A_t}\Big)\Big].}
 $$ {#eq-ppo-clip}
 :::
 
 #### Both signs, every region
 
-Multiplying by a positive $\hat A$ preserves order and a negative one reverses it, so the per-sample objective is
+Multiplying by a positive $\class{sym-2}{\hat A}$ preserves order and a negative one reverses it, so the per-sample objective is
 
 $$
-\ell(\rho,\hat A)=
+\ell(\class{sym-1}{\rho},\class{sym-2}{\hat A})=
 \begin{cases}
-\hat A\,\min(\rho,1+\epsilon), & \hat A>0,\\
-\hat A\,\max(\rho,1-\epsilon), & \hat A<0.
+\class{sym-2}{\hat A}\,\min(\class{sym-1}{\rho},1+\class{sym-3}{\epsilon}), & \class{sym-2}{\hat A}>0,\\
+\class{sym-2}{\hat A}\,\max(\class{sym-1}{\rho},1-\class{sym-3}{\epsilon}), & \class{sym-2}{\hat A}<0.
 \end{cases}
 $$ {#eq-piecewise}
 

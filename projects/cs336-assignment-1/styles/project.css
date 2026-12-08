@@ -7,7 +7,7 @@ body.a1-project {
 }
 body.a1-project.quarto-dark { --a1-red: #f19a9a; --a1-k1: #8fb6ea; --a1-k2: #a9c4e4; --a1-k3: #c0b1de; --a1-k4: #d6c49a; --a1-k5: #6d7178; }
 
-.a1-project main.content :is(.a1-demo, .a1-status, .a1-pipeline, .a1-algorithm, .a1-figure, .a1-callout) { font-family: var(--sans); }
+.a1-project main.content :is(.a1-demo, .a1-status, .a1-pipeline, .a1-figure, .a1-callout) { font-family: var(--sans); }
 .a1-project main.content h2 { padding-top: 1.2rem; border-top: 2px solid var(--a1-accent); border-bottom: 0; }
 .a1-project main.content h5 { font-size: .78rem; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 1rem 0 .4rem; }
 
@@ -37,11 +37,7 @@ body.a1-project.quarto-dark { --a1-red: #f19a9a; --a1-k1: #8fb6ea; --a1-k2: #a9c
   .a1-pipeline ol { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1.2rem; }
 }
 
-/* ---------- Algorithm box ---------- */
-.a1-algorithm { border: 1px solid var(--line); border-top: 3px solid var(--ink-strong); border-radius: 0 0 10px 10px; padding: .9rem 1.2rem .6rem; margin-block: 1.6rem; background: var(--surface); font-size: .95rem; }
-.a1-algorithm > p:first-child { font-weight: 650; color: var(--ink-strong); margin-bottom: .5rem; }
-.a1-algorithm ol { margin: 0 0 .4rem; padding-left: 1.4rem; line-height: 1.55; }
-.a1-algorithm .a1-cost { color: var(--muted); font-size: .85rem; }
+/* Algorithms use the site's shared paper style (.algorithm in styles.css). */
 
 /* ---------- Callout for measured numbers ---------- */
 .a1-callout { border-left: 4px solid var(--a1-accent); background: var(--accent-wash); border-radius: 0 10px 10px 0; padding: .8rem 1.1rem; margin-block: 1.6rem; font-size: .98rem; }

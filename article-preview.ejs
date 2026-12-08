@@ -4,8 +4,9 @@
 ```
 <% } else { %>
 <%
-// The home page's Featured listing sets  template-params: {figure: true}  to show each article's
-// key-figure (front matter, a path inside the article folder). Other listings stay text only.
+// The home page's Featured listing sets  template-params: {figure: true}: its article is laid out
+// like the first page of a paper, with its key-figure (front matter, a path inside the article
+// folder). Other listings are an index with the dates in the margin.
 const showFigure = typeof templateParams !== 'undefined' && templateParams && templateParams.figure;
 // Front matter  includes: [demos, code, experiments]  says what the article offers besides the text.
 const includeLabels = {
@@ -13,11 +14,72 @@ const includeLabels = {
   code: ['bi-code-slash', 'Code'],
   experiments: ['bi-graph-up', 'Experiments'],
 };
+// Each article and project has a fingerprint: a small causal attention matrix (8 tokens, lower
+// triangle) drawn from its folder name, so it never changes and needs no image. Articles of the
+// same series share the base pattern and differ in the detail. tools/social-cards.mjs draws the
+// same matrix on the link-preview card: keep the two copies of this function in step.
+const fingerprint = (slug, series) => {
+  const hash = (text) => { let h = 2166136261; for (const c of text) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const random = (seed) => () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const own = random(hash(slug)), base = random(hash(series || slug));
+  const n = 8, cells = [];
+  for (let i = 0; i < n; i++) {
+    const logits = [];
+    for (let j = 0; j <= i; j++) logits.push(2.4 * base() + 1.6 * own() + (i === j ? 0.9 : 0));
+    const weights = logits.map((l) => Math.exp(l)), top = Math.max(...weights);
+    for (let j = 0; j < n; j++) {
+      const x = j * 8, y = i * 8;
+      if (j <= i) {
+        const opacity = (0.14 + 0.86 * (weights[j] / top) ** 1.6).toFixed(2);
+        cells.push(`<rect x="${x}" y="${y}" width="7" height="7" rx="1.2" fill-opacity="${opacity}"/>`);
+      } else {
+        cells.push(`<circle cx="${x + 3.5}" cy="${y + 3.5}" r=".85" fill-opacity=".28"/>`);
+      }
+    }
+  }
+  return `<svg class="fingerprint" viewBox="0 0 63 63" width="63" height="63" aria-hidden="true" focusable="false">${cells.join('')}</svg>`;
+};
+const slugOf = (item) => item.path.replace(/\\/g, '/').split('/').slice(-2, -1)[0] || item.path;
+const authorsOf = (item) => [].concat(item.author || [])
+  .map((a) => typeof a === 'string' ? a : (a && ((a.name && (a.name.literal || a.name)) || a.text)) || '')
+  .filter((a) => typeof a === 'string' && a);
 %>
 :::: {.list .article-previews}
 <% for (const item of items) { %>
 <% const figure = showFigure && item['key-figure'] ? item.path.replace(/\\/g, '/').replace(/[^/]*$/, '') + item['key-figure'] : ''; %>
-::: {.article-preview <%= figure ? '.has-figure' : '' %> <%= metadataAttrs(item) %>}
+<% const print = fingerprint(slugOf(item), item.series); %>
+<% const categories = (item.categories || []).filter(Boolean); %>
+<% if (showFigure) { %>
+<% const authors = authorsOf(item); %>
+<% const head = item.series ? item.series + (item['series-part'] ? ', part ' + item['series-part'] : '') : 'Featured article'; %>
+::: {.article-preview .featured-paper <%= metadataAttrs(item) %>}
+
+```{=html}
+<div class="paper-head">
+<span class="paper-running"><span class="paper-brand">soussou.</span> <%= head %></span>
+<span class="paper-meta"><% if (item.date) { %><span class="listing-date"><%- item.date %></span><% } %><% if (item['reading-time']) { %><span class="listing-reading-time"><%- item['reading-time'] %> read</span><% } %></span>
+<%= print %>
+</div>
+```
+
+### [<%= item.title %>](<%- item.path %>) {.listing-title .no-anchor}
+
+<% if (authors.length) { %>
+```{=html}
+<p class="paper-authors"><%= authors.join(', ') %></p>
+```
+<% } %>
+
+<% if (item.description) { %>
+::: {.listing-description .paper-abstract}
+[Abstract]{.paper-label} <%= item.description %>
+:::
+<% } %>
 
 <% if (figure) { %>
 ```{=html}
@@ -25,14 +87,25 @@ const includeLabels = {
 ```
 <% } %>
 
-<% if (item.date || item['reading-time']) { %>
+<% if (categories.length) { %>
+```{=html}
+<div class="listing-categories paper-keywords"><span class="paper-label">Keywords</span>
+<% categories.forEach(category => { %><a class="listing-category" href="topics.html#category=<%- encodeURIComponent(encodeURIComponent(category)) %>"><%- category %></a><% }); %>
+</div>
+```
+<% } %>
+
+:::
+<% } else { %>
+::: {.article-preview <%= metadataAttrs(item) %>}
+
 ```{=html}
 <div class="preview-top">
 <% if (item.date) { %><span class="listing-date"><%- item.date %></span><% } %>
 <% if (item['reading-time']) { %><span class="listing-reading-time"><%- item['reading-time'] %> read</span><% } %>
+<%= print %>
 </div>
 ```
-<% } %>
 
 ### [<%= item.title %>](<%- item.path %>) {.listing-title .no-anchor}
 
@@ -60,7 +133,6 @@ const includeLabels = {
 ```
 <% } %>
 
-<% const categories = (item.categories || []).filter(Boolean); %>
 <% if (categories.length) { %>
 ```{=html}
 <div class="listing-categories">
@@ -70,6 +142,7 @@ const includeLabels = {
 <% } %>
 
 :::
+<% } %>
 <% } %>
 ::::
 <% } %>

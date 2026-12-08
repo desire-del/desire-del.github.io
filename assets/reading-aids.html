@@ -37,6 +37,24 @@ document.addEventListener("DOMContentLoaded", () => {
   bar.className = "reading-progress";
   bar.setAttribute("aria-hidden", "true");
   document.body.prepend(bar);
+  // How far the reader got is kept in this browser only (localStorage, never sent anywhere), so the
+  // page's fingerprint can fill as it is read and the listings can mark it (assets/signature.html).
+  const key = "soussou-reading";
+  const page = location.pathname.replace(/index\.html$/, "");
+  const load = () => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (error) { return {}; } };
+  let best = load()[page]?.p || 0;
+  let saved = best;
+  const save = () => {
+    if (best - saved < 0.01 && !(best >= 0.97 && saved < 0.97)) return;
+    try {
+      const all = load();
+      all[page] = { p: Math.round(best * 100) / 100, t: Date.now() };
+      localStorage.setItem(key, JSON.stringify(all));
+      saved = best;
+    } catch (error) { /* storage blocked or full: the page still reads the same */ }
+  };
+  window.addEventListener("pagehide", save);
+
   let queued = false;
   const update = () => {
     queued = false;
@@ -45,6 +63,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const travel = box.height - window.innerHeight;
     const done = travel > 0 ? Math.min(1, Math.max(0, -box.top / travel)) : 1;
     bar.style.transform = `scaleX(${done})`;
+    if (done > best) {
+      best = done;
+      save();
+    }
+    document.dispatchEvent(new CustomEvent("soussou:progress", { detail: { page, now: done, best } }));
   };
   const queue = () => {
     if (!queued) { queued = true; requestAnimationFrame(update); }

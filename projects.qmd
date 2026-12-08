@@ -10,7 +10,7 @@ listing:
   sort: "date desc"
   template: article-preview.ejs
   # status and code are optional front-matter fields of a project page, shown under its description.
-  fields: [title, description, date, reading-time, status, code]
+  fields: [title, description, date, reading-time, status, code, series]
   date-format: "MMM D, YYYY"
   categories: false
   sort-ui: false

@@ -12,7 +12,7 @@ listing:
     draft: true
   sort: "date desc"
   template: article-preview.ejs
-  fields: [title, description, date, reading-time, categories, includes]
+  fields: [title, description, date, reading-time, categories, includes, series]
   date-format: "MMM D, YYYY"
   categories: numbered
   sort-ui: false
@@ -70,6 +70,128 @@ document.addEventListener("DOMContentLoaded", () => {
   new MutationObserver(updateSelection).observe(categories, {
     subtree: true, attributes: true, attributeFilter: ["class"]
   });
+  drawTopicMap(categories, controls);
 });
+
+// A map above the list: every topic, every article (drawn as its fingerprint), and a line for each
+// tag. Choosing a topic on the map filters the list like its chip; the layout is a small force
+// simulation that starts from fixed positions, so the map is the same on every visit.
+function drawTopicMap(categories, controls) {
+  const rows = [...document.querySelectorAll("#listing-topics .article-preview")];
+  const chipOf = new Map([...controls].filter((c) => c.dataset.category).map((chip) => {
+    const copy = chip.cloneNode(true);
+    copy.querySelector(".quarto-category-count")?.remove();
+    return [copy.textContent.trim(), chip];
+  }));
+  const articles = rows.map((row) => {
+    const link = row.querySelector(".listing-title a");
+    return link && {
+      kind: "article", href: link.href, title: link.textContent.trim(),
+      print: row.querySelector(".fingerprint")?.innerHTML || "",
+      topics: [...row.querySelectorAll(".listing-category")].map((c) => c.textContent.trim()).filter((t) => chipOf.has(t)),
+    };
+  }).filter(Boolean);
+  const names = [...new Set(articles.flatMap((a) => a.topics))];
+  if (articles.length < 2 || names.length < 2) return;
+
+  const W = 740, H = 340, cx = W / 2, cy = H / 2;
+  const topics = names.map((name) => ({ kind: "topic", name }));
+  const nodes = [...articles, ...topics];
+  articles.forEach((a, i) => {
+    const angle = (2 * Math.PI * i) / articles.length;
+    Object.assign(a, { x: cx + 90 * Math.cos(angle), y: cy + 55 * Math.sin(angle) });
+  });
+  topics.forEach((t, i) => {
+    const angle = (2 * Math.PI * (i + 0.5)) / topics.length;
+    Object.assign(t, { x: cx + 280 * Math.cos(angle), y: cy + 130 * Math.sin(angle) });
+  });
+  const edges = articles.flatMap((a) => a.topics.map((name) => [a, topics[names.indexOf(name)]]));
+  for (let step = 0; step < 400; step++) {
+    const heat = 1 - step / 400;
+    nodes.forEach((a, i) => nodes.slice(i + 1).forEach((b) => {
+      const dx = b.x - a.x, dy = b.y - a.y, d2 = Math.max(dx * dx + dy * dy, 25), d = Math.sqrt(d2);
+      const push = (a.kind === "article" && b.kind === "article" ? 26000 : 9000) / d2 * heat;
+      a.x -= (dx / d) * push; a.y -= (dy / d) * push; b.x += (dx / d) * push; b.y += (dy / d) * push;
+    }));
+    edges.forEach(([a, t]) => {
+      const dx = t.x - a.x, dy = t.y - a.y, d = Math.max(Math.hypot(dx, dy), 1), pull = (d - 120) * 0.04 * heat;
+      a.x += (dx / d) * pull; a.y += (dy / d) * pull; t.x -= (dx / d) * pull; t.y -= (dy / d) * pull;
+    });
+    nodes.forEach((n) => {
+      n.x += (cx - n.x) * 0.012 * heat; n.y += (cy - n.y) * 0.02 * heat;
+      const mx = n.kind === "topic" ? 110 : 60;
+      n.x = Math.min(W - mx, Math.max(mx, n.x)); n.y = Math.min(H - 34, Math.max(30, n.y));
+    });
+  }
+
+  const esc = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const short = (title) => { const t = title.split(/:\s/)[0]; return t.length > 42 ? t.slice(0, 40) + "…" : t; };
+  const svg = [
+    ...edges.map(([a, t]) => `<line class="edge" data-a="${articles.indexOf(a)}" data-t="${topics.indexOf(t)}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${t.x.toFixed(1)}" y2="${t.y.toFixed(1)}"/>`),
+    ...topics.map((t, i) => {
+      const right = t.x < cx;
+      return `<g class="topic" data-t="${i}" tabindex="0" role="button" aria-label="Show articles on ${esc(t.name)}">
+        <circle cx="${t.x.toFixed(1)}" cy="${t.y.toFixed(1)}" r="5"/>
+        <text x="${(t.x + (right ? -10 : 10)).toFixed(1)}" y="${(t.y + 4).toFixed(1)}" text-anchor="${right ? "end" : "start"}">${esc(t.name)}</text></g>`;
+    }),
+    ...articles.map((a, i) => {
+      const anchor = a.x < 150 ? "start" : a.x > W - 150 ? "end" : "middle";
+      const lx = anchor === "start" ? a.x - 23 : anchor === "end" ? a.x + 23 : a.x;
+      return `<a class="article" data-a="${i}" href="${esc(a.href)}" aria-label="${esc(a.title)}">
+        <rect class="plate" x="${(a.x - 23).toFixed(1)}" y="${(a.y - 23).toFixed(1)}" width="46" height="46" rx="8"/>
+        <svg class="fingerprint" x="${(a.x - 16).toFixed(1)}" y="${(a.y - 16).toFixed(1)}" width="32" height="32" viewBox="0 0 63 63">${a.print}</svg>
+        <text class="label" x="${lx.toFixed(1)}" y="${(a.y + 40).toFixed(1)}" text-anchor="${anchor}">${esc(short(a.title))}</text></a>`;
+    }),
+  ].join("");
+
+  const figure = document.createElement("figure");
+  figure.className = "topic-map";
+  figure.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Map of topics and the articles that cover them">${svg}</svg>
+    <figcaption>Each article is drawn as its fingerprint, linked to its topics. Choose a topic to filter the list.</figcaption>`;
+  document.querySelector("#topic-controls").after(figure);
+
+  const light = (articleIds, topicIds) => {
+    figure.classList.toggle("has-focus", articleIds.length > 0);
+    figure.querySelectorAll(".article").forEach((el) => el.classList.toggle("is-lit", articleIds.includes(+el.dataset.a)));
+    figure.querySelectorAll(".topic").forEach((el) => el.classList.toggle("is-lit", topicIds.includes(+el.dataset.t)));
+    figure.querySelectorAll(".edge").forEach((el) => el.classList.toggle("is-lit", articleIds.includes(+el.dataset.a) && topicIds.includes(+el.dataset.t)));
+  };
+  const focusTopic = (i) => light(articles.flatMap((a, k) => a.topics.includes(names[i]) ? [k] : []), [i]);
+  const focusArticle = (k) => light([k], articles[k].topics.map((name) => names.indexOf(name)));
+  const activeTopic = () => {
+    const chip = categories.querySelector('.category.active:not([data-category=""])');
+    return chip ? names.findIndex((name) => chipOf.get(name) === chip) : -1;
+  };
+  const rest = () => {
+    const i = activeTopic();
+    figure.querySelectorAll(".topic").forEach((el) => el.classList.toggle("is-active", +el.dataset.t === i));
+    if (i === -1) light([], []); else focusTopic(i);
+  };
+  figure.querySelectorAll(".topic").forEach((el) => {
+    const i = +el.dataset.t;
+    const choose = () => {
+      const all = categories.querySelector('.category[data-category=""]');
+      (activeTopic() === i && all ? all : chipOf.get(names[i])).click();
+    };
+    el.addEventListener("click", choose);
+    el.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(); }
+    });
+    el.addEventListener("pointerenter", () => focusTopic(i));
+    el.addEventListener("focus", () => focusTopic(i));
+    el.addEventListener("pointerleave", rest);
+    el.addEventListener("blur", rest);
+  });
+  figure.querySelectorAll(".article").forEach((el) => {
+    const k = +el.dataset.a;
+    el.addEventListener("pointerenter", () => focusArticle(k));
+    el.addEventListener("focus", () => focusArticle(k));
+    el.addEventListener("pointerleave", rest);
+    el.addEventListener("blur", rest);
+  });
+  new MutationObserver(rest).observe(categories, { subtree: true, attributes: true, attributeFilter: ["class"] });
+  rest();
+  document.dispatchEvent(new Event("soussou:prints"));   // assets/signature.html marks what was read
+}
 </script>
 ```

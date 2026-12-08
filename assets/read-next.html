@@ -3,6 +3,8 @@
 // older articles, the archive and the RSS feed. The order, titles and descriptions come from the
 // Writing page, which lists every published article newest first, so nothing has to be kept up
 // to date by hand. Change the author card's text here; it matches the home page byline.
+// The page's fingerprint (article-preview.ejs) also comes from that listing, Projects for a project
+// page: it is shown beside the title and on the "Keep reading" cards.
 document.addEventListener("DOMContentLoaded", async () => {
   const main = document.querySelector("main.content");
   if (!main || !document.body.classList.contains("journal-post")) return;
@@ -18,7 +20,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     <p class="author-bio">Data science engineering student at Télécom Paris. I explain machine learning methods from scratch, one small problem at a time.</p>
     <p class="author-links"><a href="${page("about.html")}">About me</a><a href="https://www.linkedin.com/in/desiresoussou">LinkedIn</a></p>`;
   main.append(author);
-  if (!location.pathname.includes("/posts/")) return;
+  const isArticle = location.pathname.includes("/posts/");
+  const placePrint = (row) => {
+    const print = row?.querySelector(".fingerprint");
+    const header = document.querySelector("#title-block-header");
+    if (!print || !header || header.querySelector(".fingerprint")) return;
+    (header.querySelector(".quarto-title-meta") || header).append(document.importNode(print, true));
+    document.dispatchEvent(new Event("soussou:prints"));   // assets/signature.html fills it as the page is read
+  };
+  if (!isArticle) {
+    try {
+      const response = await fetch(page("projects.html"));
+      if (!response.ok) return;
+      const projects = new DOMParser().parseFromString(await response.text(), "text/html");
+      placePrint([...projects.querySelectorAll(".article-preview")].find((row) => {
+        const link = row.querySelector(".listing-title a");
+        return link && clean(new URL(link.getAttribute("href"), page("projects.html")).href) === clean(location.href);
+      }));
+    } catch (error) { /* offline: no fingerprint */ }
+    return;
+  }
 
   const nav = document.createElement("nav");
   nav.className = "read-next";
@@ -39,10 +60,12 @@ document.addEventListener("DOMContentLoaded", async () => {
           href: new URL(link.getAttribute("href"), page("writing.html")).href,
           title: link.textContent.trim(),
           description: row.querySelector(".listing-description")?.textContent.trim() || "",
+          row,
         };
       }).filter(Boolean);
       const here = posts.findIndex((post) => clean(post.href) === clean(location.href));
       if (here !== -1) {
+        placePrint(posts[here].row);
         const links = document.createElement("div");
         links.className = "read-next-links";
         [[posts[here - 1], "Newer", "newer"], [posts[here + 1], "Older", "older"]].forEach(([post, label, kind]) => {
@@ -52,6 +75,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           parts.forEach(([className, text]) => {
             if (text) card.append(Object.assign(document.createElement("span"), { className, textContent: text }));
           });
+          const print = post.row.querySelector(".fingerprint");
+          if (print) card.prepend(document.importNode(print, true));
           links.append(card);
         });
         if (links.children.length) {
@@ -65,5 +90,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   nav.append(follow);
   main.append(nav);
+  document.dispatchEvent(new Event("soussou:prints"));
 });
 </script>
