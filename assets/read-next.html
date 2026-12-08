@@ -26,6 +26,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const header = document.querySelector("#title-block-header");
     if (!print || !header || header.querySelector(".fingerprint")) return;
     (header.querySelector(".quarto-title-meta") || header).append(document.importNode(print, true));
+    document.dispatchEvent(new Event("soussou:prints"));   // assets/signature.html fills it as the page is read
   };
   if (!isArticle) {
     try {
@@ -89,5 +90,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   nav.append(follow);
   main.append(nav);
+  document.dispatchEvent(new Event("soussou:prints"));
 });
 </script>

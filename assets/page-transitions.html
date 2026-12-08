@@ -1,0 +1,60 @@
+<!-- Page transitions (styles.css, "Page transitions"). Opening an article from a listing or a
+     "Keep reading" card moves its fingerprint and its title to their place on the article, with the
+     browser's cross-document view transitions; every other link fades. Browsers without them, and
+     readers who ask for reduced motion, get ordinary page loads.
+     The article's title block must be parsed before the new page is first drawn: -->
+<link rel="expect" href="#title-block-header" blocking="render">
+<script>
+(() => {
+  const strip = (path) => path.replace(/index\.html$/, "");
+  const pathOf = (href) => {
+    try {
+      const url = new URL(href, location.href);
+      return url.origin === location.origin ? strip(url.pathname) : "";
+    } catch (error) { return ""; }
+  };
+  const prints = () => { try { return JSON.parse(localStorage.getItem("soussou-prints")) || {}; } catch (error) { return {}; } };
+  const name = (element, value) => { if (element) element.style.viewTransitionName = value; return element; };
+  const clearAfter = (transition, elements) => {
+    transition.ready.catch(() => {});   // skipped, e.g. in a background tab: the page simply loads
+    transition.finished.finally(() => elements.forEach((element) => name(element, "")));
+  };
+
+  // Old page: name the fingerprint and title of the article being opened.
+  window.addEventListener("pageswap", (event) => {
+    const transition = event.viewTransition, to = event.activation?.entry?.url;
+    if (!transition || !to) return;
+    const target = pathOf(to);
+    const link = [...document.querySelectorAll(".article-preview .listing-title a, a.read-next-card")].find((a) => pathOf(a.href) === target);
+    if (!link) return;
+    const box = link.closest(".article-preview, .read-next-card");
+    const print = box.querySelector("svg.fingerprint");
+    const title = box.matches(".read-next-card") ? box.querySelector(".read-next-title") : link;
+    if (print) {
+      try {
+        const all = prints();
+        all[target] = print.innerHTML.replace(/ class="(fp-dim)?"/g, "");
+        localStorage.setItem("soussou-prints", JSON.stringify(all));
+      } catch (error) { /* storage blocked: the title still moves */ }
+    }
+    clearAfter(transition, [name(print, "article-print"), name(title, "article-title")]);
+  });
+
+  // New page: an article or project page shows its fingerprint at once (read-next.html would
+  // otherwise add it after fetching the listing), then names it and the title to match.
+  window.addEventListener("pagereveal", (event) => {
+    const header = document.getElementById("title-block-header");
+    if (!header || !document.body?.classList.contains("journal-post")) return;
+    let print = header.querySelector(".fingerprint");
+    const cached = prints()[strip(location.pathname)];
+    if (!print && cached) {
+      const holder = document.createElement("template");
+      holder.innerHTML = `<svg class="fingerprint" viewBox="0 0 63 63" width="63" height="63" aria-hidden="true" focusable="false">${cached}</svg>`;
+      print = holder.content.firstElementChild;
+      (header.querySelector(".quarto-title-meta") || header).append(print);
+      document.dispatchEvent(new Event("soussou:prints"));   // assets/signature.html fills it
+    }
+    if (event.viewTransition) clearAfter(event.viewTransition, [name(print, "article-print"), name(header.querySelector(".title"), "article-title")]);
+  });
+})();
+</script>

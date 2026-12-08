@@ -191,6 +191,7 @@ function drawTopicMap(categories, controls) {
   });
   new MutationObserver(rest).observe(categories, { subtree: true, attributes: true, attributeFilter: ["class"] });
   rest();
+  document.dispatchEvent(new Event("soussou:prints"));   // assets/signature.html marks what was read
 }
 </script>
 ```

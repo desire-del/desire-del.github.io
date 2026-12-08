@@ -54,6 +54,8 @@ format:
       dark: [cosmo, brand, theme-dark.scss]
     css: styles.css
     reference-location: margin   # footnotes sit beside the line that calls them (styles.css, "Margin notes")
+    include-in-header:
+      - assets/page-transitions.html   # fingerprint and title move from a listing to the article
     include-after-body:
       - assets/toc-labels.html
       - assets/table-scroll.html

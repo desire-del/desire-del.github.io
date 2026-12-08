@@ -547,6 +547,28 @@ main.content[data-sym="4"] .sym-4, main.content[data-sym="5"] .sym-5 {
 .topic-map.has-focus :is(.article, .topic):not(.is-lit) { opacity: .35; }
 .topic-map figcaption { margin: .2rem .6rem .3rem; font-size: .8rem; color: var(--muted); }
 
+/* Reading trace (assets/signature.html): the cells not read yet are dimmed; a started or finished
+   page is marked in the listings. */
+.fingerprint rect { transition: opacity .35s ease; }
+.fingerprint rect.fp-dim { opacity: .16; }
+body.quarto-dark .fingerprint rect.fp-dim { opacity: .22; }
+.article-preview .listing-progress { color: var(--accent); }
+.article-preview .listing-progress.is-done::before { content: ''; display: inline-block; width: .42rem; height: .42rem; margin-right: .4rem; border-radius: 50%; background: var(--accent); vertical-align: .08rem; }
+.featured-paper .paper-meta .listing-progress.is-done::before { margin-right: .4rem; }
+#TOC #toc-title { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+#TOC #toc-title .fingerprint { width: 26px; height: 26px; margin-right: .1rem; }
+
+/* Page transitions (assets/page-transitions.html): the navbar stays put, the page fades, and an
+   article opened from a listing carries its fingerprint and title across. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+#quarto-header { view-transition-name: site-header; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+::view-transition-group(article-print), ::view-transition-group(article-title) { animation-duration: .5s; animation-timing-function: cubic-bezier(.25, .8, .25, 1); }
+/* The title changes size and wraps differently: keep each snapshot's proportions and crossfade. */
+::view-transition-old(article-title), ::view-transition-new(article-title) { width: auto; height: 100%; object-fit: none; object-position: left top; }
+
 /* ---------- Small screens ---------- */
 @media (max-width: 767.98px) {
   body { font-size: 16px; }
