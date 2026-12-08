@@ -90,7 +90,7 @@ ul.task-list li input[type="checkbox"] {
     }
 
     const options = {
-      valueNames: ['listing-title','listing-description','listing-date','listing-reading-time','listing-categories','listing-includes','listing-key-figure',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-date-sort'] },{ data: ['listing-date-modified-sort'] },{ data: ['listing-file-modified-sort'] },{ data: ['listing-reading-time-sort'] },{ data: ['listing-word-count-sort'] }],
+      valueNames: ['listing-title','listing-description','listing-date','listing-reading-time','listing-categories','listing-includes','listing-key-figure','listing-series','listing-series-part','listing-author',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-date-sort'] },{ data: ['listing-date-modified-sort'] },{ data: ['listing-file-modified-sort'] },{ data: ['listing-reading-time-sort'] },{ data: ['listing-word-count-sort'] }],
       
       searchColumns: ["listing-project","listing-website","listing-format","listing-engines","listing-language","listing-draft-mode","listing-freeze","listing-title-block-banner","listing-title-block-style","listing-date-format","listing-body-classes","listing-title","listing-subtitle","listing-description","listing-author","listing-date","listing-draft","listing-featured","listing-categories","listing-includes","listing-key-figure","listing-series","listing-series-part","listing-image","listing-image-alt","listing-toc","listing-toc-depth","listing-bibliography","listing-link-citations","listing-execute","listing-path","listing-outputHref","listing-date-modified","listing-filename","listing-file-modified","listing-reading-time","listing-word-count"],
     };
@@ -118,7 +118,7 @@ ul.task-list li input[type="checkbox"] {
     }
 
     const options = {
-      valueNames: ['listing-title','listing-description','listing-date','listing-reading-time','listing-categories','listing-includes',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-date-sort'] },{ data: ['listing-date-modified-sort'] },{ data: ['listing-file-modified-sort'] },{ data: ['listing-reading-time-sort'] },{ data: ['listing-word-count-sort'] }],
+      valueNames: ['listing-title','listing-description','listing-date','listing-reading-time','listing-categories','listing-includes','listing-series',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-date-sort'] },{ data: ['listing-date-modified-sort'] },{ data: ['listing-file-modified-sort'] },{ data: ['listing-reading-time-sort'] },{ data: ['listing-word-count-sort'] }],
       
       searchColumns: ["listing-project","listing-website","listing-format","listing-engines","listing-language","listing-draft-mode","listing-freeze","listing-title-block-banner","listing-title-block-style","listing-date-format","listing-body-classes","listing-title","listing-subtitle","listing-description","listing-author","listing-date","listing-draft","listing-categories","listing-includes","listing-series","listing-series-part","listing-image","listing-image-alt","listing-toc","listing-toc-depth","listing-number-sections","listing-bibliography","listing-csl","listing-link-citations","listing-citations-hover","listing-execute","listing-resources","listing-path","listing-outputHref","listing-date-modified","listing-filename","listing-file-modified","listing-reading-time","listing-word-count","listing-key-figure"],
     };
@@ -193,6 +193,126 @@ ul.task-list li input[type="checkbox"] {
     }
   })
   </script>
+<!-- Page transitions (styles.css, "Page transitions"). Opening an article from a listing or a
+
+     "Keep reading" card moves its fingerprint and its title to their place on the article, with the
+
+     browser's cross-document view transitions; every other link fades. Browsers without them, and
+
+     readers who ask for reduced motion, get ordinary page loads.
+
+     The article's title block must be parsed before the new page is first drawn: -->
+
+<link rel="expect" href="#title-block-header" blocking="render">
+
+<script>
+
+(() => {
+
+  const strip = (path) => path.replace(/index\.html$/, "");
+
+  const pathOf = (href) => {
+
+    try {
+
+      const url = new URL(href, location.href);
+
+      return url.origin === location.origin ? strip(url.pathname) : "";
+
+    } catch (error) { return ""; }
+
+  };
+
+  const prints = () => { try { return JSON.parse(localStorage.getItem("soussou-prints")) || {}; } catch (error) { return {}; } };
+
+  const name = (element, value) => { if (element) element.style.viewTransitionName = value; return element; };
+
+  const clearAfter = (transition, elements) => {
+
+    transition.ready.catch(() => {});   // skipped, e.g. in a background tab: the page simply loads
+
+    transition.finished.finally(() => elements.forEach((element) => name(element, "")));
+
+  };
+
+
+
+  // Old page: name the fingerprint and title of the article being opened.
+
+  window.addEventListener("pageswap", (event) => {
+
+    const transition = event.viewTransition, to = event.activation?.entry?.url;
+
+    if (!transition || !to) return;
+
+    const target = pathOf(to);
+
+    const link = [...document.querySelectorAll(".article-preview .listing-title a, a.read-next-card")].find((a) => pathOf(a.href) === target);
+
+    if (!link) return;
+
+    const box = link.closest(".article-preview, .read-next-card");
+
+    const print = box.querySelector("svg.fingerprint");
+
+    const title = box.matches(".read-next-card") ? box.querySelector(".read-next-title") : link;
+
+    if (print) {
+
+      try {
+
+        const all = prints();
+
+        all[target] = print.innerHTML.replace(/ class="(fp-dim)?"/g, "");
+
+        localStorage.setItem("soussou-prints", JSON.stringify(all));
+
+      } catch (error) { /* storage blocked: the title still moves */ }
+
+    }
+
+    clearAfter(transition, [name(print, "article-print"), name(title, "article-title")]);
+
+  });
+
+
+
+  // New page: an article or project page shows its fingerprint at once (read-next.html would
+
+  // otherwise add it after fetching the listing), then names it and the title to match.
+
+  window.addEventListener("pagereveal", (event) => {
+
+    const header = document.getElementById("title-block-header");
+
+    if (!header || !document.body?.classList.contains("journal-post")) return;
+
+    let print = header.querySelector(".fingerprint");
+
+    const cached = prints()[strip(location.pathname)];
+
+    if (!print && cached) {
+
+      const holder = document.createElement("template");
+
+      holder.innerHTML = `<svg class="fingerprint" viewBox="0 0 63 63" width="63" height="63" aria-hidden="true" focusable="false">${cached}</svg>`;
+
+      print = holder.content.firstElementChild;
+
+      (header.querySelector(".quarto-title-meta") || header).append(print);
+
+      document.dispatchEvent(new Event("soussou:prints"));   // assets/signature.html fills it
+
+    }
+
+    if (event.viewTransition) clearAfter(event.viewTransition, [name(print, "article-print"), name(header.querySelector(".title"), "article-title")]);
+
+  });
+
+})();
+
+</script>
+
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -477,6 +597,14 @@ window.Quarto = {
 </header>
 
 
+<!-- A training-loss curve that ends on the logo's dot: still going down, still learning.
+     The path was generated once (smooth decay plus small noise); styles.css draws it in, or shows
+     it still when the reader asks for reduced motion. -->
+<svg class="home-curve" viewbox="0 0 740 64" aria-hidden="true" focusable="false">
+  <path pathlength="1" d="M4 6.1L11 9.6L18 10.9L25 11.2L32 14.8L39 17.5L46 17.9L53 19.5L60 24.7L67 22.5L74 27.1L81 28.6L88 26.8L95 31.6L102 31.5L109 33.9L116 34.7L123 33.5L130 33.5L137 34.7L144 35.8L151 38.9L158 37.7L165 38.8L172 40.3L179 38.7L186 41.9L193 40.1L200 42.6L207 43.5L214 41.8L221 42.1L228 42.1L235 42.7L242 43.0L249 43.6L256 45.9L263 45.4L270 46.2L277 45.0L284 46.0L291 46.5L298 45.4L305 46.9L312 45.6L319 46.7L326 47.8L333 47.3L340 47.2L347 47.7L354 48.2L361 47.0L368 47.7L375 48.5L382 47.7L389 48.2L396 48.7L403 48.4L410 49.3L417 49.8L424 48.7L431 49.0L438 49.2L445 49.7L452 49.4L459 50.4L466 48.9L473 50.3L480 50.5L487 49.0L494 49.6L501 49.7L508 49.1L515 50.6L522 50.2L529 50.5L536 50.0L543 50.0L550 51.0L557 51.1L564 50.3L571 51.7L578 51.1L585 50.2L592 50.3L599 51.0L606 51.2L613 51.0L620 51.6L627 51.6L634 50.5L641 51.7L648 51.1L655 52.2L662 50.7L669 51.1L676 51.7L683 52.2L690 51.0L697 52.1L704 51.8"></path>
+  <circle cx="716" cy="52" r="4.6"></circle>
+  <text x="702" y="36" text-anchor="end">still learning</text>
+</svg>
 <div class="home-byline">
   <a class="who" href="about.html" style="text-decoration:none">
     <img src="profile.jpg" alt="" width="40" height="40">
@@ -492,21 +620,20 @@ window.Quarto = {
 <h2 data-anchor-id="featured">Featured</h2>
 <div id="listing-featured" class="quarto-listing quarto-listing-container-custom">
 <div class="list article-previews">
-<div class="article-preview has-figure" data-index="0" data-categories="UXVhbnRpemF0aW9uJTJDTW9kZWwlMjBjb21wcmVzc2lvbiUyQ1B5VG9yY2g=" data-listing-date-sort="1796079600000" data-listing-file-modified-sort="1796680405728" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="35" data-listing-word-count-sort="6887">
-<div class="listing-figure" aria-hidden="true"><img src="./posts/adaround-quantization/figures/fig1_intro.png" alt="" loading="lazy"></div>
-<div class="preview-top">
-<span class="listing-date">Dec 1, 2026</span>
-<span class="listing-reading-time">35 min read</span>
+<div class="article-preview featured-paper" data-index="0" data-categories="UXVhbnRpemF0aW9uJTJDTW9kZWwlMjBjb21wcmVzc2lvbiUyQ1B5VG9yY2g=" data-listing-date-sort="1796079600000" data-listing-file-modified-sort="1796600651922" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="35" data-listing-word-count-sort="6887">
+<div class="paper-head">
+<span class="paper-running"><span class="paper-brand">soussou.</span> Model compression, part 1</span>
+<span class="paper-meta"><span class="listing-date">Dec 1, 2026</span><span class="listing-reading-time">35 min read</span></span>
+<svg class="fingerprint" viewbox="0 0 63 63" width="63" height="63" aria-hidden="true" focusable="false"><rect x="0" y="0" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="11.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="19.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="27.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="3.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="8" width="7" height="7" rx="1.2" fill-opacity="0.43"></rect><rect x="8" y="8" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="19.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="27.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="11.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="16" width="7" height="7" rx="1.2" fill-opacity="0.16"></rect><rect x="8" y="16" width="7" height="7" rx="1.2" fill-opacity="0.18"></rect><rect x="16" y="16" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="27.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="19.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="24" width="7" height="7" rx="1.2" fill-opacity="0.53"></rect><rect x="8" y="24" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="16" y="24" width="7" height="7" rx="1.2" fill-opacity="0.26"></rect><rect x="24" y="24" width="7" height="7" rx="1.2" fill-opacity="0.20"></rect><circle cx="35.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="27.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="32" width="7" height="7" rx="1.2" fill-opacity="0.16"></rect><rect x="8" y="32" width="7" height="7" rx="1.2" fill-opacity="0.22"></rect><rect x="16" y="32" width="7" height="7" rx="1.2" fill-opacity="0.15"></rect><rect x="24" y="32" width="7" height="7" rx="1.2" fill-opacity="0.15"></rect><rect x="32" y="32" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="43.5" cy="35.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="35.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="35.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="40" width="7" height="7" rx="1.2" fill-opacity="0.18"></rect><rect x="8" y="40" width="7" height="7" rx="1.2" fill-opacity="0.36"></rect><rect x="16" y="40" width="7" height="7" rx="1.2" fill-opacity="0.20"></rect><rect x="24" y="40" width="7" height="7" rx="1.2" fill-opacity="0.34"></rect><rect x="32" y="40" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="40" y="40" width="7" height="7" rx="1.2" fill-opacity="0.32"></rect><circle cx="51.5" cy="43.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="43.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="48" width="7" height="7" rx="1.2" fill-opacity="0.24"></rect><rect x="8" y="48" width="7" height="7" rx="1.2" fill-opacity="0.24"></rect><rect x="16" y="48" width="7" height="7" rx="1.2" fill-opacity="0.15"></rect><rect x="24" y="48" width="7" height="7" rx="1.2" fill-opacity="0.18"></rect><rect x="32" y="48" width="7" height="7" rx="1.2" fill-opacity="0.16"></rect><rect x="40" y="48" width="7" height="7" rx="1.2" fill-opacity="0.19"></rect><rect x="48" y="48" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="59.5" cy="51.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="56" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="8" y="56" width="7" height="7" rx="1.2" fill-opacity="0.34"></rect><rect x="16" y="56" width="7" height="7" rx="1.2" fill-opacity="0.26"></rect><rect x="24" y="56" width="7" height="7" rx="1.2" fill-opacity="0.26"></rect><rect x="32" y="56" width="7" height="7" rx="1.2" fill-opacity="0.21"></rect><rect x="40" y="56" width="7" height="7" rx="1.2" fill-opacity="0.20"></rect><rect x="48" y="56" width="7" height="7" rx="1.2" fill-opacity="0.86"></rect><rect x="56" y="56" width="7" height="7" rx="1.2" fill-opacity="0.77"></rect></svg>
 </div>
 <section id="beyond-round-to-nearest-understanding-adaround-quantization-from-scratch" class="level3 listing-title no-anchor">
 <h3 class="listing-title no-anchor" data-anchor-id="beyond-round-to-nearest-understanding-adaround-quantization-from-scratch"><a href="./posts/adaround-quantization/index.html">Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch</a></h3>
-<div class="listing-description">
-<p>Build AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET.</p>
+<p class="paper-authors">Désiré Soussou</p>
+<div class="listing-description paper-abstract">
+<p><span class="paper-label">Abstract</span> Build AdaRound from one two-weight neuron: uniform quantization, why round-to-nearest fails, the Hessian argument, the rectified-sigmoid relaxation, an ablation study, and a hands-on guide with AIMET.</p>
 </div>
-<ul class="listing-includes" aria-label="Also in this article">
-<li><i class="bi bi-code-slash" aria-hidden="true"></i>Code</li><li><i class="bi bi-graph-up" aria-hidden="true"></i>Experiments</li>
-</ul>
-<div class="listing-categories">
+<div class="listing-figure" aria-hidden="true"><img src="./posts/adaround-quantization/figures/fig1_intro.png" alt="" loading="lazy"></div>
+<div class="listing-categories paper-keywords"><span class="paper-label">Keywords</span>
 <a class="listing-category" href="topics.html#category=Quantization">Quantization</a><a class="listing-category" href="topics.html#category=Model%20compression">Model compression</a><a class="listing-category" href="topics.html#category=PyTorch">PyTorch</a>
 </div>
 </section>
@@ -521,10 +648,11 @@ window.Quarto = {
 </div>
 <div id="listing-writing" class="quarto-listing quarto-listing-container-custom">
 <div class="list article-previews">
-<div class="article-preview" data-index="0" data-categories="UmVpbmZvcmNlbWVudCUyMGxlYXJuaW5nJTJDT3B0aW1pemF0aW9uJTJDUG9zdC10cmFpbmluZw==" data-listing-date-sort="1795561200000" data-listing-file-modified-sort="1796680405977" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="52" data-listing-word-count-sort="10247">
+<div class="article-preview" data-index="0" data-categories="UmVpbmZvcmNlbWVudCUyMGxlYXJuaW5nJTJDT3B0aW1pemF0aW9uJTJDUG9zdC10cmFpbmluZw==" data-listing-date-sort="1795561200000" data-listing-file-modified-sort="1796692681432" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="52" data-listing-word-count-sort="10255">
 <div class="preview-top">
 <span class="listing-date">Nov 25, 2026</span>
 <span class="listing-reading-time">52 min read</span>
+<svg class="fingerprint" viewbox="0 0 63 63" width="63" height="63" aria-hidden="true" focusable="false"><rect x="0" y="0" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="11.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="19.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="27.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="3.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="8" width="7" height="7" rx="1.2" fill-opacity="0.20"></rect><rect x="8" y="8" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="19.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="27.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="11.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="16" width="7" height="7" rx="1.2" fill-opacity="0.20"></rect><rect x="8" y="16" width="7" height="7" rx="1.2" fill-opacity="0.55"></rect><rect x="16" y="16" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="27.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="19.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="24" width="7" height="7" rx="1.2" fill-opacity="0.15"></rect><rect x="8" y="24" width="7" height="7" rx="1.2" fill-opacity="0.15"></rect><rect x="16" y="24" width="7" height="7" rx="1.2" fill-opacity="0.14"></rect><rect x="24" y="24" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="35.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="27.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="32" width="7" height="7" rx="1.2" fill-opacity="0.26"></rect><rect x="8" y="32" width="7" height="7" rx="1.2" fill-opacity="0.16"></rect><rect x="16" y="32" width="7" height="7" rx="1.2" fill-opacity="0.33"></rect><rect x="24" y="32" width="7" height="7" rx="1.2" fill-opacity="0.64"></rect><rect x="32" y="32" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="43.5" cy="35.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="35.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="35.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="40" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="8" y="40" width="7" height="7" rx="1.2" fill-opacity="0.94"></rect><rect x="16" y="40" width="7" height="7" rx="1.2" fill-opacity="0.17"></rect><rect x="24" y="40" width="7" height="7" rx="1.2" fill-opacity="0.52"></rect><rect x="32" y="40" width="7" height="7" rx="1.2" fill-opacity="0.21"></rect><rect x="40" y="40" width="7" height="7" rx="1.2" fill-opacity="0.47"></rect><circle cx="51.5" cy="43.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="43.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="48" width="7" height="7" rx="1.2" fill-opacity="0.31"></rect><rect x="8" y="48" width="7" height="7" rx="1.2" fill-opacity="0.22"></rect><rect x="16" y="48" width="7" height="7" rx="1.2" fill-opacity="0.96"></rect><rect x="24" y="48" width="7" height="7" rx="1.2" fill-opacity="0.25"></rect><rect x="32" y="48" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="40" y="48" width="7" height="7" rx="1.2" fill-opacity="0.33"></rect><rect x="48" y="48" width="7" height="7" rx="1.2" fill-opacity="0.69"></rect><circle cx="59.5" cy="51.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="56" width="7" height="7" rx="1.2" fill-opacity="0.21"></rect><rect x="8" y="56" width="7" height="7" rx="1.2" fill-opacity="0.23"></rect><rect x="16" y="56" width="7" height="7" rx="1.2" fill-opacity="0.40"></rect><rect x="24" y="56" width="7" height="7" rx="1.2" fill-opacity="0.27"></rect><rect x="32" y="56" width="7" height="7" rx="1.2" fill-opacity="0.27"></rect><rect x="40" y="56" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="48" y="56" width="7" height="7" rx="1.2" fill-opacity="0.18"></rect><rect x="56" y="56" width="7" height="7" rx="1.2" fill-opacity="0.82"></rect></svg>
 </div>
 <section id="from-policy-gradients-to-ppo" class="level3 listing-title no-anchor">
 <h3 class="listing-title no-anchor" data-anchor-id="from-policy-gradients-to-ppo"><a href="./posts/from-policy-gradients-to-ppo/index.html">From Policy Gradients to PPO</a></h3>
@@ -539,10 +667,11 @@ window.Quarto = {
 </div>
 </section>
 </div>
-<div class="article-preview" data-index="1" data-categories="TExNcyUyQ1Bvc3QtdHJhaW5pbmclMkNJbnN0cnVjdGlvbiUyMHR1bmluZw==" data-listing-date-sort="1794006000000" data-listing-file-modified-sort="1796680406141" data-listing-date-modified-sort="1796598000000" data-listing-reading-time-sort="43" data-listing-word-count-sort="8433">
+<div class="article-preview" data-index="1" data-categories="TExNcyUyQ1Bvc3QtdHJhaW5pbmclMkNJbnN0cnVjdGlvbiUyMHR1bmluZw==" data-listing-date-sort="1794006000000" data-listing-file-modified-sort="1796673747899" data-listing-date-modified-sort="1796598000000" data-listing-reading-time-sort="43" data-listing-word-count-sort="8433">
 <div class="preview-top">
 <span class="listing-date">Nov 7, 2026</span>
 <span class="listing-reading-time">43 min read</span>
+<svg class="fingerprint" viewbox="0 0 63 63" width="63" height="63" aria-hidden="true" focusable="false"><rect x="0" y="0" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="11.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="19.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="27.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="3.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="8" width="7" height="7" rx="1.2" fill-opacity="0.28"></rect><rect x="8" y="8" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="19.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="27.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="11.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="16" width="7" height="7" rx="1.2" fill-opacity="0.50"></rect><rect x="8" y="16" width="7" height="7" rx="1.2" fill-opacity="0.78"></rect><rect x="16" y="16" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="27.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="19.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="24" width="7" height="7" rx="1.2" fill-opacity="0.21"></rect><rect x="8" y="24" width="7" height="7" rx="1.2" fill-opacity="0.20"></rect><rect x="16" y="24" width="7" height="7" rx="1.2" fill-opacity="0.17"></rect><rect x="24" y="24" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="35.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="27.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="32" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="8" y="32" width="7" height="7" rx="1.2" fill-opacity="0.30"></rect><rect x="16" y="32" width="7" height="7" rx="1.2" fill-opacity="0.38"></rect><rect x="24" y="32" width="7" height="7" rx="1.2" fill-opacity="0.49"></rect><rect x="32" y="32" width="7" height="7" rx="1.2" fill-opacity="0.58"></rect><circle cx="43.5" cy="35.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="35.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="35.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="40" width="7" height="7" rx="1.2" fill-opacity="0.59"></rect><rect x="8" y="40" width="7" height="7" rx="1.2" fill-opacity="0.48"></rect><rect x="16" y="40" width="7" height="7" rx="1.2" fill-opacity="0.17"></rect><rect x="24" y="40" width="7" height="7" rx="1.2" fill-opacity="0.45"></rect><rect x="32" y="40" width="7" height="7" rx="1.2" fill-opacity="0.36"></rect><rect x="40" y="40" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="51.5" cy="43.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="43.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="48" width="7" height="7" rx="1.2" fill-opacity="0.17"></rect><rect x="8" y="48" width="7" height="7" rx="1.2" fill-opacity="0.16"></rect><rect x="16" y="48" width="7" height="7" rx="1.2" fill-opacity="0.30"></rect><rect x="24" y="48" width="7" height="7" rx="1.2" fill-opacity="0.15"></rect><rect x="32" y="48" width="7" height="7" rx="1.2" fill-opacity="0.19"></rect><rect x="40" y="48" width="7" height="7" rx="1.2" fill-opacity="0.16"></rect><rect x="48" y="48" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="59.5" cy="51.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="56" width="7" height="7" rx="1.2" fill-opacity="0.44"></rect><rect x="8" y="56" width="7" height="7" rx="1.2" fill-opacity="0.26"></rect><rect x="16" y="56" width="7" height="7" rx="1.2" fill-opacity="0.27"></rect><rect x="24" y="56" width="7" height="7" rx="1.2" fill-opacity="0.18"></rect><rect x="32" y="56" width="7" height="7" rx="1.2" fill-opacity="0.47"></rect><rect x="40" y="56" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="48" y="56" width="7" height="7" rx="1.2" fill-opacity="0.32"></rect><rect x="56" y="56" width="7" height="7" rx="1.2" fill-opacity="0.38"></rect></svg>
 </div>
 <section id="instruction-fine-tuning-step-by-step-with-qwen" class="level3 listing-title no-anchor">
 <h3 class="listing-title no-anchor" data-anchor-id="instruction-fine-tuning-step-by-step-with-qwen"><a href="./posts/instruction-fine-tuning/index.html">Instruction Fine-Tuning, Step by Step with Qwen</a></h3>
@@ -614,10 +743,11 @@ window.Quarto = {
 <div class="feed-source" aria-hidden="true">
 <div id="listing-feed" class="quarto-listing quarto-listing-container-custom">
 <div class="list article-previews">
-<div class="article-preview" data-index="0" data-categories="UXVhbnRpemF0aW9uJTJDTW9kZWwlMjBjb21wcmVzc2lvbiUyQ1B5VG9yY2g=" data-listing-date-sort="1796079600000" data-listing-file-modified-sort="1796680405728" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="35" data-listing-word-count-sort="6887">
+<div class="article-preview" data-index="0" data-categories="UXVhbnRpemF0aW9uJTJDTW9kZWwlMjBjb21wcmVzc2lvbiUyQ1B5VG9yY2g=" data-listing-date-sort="1796079600000" data-listing-file-modified-sort="1796600651922" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="35" data-listing-word-count-sort="6887">
 <div class="preview-top">
 <span class="listing-date">Dec 1, 2026</span>
 <span class="listing-reading-time">35 min read</span>
+<svg class="fingerprint" viewbox="0 0 63 63" width="63" height="63" aria-hidden="true" focusable="false"><rect x="0" y="0" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="11.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="19.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="27.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="3.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="8" width="7" height="7" rx="1.2" fill-opacity="0.43"></rect><rect x="8" y="8" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="19.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="27.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="11.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="16" width="7" height="7" rx="1.2" fill-opacity="0.16"></rect><rect x="8" y="16" width="7" height="7" rx="1.2" fill-opacity="0.18"></rect><rect x="16" y="16" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="27.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="19.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="24" width="7" height="7" rx="1.2" fill-opacity="0.53"></rect><rect x="8" y="24" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="16" y="24" width="7" height="7" rx="1.2" fill-opacity="0.26"></rect><rect x="24" y="24" width="7" height="7" rx="1.2" fill-opacity="0.20"></rect><circle cx="35.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="27.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="32" width="7" height="7" rx="1.2" fill-opacity="0.16"></rect><rect x="8" y="32" width="7" height="7" rx="1.2" fill-opacity="0.22"></rect><rect x="16" y="32" width="7" height="7" rx="1.2" fill-opacity="0.15"></rect><rect x="24" y="32" width="7" height="7" rx="1.2" fill-opacity="0.15"></rect><rect x="32" y="32" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="43.5" cy="35.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="35.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="35.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="40" width="7" height="7" rx="1.2" fill-opacity="0.18"></rect><rect x="8" y="40" width="7" height="7" rx="1.2" fill-opacity="0.36"></rect><rect x="16" y="40" width="7" height="7" rx="1.2" fill-opacity="0.20"></rect><rect x="24" y="40" width="7" height="7" rx="1.2" fill-opacity="0.34"></rect><rect x="32" y="40" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="40" y="40" width="7" height="7" rx="1.2" fill-opacity="0.32"></rect><circle cx="51.5" cy="43.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="43.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="48" width="7" height="7" rx="1.2" fill-opacity="0.24"></rect><rect x="8" y="48" width="7" height="7" rx="1.2" fill-opacity="0.24"></rect><rect x="16" y="48" width="7" height="7" rx="1.2" fill-opacity="0.15"></rect><rect x="24" y="48" width="7" height="7" rx="1.2" fill-opacity="0.18"></rect><rect x="32" y="48" width="7" height="7" rx="1.2" fill-opacity="0.16"></rect><rect x="40" y="48" width="7" height="7" rx="1.2" fill-opacity="0.19"></rect><rect x="48" y="48" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="59.5" cy="51.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="56" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="8" y="56" width="7" height="7" rx="1.2" fill-opacity="0.34"></rect><rect x="16" y="56" width="7" height="7" rx="1.2" fill-opacity="0.26"></rect><rect x="24" y="56" width="7" height="7" rx="1.2" fill-opacity="0.26"></rect><rect x="32" y="56" width="7" height="7" rx="1.2" fill-opacity="0.21"></rect><rect x="40" y="56" width="7" height="7" rx="1.2" fill-opacity="0.20"></rect><rect x="48" y="56" width="7" height="7" rx="1.2" fill-opacity="0.86"></rect><rect x="56" y="56" width="7" height="7" rx="1.2" fill-opacity="0.77"></rect></svg>
 </div>
 <section id="beyond-round-to-nearest-understanding-adaround-quantization-from-scratch-1" class="level3 listing-title no-anchor">
 <h3 class="listing-title no-anchor" data-anchor-id="beyond-round-to-nearest-understanding-adaround-quantization-from-scratch-1"><a href="./posts/adaround-quantization/index.html">Beyond Round-to-Nearest: Understanding AdaRound Quantization from Scratch</a></h3>
@@ -632,10 +762,11 @@ window.Quarto = {
 </div>
 </section>
 </div>
-<div class="article-preview" data-index="1" data-categories="UmVpbmZvcmNlbWVudCUyMGxlYXJuaW5nJTJDT3B0aW1pemF0aW9uJTJDUG9zdC10cmFpbmluZw==" data-listing-date-sort="1795561200000" data-listing-file-modified-sort="1796680405977" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="52" data-listing-word-count-sort="10247">
+<div class="article-preview" data-index="1" data-categories="UmVpbmZvcmNlbWVudCUyMGxlYXJuaW5nJTJDT3B0aW1pemF0aW9uJTJDUG9zdC10cmFpbmluZw==" data-listing-date-sort="1795561200000" data-listing-file-modified-sort="1796692681432" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="52" data-listing-word-count-sort="10255">
 <div class="preview-top">
 <span class="listing-date">Nov 25, 2026</span>
 <span class="listing-reading-time">52 min read</span>
+<svg class="fingerprint" viewbox="0 0 63 63" width="63" height="63" aria-hidden="true" focusable="false"><rect x="0" y="0" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="11.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="19.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="27.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="3.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="8" width="7" height="7" rx="1.2" fill-opacity="0.20"></rect><rect x="8" y="8" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="19.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="27.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="11.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="16" width="7" height="7" rx="1.2" fill-opacity="0.20"></rect><rect x="8" y="16" width="7" height="7" rx="1.2" fill-opacity="0.55"></rect><rect x="16" y="16" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="27.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="19.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="24" width="7" height="7" rx="1.2" fill-opacity="0.15"></rect><rect x="8" y="24" width="7" height="7" rx="1.2" fill-opacity="0.15"></rect><rect x="16" y="24" width="7" height="7" rx="1.2" fill-opacity="0.14"></rect><rect x="24" y="24" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="35.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="27.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="32" width="7" height="7" rx="1.2" fill-opacity="0.26"></rect><rect x="8" y="32" width="7" height="7" rx="1.2" fill-opacity="0.16"></rect><rect x="16" y="32" width="7" height="7" rx="1.2" fill-opacity="0.33"></rect><rect x="24" y="32" width="7" height="7" rx="1.2" fill-opacity="0.64"></rect><rect x="32" y="32" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="43.5" cy="35.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="35.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="35.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="40" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="8" y="40" width="7" height="7" rx="1.2" fill-opacity="0.94"></rect><rect x="16" y="40" width="7" height="7" rx="1.2" fill-opacity="0.17"></rect><rect x="24" y="40" width="7" height="7" rx="1.2" fill-opacity="0.52"></rect><rect x="32" y="40" width="7" height="7" rx="1.2" fill-opacity="0.21"></rect><rect x="40" y="40" width="7" height="7" rx="1.2" fill-opacity="0.47"></rect><circle cx="51.5" cy="43.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="43.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="48" width="7" height="7" rx="1.2" fill-opacity="0.31"></rect><rect x="8" y="48" width="7" height="7" rx="1.2" fill-opacity="0.22"></rect><rect x="16" y="48" width="7" height="7" rx="1.2" fill-opacity="0.96"></rect><rect x="24" y="48" width="7" height="7" rx="1.2" fill-opacity="0.25"></rect><rect x="32" y="48" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="40" y="48" width="7" height="7" rx="1.2" fill-opacity="0.33"></rect><rect x="48" y="48" width="7" height="7" rx="1.2" fill-opacity="0.69"></rect><circle cx="59.5" cy="51.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="56" width="7" height="7" rx="1.2" fill-opacity="0.21"></rect><rect x="8" y="56" width="7" height="7" rx="1.2" fill-opacity="0.23"></rect><rect x="16" y="56" width="7" height="7" rx="1.2" fill-opacity="0.40"></rect><rect x="24" y="56" width="7" height="7" rx="1.2" fill-opacity="0.27"></rect><rect x="32" y="56" width="7" height="7" rx="1.2" fill-opacity="0.27"></rect><rect x="40" y="56" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="48" y="56" width="7" height="7" rx="1.2" fill-opacity="0.18"></rect><rect x="56" y="56" width="7" height="7" rx="1.2" fill-opacity="0.82"></rect></svg>
 </div>
 <section id="from-policy-gradients-to-ppo-1" class="level3 listing-title no-anchor">
 <h3 class="listing-title no-anchor" data-anchor-id="from-policy-gradients-to-ppo-1"><a href="./posts/from-policy-gradients-to-ppo/index.html">From Policy Gradients to PPO</a></h3>
@@ -650,10 +781,11 @@ window.Quarto = {
 </div>
 </section>
 </div>
-<div class="article-preview" data-index="2" data-categories="TExNcyUyQ1Bvc3QtdHJhaW5pbmclMkNJbnN0cnVjdGlvbiUyMHR1bmluZw==" data-listing-date-sort="1794006000000" data-listing-file-modified-sort="1796680406141" data-listing-date-modified-sort="1796598000000" data-listing-reading-time-sort="43" data-listing-word-count-sort="8433">
+<div class="article-preview" data-index="2" data-categories="TExNcyUyQ1Bvc3QtdHJhaW5pbmclMkNJbnN0cnVjdGlvbiUyMHR1bmluZw==" data-listing-date-sort="1794006000000" data-listing-file-modified-sort="1796673747899" data-listing-date-modified-sort="1796598000000" data-listing-reading-time-sort="43" data-listing-word-count-sort="8433">
 <div class="preview-top">
 <span class="listing-date">Nov 7, 2026</span>
 <span class="listing-reading-time">43 min read</span>
+<svg class="fingerprint" viewbox="0 0 63 63" width="63" height="63" aria-hidden="true" focusable="false"><rect x="0" y="0" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="11.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="19.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="27.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="3.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="3.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="8" width="7" height="7" rx="1.2" fill-opacity="0.28"></rect><rect x="8" y="8" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="19.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="27.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="11.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="11.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="16" width="7" height="7" rx="1.2" fill-opacity="0.50"></rect><rect x="8" y="16" width="7" height="7" rx="1.2" fill-opacity="0.78"></rect><rect x="16" y="16" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="27.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="35.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="19.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="19.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="24" width="7" height="7" rx="1.2" fill-opacity="0.21"></rect><rect x="8" y="24" width="7" height="7" rx="1.2" fill-opacity="0.20"></rect><rect x="16" y="24" width="7" height="7" rx="1.2" fill-opacity="0.17"></rect><rect x="24" y="24" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="35.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="43.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="27.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="27.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="32" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="8" y="32" width="7" height="7" rx="1.2" fill-opacity="0.30"></rect><rect x="16" y="32" width="7" height="7" rx="1.2" fill-opacity="0.38"></rect><rect x="24" y="32" width="7" height="7" rx="1.2" fill-opacity="0.49"></rect><rect x="32" y="32" width="7" height="7" rx="1.2" fill-opacity="0.58"></rect><circle cx="43.5" cy="35.5" r=".85" fill-opacity=".28"></circle><circle cx="51.5" cy="35.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="35.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="40" width="7" height="7" rx="1.2" fill-opacity="0.59"></rect><rect x="8" y="40" width="7" height="7" rx="1.2" fill-opacity="0.48"></rect><rect x="16" y="40" width="7" height="7" rx="1.2" fill-opacity="0.17"></rect><rect x="24" y="40" width="7" height="7" rx="1.2" fill-opacity="0.45"></rect><rect x="32" y="40" width="7" height="7" rx="1.2" fill-opacity="0.36"></rect><rect x="40" y="40" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="51.5" cy="43.5" r=".85" fill-opacity=".28"></circle><circle cx="59.5" cy="43.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="48" width="7" height="7" rx="1.2" fill-opacity="0.17"></rect><rect x="8" y="48" width="7" height="7" rx="1.2" fill-opacity="0.16"></rect><rect x="16" y="48" width="7" height="7" rx="1.2" fill-opacity="0.30"></rect><rect x="24" y="48" width="7" height="7" rx="1.2" fill-opacity="0.15"></rect><rect x="32" y="48" width="7" height="7" rx="1.2" fill-opacity="0.19"></rect><rect x="40" y="48" width="7" height="7" rx="1.2" fill-opacity="0.16"></rect><rect x="48" y="48" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><circle cx="59.5" cy="51.5" r=".85" fill-opacity=".28"></circle><rect x="0" y="56" width="7" height="7" rx="1.2" fill-opacity="0.44"></rect><rect x="8" y="56" width="7" height="7" rx="1.2" fill-opacity="0.26"></rect><rect x="16" y="56" width="7" height="7" rx="1.2" fill-opacity="0.27"></rect><rect x="24" y="56" width="7" height="7" rx="1.2" fill-opacity="0.18"></rect><rect x="32" y="56" width="7" height="7" rx="1.2" fill-opacity="0.47"></rect><rect x="40" y="56" width="7" height="7" rx="1.2" fill-opacity="1.00"></rect><rect x="48" y="56" width="7" height="7" rx="1.2" fill-opacity="0.32"></rect><rect x="56" y="56" width="7" height="7" rx="1.2" fill-opacity="0.38"></rect></svg>
 </div>
 <section id="instruction-fine-tuning-step-by-step-with-qwen-1" class="level3 listing-title no-anchor">
 <h3 class="listing-title no-anchor" data-anchor-id="instruction-fine-tuning-step-by-step-with-qwen-1"><a href="./posts/instruction-fine-tuning/index.html">Instruction Fine-Tuning, Step by Step with Qwen</a></h3>
@@ -831,6 +963,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // to date by hand. Change the author card's text here; it matches the home page byline.
 
+// The page's fingerprint (article-preview.ejs) also comes from that listing, Projects for a project
+
+// page: it is shown beside the title and on the "Keep reading" cards.
+
 document.addEventListener("DOMContentLoaded", async () => {
 
   const main = document.querySelector("main.content");
@@ -861,7 +997,45 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   main.append(author);
 
-  if (!location.pathname.includes("/posts/")) return;
+  const isArticle = location.pathname.includes("/posts/");
+
+  const placePrint = (row) => {
+
+    const print = row?.querySelector(".fingerprint");
+
+    const header = document.querySelector("#title-block-header");
+
+    if (!print || !header || header.querySelector(".fingerprint")) return;
+
+    (header.querySelector(".quarto-title-meta") || header).append(document.importNode(print, true));
+
+    document.dispatchEvent(new Event("soussou:prints"));   // assets/signature.html fills it as the page is read
+
+  };
+
+  if (!isArticle) {
+
+    try {
+
+      const response = await fetch(page("projects.html"));
+
+      if (!response.ok) return;
+
+      const projects = new DOMParser().parseFromString(await response.text(), "text/html");
+
+      placePrint([...projects.querySelectorAll(".article-preview")].find((row) => {
+
+        const link = row.querySelector(".listing-title a");
+
+        return link && clean(new URL(link.getAttribute("href"), page("projects.html")).href) === clean(location.href);
+
+      }));
+
+    } catch (error) { /* offline: no fingerprint */ }
+
+    return;
+
+  }
 
 
 
@@ -903,6 +1077,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
           description: row.querySelector(".listing-description")?.textContent.trim() || "",
 
+          row,
+
         };
 
       }).filter(Boolean);
@@ -910,6 +1086,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       const here = posts.findIndex((post) => clean(post.href) === clean(location.href));
 
       if (here !== -1) {
+
+        placePrint(posts[here].row);
 
         const links = document.createElement("div");
 
@@ -928,6 +1106,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (text) card.append(Object.assign(document.createElement("span"), { className, textContent: text }));
 
           });
+
+          const print = post.row.querySelector(".fingerprint");
+
+          if (print) card.prepend(document.importNode(print, true));
 
           links.append(card);
 
@@ -954,6 +1136,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   nav.append(follow);
 
   main.append(nav);
+
+  document.dispatchEvent(new Event("soussou:prints"));
 
 });
 
@@ -1037,6 +1221,42 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.body.prepend(bar);
 
+  // How far the reader got is kept in this browser only (localStorage, never sent anywhere), so the
+
+  // page's fingerprint can fill as it is read and the listings can mark it (assets/signature.html).
+
+  const key = "soussou-reading";
+
+  const page = location.pathname.replace(/index\.html$/, "");
+
+  const load = () => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (error) { return {}; } };
+
+  let best = load()[page]?.p || 0;
+
+  let saved = best;
+
+  const save = () => {
+
+    if (best - saved < 0.01 && !(best >= 0.97 && saved < 0.97)) return;
+
+    try {
+
+      const all = load();
+
+      all[page] = { p: Math.round(best * 100) / 100, t: Date.now() };
+
+      localStorage.setItem(key, JSON.stringify(all));
+
+      saved = best;
+
+    } catch (error) { /* storage blocked or full: the page still reads the same */ }
+
+  };
+
+  window.addEventListener("pagehide", save);
+
+
+
   let queued = false;
 
   const update = () => {
@@ -1052,6 +1272,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const done = travel > 0 ? Math.min(1, Math.max(0, -box.top / travel)) : 1;
 
     bar.style.transform = `scaleX(${done})`;
+
+    if (done > best) {
+
+      best = done;
+
+      save();
+
+    }
+
+    document.dispatchEvent(new CustomEvent("soussou:progress", { detail: { page, now: done, best } }));
 
   };
 
@@ -1090,6 +1320,262 @@ document.addEventListener("DOMContentLoaded", () => {
     first.parentNode.insertBefore(label, first);
 
   });
+
+});
+
+</script>
+
+<script>
+
+// Small touches that give the site its signature (styles.css, "Signature"):
+
+// - the navbar logo draws its "s" and drops its dot, on the first page of a visit only;
+
+// - coloured symbols: hovering one symbol of an equation lights up every place it appears,
+
+//   in the equations and in the sentences that define it (markup in STYLE.md, "Math").
+
+// Without JavaScript the logo is the plain image and the symbols keep their colours.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  const mark = `<svg viewBox="0 0 32 32" width="22" height="22" role="img" aria-label="soussou. home">
+
+    <path pathLength="1" d="M22.5 7.5C19.5 4.3 9.5 4.5 8.5 10C7.1 17.3 23.1 14.7 22 22C21.2 27.5 11.3 28 7.5 24.5" fill="none" stroke="#315FAD" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <circle cx="28" cy="26" r="1.8" fill="#315FAD"/></svg>`;
+
+  let firstView = false;
+
+  try {
+
+    firstView = !sessionStorage.getItem("soussou-logo");
+
+    sessionStorage.setItem("soussou-logo", "1");
+
+  } catch (error) { /* storage blocked: keep the logo still */ }
+
+  document.querySelectorAll("#quarto-header img.navbar-logo").forEach((img) => {
+
+    const holder = document.createElement("template");
+
+    holder.innerHTML = mark;
+
+    const svg = holder.content.firstElementChild;
+
+    svg.setAttribute("class", img.className + (firstView ? " is-drawing" : ""));
+
+    img.replaceWith(svg);
+
+  });
+
+
+
+  const main = document.querySelector("main.content");
+
+  if (!main) return;
+
+  const symbolOf = (target) => {
+
+    const element = target instanceof Element ? target.closest('[class*="sym-"]') : null;
+
+    const name = element && [...element.classList].find((c) => /^sym-[1-5]$/.test(c));
+
+    return name ? name.slice(4) : "";
+
+  };
+
+  const show = (event) => {
+
+    const symbol = symbolOf(event.target);
+
+    if (symbol) main.dataset.sym = symbol; else delete main.dataset.sym;
+
+  };
+
+  main.addEventListener("pointerover", show);
+
+  main.addEventListener("focusin", show);
+
+  main.addEventListener("pointerleave", () => delete main.dataset.sym);
+
+});
+
+
+
+// Reading trace. assets/reading-aids.html keeps, in this browser only, how far each article and
+
+// project page was read. Here every fingerprint shows it: on the page being read, the matrix fills
+
+// cell by cell as the reader goes down (in the byline row and beside the table of contents); in
+
+// the listings, a started page shows how far it got and a finished one is marked "Read". Pages
+
+// never opened keep their full fingerprint. Fingerprints added later (assets/read-next.html, the
+
+// Topics map) announce themselves with the "soussou:prints" event.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  const strip = (path) => path.replace(/index\.html$/, "");
+
+  const here = strip(location.pathname);
+
+  const isPage = document.body.classList.contains("journal-post");
+
+  const pathOf = (href) => {
+
+    try {
+
+      const url = new URL(href, location.href);
+
+      return url.origin === location.origin ? strip(url.pathname) : "";
+
+    } catch (error) { return ""; }
+
+  };
+
+  const read = (key) => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (error) { return {}; } };
+
+  let live = null;   // the furthest point reached on this page, sent by reading-aids.html
+
+
+
+  const targetOf = (svg) => {
+
+    if (svg.closest("#title-block-header, #TOC")) return isPage ? here : "";
+
+    const box = svg.closest(".article-preview, .read-next-card, .topic-map .article");
+
+    if (!box) return "";
+
+    const link = box.matches("a") ? box : box.querySelector(".listing-title a");
+
+    return link ? pathOf(link.getAttribute("href") || "") : "";
+
+  };
+
+  const fill = (svg, p) => {
+
+    const cells = svg.querySelectorAll("rect");
+
+    const done = p != null && p >= 0.97;
+
+    const lit = p == null || done ? cells.length : Math.max(1, Math.round(p * cells.length));
+
+    cells.forEach((cell, i) => cell.classList.toggle("fp-dim", i >= lit));
+
+    svg.classList.toggle("is-read", done);
+
+  };
+
+  const paint = () => {
+
+    const all = read("soussou-reading");
+
+    document.querySelectorAll("svg.fingerprint").forEach((svg) => {
+
+      const path = targetOf(svg);
+
+      if (!path) return;
+
+      fill(svg, path === here ? (live ?? all[path]?.p ?? 0) : all[path]?.p);
+
+    });
+
+    document.querySelectorAll(".article-preview").forEach((row) => {
+
+      const link = row.querySelector(".listing-title a");
+
+      const host = row.querySelector(".preview-top, .paper-meta");
+
+      if (!link || !host) return;
+
+      const p = all[pathOf(link.getAttribute("href") || "")]?.p;
+
+      let tag = host.querySelector(".listing-progress");
+
+      if (!p) { tag?.remove(); return; }
+
+      if (!tag) {
+
+        tag = Object.assign(document.createElement("span"), { className: "listing-progress" });
+
+        host.insertBefore(tag, host.querySelector(".fingerprint"));
+
+      }
+
+      tag.textContent = p >= 0.97 ? "Read" : `${Math.round(p * 100)}% read`;
+
+      tag.classList.toggle("is-done", p >= 0.97);
+
+    });
+
+  };
+
+  // The page's own fingerprint also sits beside "On this page", which stays in view while reading.
+
+  const tocPrint = () => {
+
+    const title = document.querySelector("#TOC #toc-title");
+
+    const print = document.querySelector("#title-block-header .fingerprint");
+
+    if (!isPage || !title || !print || title.querySelector(".fingerprint")) return;
+
+    title.append(print.cloneNode(true));
+
+  };
+
+  // Listings remember their fingerprints, so an article can show its own at once (page-transitions.html).
+
+  const remember = () => {
+
+    const rows = document.querySelectorAll(".article-preview");
+
+    if (!rows.length) return;
+
+    const prints = read("soussou-prints");
+
+    rows.forEach((row) => {
+
+      const link = row.querySelector(".listing-title a"), print = row.querySelector(".fingerprint");
+
+      if (link && print) prints[pathOf(link.getAttribute("href") || "")] = print.innerHTML.replace(/ class="(fp-dim)?"/g, "");
+
+    });
+
+    try { localStorage.setItem("soussou-prints", JSON.stringify(prints)); } catch (error) { /* storage blocked */ }
+
+  };
+
+
+
+  let queued = false;
+
+  const schedule = () => {
+
+    if (queued) return;
+
+    queued = true;
+
+    requestAnimationFrame(() => { queued = false; tocPrint(); paint(); });
+
+  };
+
+  document.addEventListener("soussou:progress", (event) => { live = event.detail.best; schedule(); });
+
+  document.addEventListener("soussou:prints", schedule);
+
+  window.addEventListener("storage", schedule);     // another tab read something
+
+  window.addEventListener("pageshow", schedule);    // back to a listing from the browser cache
+
+  window.addEventListener("pagereveal", schedule);  // page-transitions.html may add the page's fingerprint
+
+  remember();
+
+  schedule();
 
 });
 

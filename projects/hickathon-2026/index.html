@@ -138,6 +138,126 @@ div.csl-indent {
     "search-label": "Search"
   }
 }</script>
+<!-- Page transitions (styles.css, "Page transitions"). Opening an article from a listing or a
+
+     "Keep reading" card moves its fingerprint and its title to their place on the article, with the
+
+     browser's cross-document view transitions; every other link fades. Browsers without them, and
+
+     readers who ask for reduced motion, get ordinary page loads.
+
+     The article's title block must be parsed before the new page is first drawn: -->
+
+<link rel="expect" href="#title-block-header" blocking="render">
+
+<script>
+
+(() => {
+
+  const strip = (path) => path.replace(/index\.html$/, "");
+
+  const pathOf = (href) => {
+
+    try {
+
+      const url = new URL(href, location.href);
+
+      return url.origin === location.origin ? strip(url.pathname) : "";
+
+    } catch (error) { return ""; }
+
+  };
+
+  const prints = () => { try { return JSON.parse(localStorage.getItem("soussou-prints")) || {}; } catch (error) { return {}; } };
+
+  const name = (element, value) => { if (element) element.style.viewTransitionName = value; return element; };
+
+  const clearAfter = (transition, elements) => {
+
+    transition.ready.catch(() => {});   // skipped, e.g. in a background tab: the page simply loads
+
+    transition.finished.finally(() => elements.forEach((element) => name(element, "")));
+
+  };
+
+
+
+  // Old page: name the fingerprint and title of the article being opened.
+
+  window.addEventListener("pageswap", (event) => {
+
+    const transition = event.viewTransition, to = event.activation?.entry?.url;
+
+    if (!transition || !to) return;
+
+    const target = pathOf(to);
+
+    const link = [...document.querySelectorAll(".article-preview .listing-title a, a.read-next-card")].find((a) => pathOf(a.href) === target);
+
+    if (!link) return;
+
+    const box = link.closest(".article-preview, .read-next-card");
+
+    const print = box.querySelector("svg.fingerprint");
+
+    const title = box.matches(".read-next-card") ? box.querySelector(".read-next-title") : link;
+
+    if (print) {
+
+      try {
+
+        const all = prints();
+
+        all[target] = print.innerHTML.replace(/ class="(fp-dim)?"/g, "");
+
+        localStorage.setItem("soussou-prints", JSON.stringify(all));
+
+      } catch (error) { /* storage blocked: the title still moves */ }
+
+    }
+
+    clearAfter(transition, [name(print, "article-print"), name(title, "article-title")]);
+
+  });
+
+
+
+  // New page: an article or project page shows its fingerprint at once (read-next.html would
+
+  // otherwise add it after fetching the listing), then names it and the title to match.
+
+  window.addEventListener("pagereveal", (event) => {
+
+    const header = document.getElementById("title-block-header");
+
+    if (!header || !document.body?.classList.contains("journal-post")) return;
+
+    let print = header.querySelector(".fingerprint");
+
+    const cached = prints()[strip(location.pathname)];
+
+    if (!print && cached) {
+
+      const holder = document.createElement("template");
+
+      holder.innerHTML = `<svg class="fingerprint" viewBox="0 0 63 63" width="63" height="63" aria-hidden="true" focusable="false">${cached}</svg>`;
+
+      print = holder.content.firstElementChild;
+
+      (header.querySelector(".quarto-title-meta") || header).append(print);
+
+      document.dispatchEvent(new Event("soussou:prints"));   // assets/signature.html fills it
+
+    }
+
+    if (event.viewTransition) clearAfter(event.viewTransition, [name(print, "article-print"), name(header.querySelector(".title"), "article-title")]);
+
+  });
+
+})();
+
+</script>
+
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -1369,6 +1489,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // to date by hand. Change the author card's text here; it matches the home page byline.
 
+// The page's fingerprint (article-preview.ejs) also comes from that listing, Projects for a project
+
+// page: it is shown beside the title and on the "Keep reading" cards.
+
 document.addEventListener("DOMContentLoaded", async () => {
 
   const main = document.querySelector("main.content");
@@ -1399,7 +1523,45 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   main.append(author);
 
-  if (!location.pathname.includes("/posts/")) return;
+  const isArticle = location.pathname.includes("/posts/");
+
+  const placePrint = (row) => {
+
+    const print = row?.querySelector(".fingerprint");
+
+    const header = document.querySelector("#title-block-header");
+
+    if (!print || !header || header.querySelector(".fingerprint")) return;
+
+    (header.querySelector(".quarto-title-meta") || header).append(document.importNode(print, true));
+
+    document.dispatchEvent(new Event("soussou:prints"));   // assets/signature.html fills it as the page is read
+
+  };
+
+  if (!isArticle) {
+
+    try {
+
+      const response = await fetch(page("projects.html"));
+
+      if (!response.ok) return;
+
+      const projects = new DOMParser().parseFromString(await response.text(), "text/html");
+
+      placePrint([...projects.querySelectorAll(".article-preview")].find((row) => {
+
+        const link = row.querySelector(".listing-title a");
+
+        return link && clean(new URL(link.getAttribute("href"), page("projects.html")).href) === clean(location.href);
+
+      }));
+
+    } catch (error) { /* offline: no fingerprint */ }
+
+    return;
+
+  }
 
 
 
@@ -1441,6 +1603,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
           description: row.querySelector(".listing-description")?.textContent.trim() || "",
 
+          row,
+
         };
 
       }).filter(Boolean);
@@ -1448,6 +1612,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       const here = posts.findIndex((post) => clean(post.href) === clean(location.href));
 
       if (here !== -1) {
+
+        placePrint(posts[here].row);
 
         const links = document.createElement("div");
 
@@ -1466,6 +1632,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (text) card.append(Object.assign(document.createElement("span"), { className, textContent: text }));
 
           });
+
+          const print = post.row.querySelector(".fingerprint");
+
+          if (print) card.prepend(document.importNode(print, true));
 
           links.append(card);
 
@@ -1492,6 +1662,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   nav.append(follow);
 
   main.append(nav);
+
+  document.dispatchEvent(new Event("soussou:prints"));
 
 });
 
@@ -1575,6 +1747,42 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.body.prepend(bar);
 
+  // How far the reader got is kept in this browser only (localStorage, never sent anywhere), so the
+
+  // page's fingerprint can fill as it is read and the listings can mark it (assets/signature.html).
+
+  const key = "soussou-reading";
+
+  const page = location.pathname.replace(/index\.html$/, "");
+
+  const load = () => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (error) { return {}; } };
+
+  let best = load()[page]?.p || 0;
+
+  let saved = best;
+
+  const save = () => {
+
+    if (best - saved < 0.01 && !(best >= 0.97 && saved < 0.97)) return;
+
+    try {
+
+      const all = load();
+
+      all[page] = { p: Math.round(best * 100) / 100, t: Date.now() };
+
+      localStorage.setItem(key, JSON.stringify(all));
+
+      saved = best;
+
+    } catch (error) { /* storage blocked or full: the page still reads the same */ }
+
+  };
+
+  window.addEventListener("pagehide", save);
+
+
+
   let queued = false;
 
   const update = () => {
@@ -1590,6 +1798,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const done = travel > 0 ? Math.min(1, Math.max(0, -box.top / travel)) : 1;
 
     bar.style.transform = `scaleX(${done})`;
+
+    if (done > best) {
+
+      best = done;
+
+      save();
+
+    }
+
+    document.dispatchEvent(new CustomEvent("soussou:progress", { detail: { page, now: done, best } }));
 
   };
 
@@ -1628,6 +1846,262 @@ document.addEventListener("DOMContentLoaded", () => {
     first.parentNode.insertBefore(label, first);
 
   });
+
+});
+
+</script>
+
+<script>
+
+// Small touches that give the site its signature (styles.css, "Signature"):
+
+// - the navbar logo draws its "s" and drops its dot, on the first page of a visit only;
+
+// - coloured symbols: hovering one symbol of an equation lights up every place it appears,
+
+//   in the equations and in the sentences that define it (markup in STYLE.md, "Math").
+
+// Without JavaScript the logo is the plain image and the symbols keep their colours.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  const mark = `<svg viewBox="0 0 32 32" width="22" height="22" role="img" aria-label="soussou. home">
+
+    <path pathLength="1" d="M22.5 7.5C19.5 4.3 9.5 4.5 8.5 10C7.1 17.3 23.1 14.7 22 22C21.2 27.5 11.3 28 7.5 24.5" fill="none" stroke="#315FAD" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <circle cx="28" cy="26" r="1.8" fill="#315FAD"/></svg>`;
+
+  let firstView = false;
+
+  try {
+
+    firstView = !sessionStorage.getItem("soussou-logo");
+
+    sessionStorage.setItem("soussou-logo", "1");
+
+  } catch (error) { /* storage blocked: keep the logo still */ }
+
+  document.querySelectorAll("#quarto-header img.navbar-logo").forEach((img) => {
+
+    const holder = document.createElement("template");
+
+    holder.innerHTML = mark;
+
+    const svg = holder.content.firstElementChild;
+
+    svg.setAttribute("class", img.className + (firstView ? " is-drawing" : ""));
+
+    img.replaceWith(svg);
+
+  });
+
+
+
+  const main = document.querySelector("main.content");
+
+  if (!main) return;
+
+  const symbolOf = (target) => {
+
+    const element = target instanceof Element ? target.closest('[class*="sym-"]') : null;
+
+    const name = element && [...element.classList].find((c) => /^sym-[1-5]$/.test(c));
+
+    return name ? name.slice(4) : "";
+
+  };
+
+  const show = (event) => {
+
+    const symbol = symbolOf(event.target);
+
+    if (symbol) main.dataset.sym = symbol; else delete main.dataset.sym;
+
+  };
+
+  main.addEventListener("pointerover", show);
+
+  main.addEventListener("focusin", show);
+
+  main.addEventListener("pointerleave", () => delete main.dataset.sym);
+
+});
+
+
+
+// Reading trace. assets/reading-aids.html keeps, in this browser only, how far each article and
+
+// project page was read. Here every fingerprint shows it: on the page being read, the matrix fills
+
+// cell by cell as the reader goes down (in the byline row and beside the table of contents); in
+
+// the listings, a started page shows how far it got and a finished one is marked "Read". Pages
+
+// never opened keep their full fingerprint. Fingerprints added later (assets/read-next.html, the
+
+// Topics map) announce themselves with the "soussou:prints" event.
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  const strip = (path) => path.replace(/index\.html$/, "");
+
+  const here = strip(location.pathname);
+
+  const isPage = document.body.classList.contains("journal-post");
+
+  const pathOf = (href) => {
+
+    try {
+
+      const url = new URL(href, location.href);
+
+      return url.origin === location.origin ? strip(url.pathname) : "";
+
+    } catch (error) { return ""; }
+
+  };
+
+  const read = (key) => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (error) { return {}; } };
+
+  let live = null;   // the furthest point reached on this page, sent by reading-aids.html
+
+
+
+  const targetOf = (svg) => {
+
+    if (svg.closest("#title-block-header, #TOC")) return isPage ? here : "";
+
+    const box = svg.closest(".article-preview, .read-next-card, .topic-map .article");
+
+    if (!box) return "";
+
+    const link = box.matches("a") ? box : box.querySelector(".listing-title a");
+
+    return link ? pathOf(link.getAttribute("href") || "") : "";
+
+  };
+
+  const fill = (svg, p) => {
+
+    const cells = svg.querySelectorAll("rect");
+
+    const done = p != null && p >= 0.97;
+
+    const lit = p == null || done ? cells.length : Math.max(1, Math.round(p * cells.length));
+
+    cells.forEach((cell, i) => cell.classList.toggle("fp-dim", i >= lit));
+
+    svg.classList.toggle("is-read", done);
+
+  };
+
+  const paint = () => {
+
+    const all = read("soussou-reading");
+
+    document.querySelectorAll("svg.fingerprint").forEach((svg) => {
+
+      const path = targetOf(svg);
+
+      if (!path) return;
+
+      fill(svg, path === here ? (live ?? all[path]?.p ?? 0) : all[path]?.p);
+
+    });
+
+    document.querySelectorAll(".article-preview").forEach((row) => {
+
+      const link = row.querySelector(".listing-title a");
+
+      const host = row.querySelector(".preview-top, .paper-meta");
+
+      if (!link || !host) return;
+
+      const p = all[pathOf(link.getAttribute("href") || "")]?.p;
+
+      let tag = host.querySelector(".listing-progress");
+
+      if (!p) { tag?.remove(); return; }
+
+      if (!tag) {
+
+        tag = Object.assign(document.createElement("span"), { className: "listing-progress" });
+
+        host.insertBefore(tag, host.querySelector(".fingerprint"));
+
+      }
+
+      tag.textContent = p >= 0.97 ? "Read" : `${Math.round(p * 100)}% read`;
+
+      tag.classList.toggle("is-done", p >= 0.97);
+
+    });
+
+  };
+
+  // The page's own fingerprint also sits beside "On this page", which stays in view while reading.
+
+  const tocPrint = () => {
+
+    const title = document.querySelector("#TOC #toc-title");
+
+    const print = document.querySelector("#title-block-header .fingerprint");
+
+    if (!isPage || !title || !print || title.querySelector(".fingerprint")) return;
+
+    title.append(print.cloneNode(true));
+
+  };
+
+  // Listings remember their fingerprints, so an article can show its own at once (page-transitions.html).
+
+  const remember = () => {
+
+    const rows = document.querySelectorAll(".article-preview");
+
+    if (!rows.length) return;
+
+    const prints = read("soussou-prints");
+
+    rows.forEach((row) => {
+
+      const link = row.querySelector(".listing-title a"), print = row.querySelector(".fingerprint");
+
+      if (link && print) prints[pathOf(link.getAttribute("href") || "")] = print.innerHTML.replace(/ class="(fp-dim)?"/g, "");
+
+    });
+
+    try { localStorage.setItem("soussou-prints", JSON.stringify(prints)); } catch (error) { /* storage blocked */ }
+
+  };
+
+
+
+  let queued = false;
+
+  const schedule = () => {
+
+    if (queued) return;
+
+    queued = true;
+
+    requestAnimationFrame(() => { queued = false; tocPrint(); paint(); });
+
+  };
+
+  document.addEventListener("soussou:progress", (event) => { live = event.detail.best; schedule(); });
+
+  document.addEventListener("soussou:prints", schedule);
+
+  window.addEventListener("storage", schedule);     // another tab read something
+
+  window.addEventListener("pageshow", schedule);    // back to a listing from the browser cache
+
+  window.addEventListener("pagereveal", schedule);  // page-transitions.html may add the page's fingerprint
+
+  remember();
+
+  schedule();
 
 });
 

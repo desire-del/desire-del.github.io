@@ -185,12 +185,11 @@ main.content .article-previews .article-preview h3.listing-title {
 .article-preview .listing-includes { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .8rem 0 0; }
 .article-preview .listing-includes li { display: inline-flex; align-items: center; gap: .35rem; margin: 0; padding: .18rem .62rem; border-radius: 999px; background: var(--wash); font-size: .78rem; font-weight: 500; line-height: 1.4; color: var(--ink-soft); }
 .article-preview .listing-includes .bi { color: var(--accent); font-size: .9em; }
-/* The featured article shows its key figure (front matter  key-figure:) across the row, above the title.
+/* The featured article shows its key figure (front matter  key-figure:) under its abstract.
    Figures are drawn on white; dark mode inverts them like the figures inside the articles. */
-.article-preview .listing-figure { grid-column: 1 / -1; grid-row: 1; margin: 0 0 1.5rem; padding: .9rem 1.1rem; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.article-preview .listing-figure { margin: 0 0 1.5rem; padding: .9rem 1.1rem; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 .article-preview .listing-figure img { display: block; width: 100%; height: auto; max-height: 16rem; object-fit: contain; }
 .article-preview:hover .listing-figure { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.article-preview.has-figure .preview-top { grid-row: 2 / span 4; }
 body.quarto-dark .article-preview .listing-figure { background: #141414; }
 body.quarto-dark .article-preview .listing-figure img { filter: invert(92%) hue-rotate(180deg); }
 
@@ -435,6 +434,141 @@ main.page-columns > :is(aside.author-card, nav.read-next) { grid-column: body-co
 .read-next-desc { font-size: .86rem; line-height: 1.5; color: var(--ink-soft); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .read-next .read-next-follow { margin: 1.1rem 0 0; font-size: .88rem; color: var(--muted); }
 
+/* ---------- Signature ----------
+   What makes the site recognisable at a glance. Every animation runs once and is skipped when the
+   reader asks for reduced motion (end of this section). */
+
+/* Fingerprint: each article's small causal attention matrix (article-preview.ejs draws it; the
+   social cards repeat it). In the listings it sits under the date; assets/read-next.html also puts
+   it in the article's byline row and on the "Keep reading" cards. */
+.fingerprint { display: block; flex: none; fill: var(--accent); }
+.article-preview .preview-top .fingerprint { width: 42px; height: 42px; margin-top: .8rem; opacity: .82; transition: opacity .15s ease, transform .2s ease; }
+.article-preview:hover .preview-top .fingerprint { opacity: 1; transform: scale(1.06); }
+.journal-post #title-block-header .quarto-title-meta > .fingerprint { width: 40px; height: 40px; margin-left: auto; opacity: .9; }
+.read-next-card { position: relative; }
+.read-next-card:has(.fingerprint) { padding-right: 3.6rem; }
+.read-next-card .fingerprint { position: absolute; top: 1rem; right: 1.1rem; width: 28px; height: 28px; opacity: .8; }
+.read-next-card:hover .fingerprint { opacity: 1; }
+
+/* Featured: the first page of a paper, with a running head, the title and author centred, an
+   abstract, the key figure and the keywords (article-preview.ejs). */
+.editorial-home .article-preview.featured-paper {
+  display: block; margin-top: 1.25rem; padding: 1.4rem clamp(1.1rem, 4.5vw, 2.75rem) 1.6rem; text-align: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; transition: border-color .15s ease, box-shadow .2s ease;
+}
+.editorial-home .featured-paper:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 14px 32px -24px color-mix(in srgb, var(--ink-strong) 55%, transparent); }
+.featured-paper .paper-head { display: flex; align-items: center; gap: .9rem; margin-bottom: 1.75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); text-align: left; font-family: var(--mono); font-size: .72rem; line-height: 1.4; color: var(--muted); font-variant-numeric: tabular-nums; }
+.featured-paper .paper-running { flex: 1; min-width: 0; }
+.featured-paper .paper-brand { margin-right: .45rem; font-family: var(--serif); font-size: .98rem; font-weight: 600; letter-spacing: -.02em; color: var(--ink-strong); }
+.featured-paper .paper-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 .45rem; }
+.featured-paper .paper-meta > * + *::before { content: '·'; margin-right: .45rem; }
+.featured-paper .paper-head .fingerprint { width: 30px; height: 30px; }
+main.content .article-previews .featured-paper h3.listing-title { max-width: 26ch; margin: 0 auto .6rem; font-size: clamp(1.55rem, 3.4vw, 2.05rem); line-height: 1.15; }
+.featured-paper .paper-authors { margin: 0 0 1.5rem; font-family: var(--serif); font-size: 1.08rem; font-style: italic; color: var(--ink-soft); }
+.featured-paper .listing-description.paper-abstract { max-width: 56ch; margin: 0 auto 1.6rem; font-family: var(--serif); font-size: 1.04rem; line-height: 1.6; text-align: left; text-wrap: pretty; }
+.featured-paper .paper-label { display: block; margin-bottom: .45rem; text-align: center; font-family: var(--mono); font-size: .68rem; font-style: normal; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.featured-paper .listing-figure { margin: 0 0 1.4rem; text-align: left; }
+.featured-paper .paper-keywords { justify-content: center; align-items: baseline; margin-top: 0; }
+.featured-paper .paper-keywords .paper-label { display: inline; margin: 0 .2rem 0 0; }
+
+/* Home: a faint grid of dots behind the title, like a lab notebook page, and a training-loss curve
+   that ends on the logo's dot (index.qmd). */
+.editorial-home #title-block-header { position: relative; isolation: isolate; }
+.editorial-home #title-block-header::before {
+  content: ''; position: absolute; z-index: -1; inset: -4.5rem 0 -1.5rem; pointer-events: none;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 24%, transparent) 1px, transparent 1.5px);
+  background-size: 20px 20px; background-position: 0 0;
+  -webkit-mask-image: radial-gradient(ellipse 95% 100% at 45% 35%, #000 25%, transparent 75%);
+  mask-image: radial-gradient(ellipse 95% 100% at 45% 35%, #000 25%, transparent 75%);
+}
+@media (min-width: 992px) { .editorial-home #title-block-header::before { inset: -4.5rem -4rem -1.5rem; } }
+.home-curve { display: block; width: 100%; height: auto; margin: -1rem 0 1.5rem; overflow: visible; }
+.home-curve path { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .55; stroke-dasharray: 1; animation: sig-draw 2.2s cubic-bezier(.3, .6, .2, 1) .25s both; }
+.home-curve circle { fill: var(--accent); transform-box: fill-box; transform-origin: center; animation: sig-dot .45s ease-out 2.2s both; }
+.home-curve text { font-family: var(--mono); font-size: 12px; letter-spacing: .04em; fill: var(--muted); animation: sig-fade .6s ease 2.45s both; }
+.editorial-home .home-curve + .home-byline { margin-top: 0; }
+@media (max-width: 575.98px) { .home-curve text { display: none; } }
+
+/* The navbar logo draws its "s", then drops its dot (assets/signature.html, first page of a visit). */
+#quarto-header svg.navbar-logo { display: block; }
+#quarto-header .navbar-logo.is-drawing path { stroke-dasharray: 1; animation: sig-draw .9s cubic-bezier(.5, .1, .3, 1) .15s both; }
+#quarto-header .navbar-logo.is-drawing circle { transform-box: fill-box; transform-origin: center; animation: sig-dot .4s ease-out 1s both; }
+
+@keyframes sig-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes sig-dot { from { transform: scale(0); opacity: 0; } 60% { transform: scale(1.4); opacity: 1; } to { transform: scale(1); } }
+@keyframes sig-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .home-curve *, #quarto-header .navbar-logo.is-drawing * { animation: none !important; }
+}
+
+/* Coloured symbols: one colour per symbol, the same in the equations and in the text that defines
+   it; hovering one lights up all of them (assets/signature.html). Markup in STYLE.md, "Math":
+   \class{sym-1}{\rho_t} in TeX,  [ratio $\rho_t$]{.sym-1}  in the text. */
+:root { --sym-1: #2a56a0; --sym-2: #b0472f; --sym-3: #23786a; --sym-4: #8a5a1c; --sym-5: #7048a8; }
+body.quarto-dark { --sym-1: #93b4ec; --sym-2: #ec9f86; --sym-3: #7fcbb6; --sym-4: #ddb87f; --sym-5: #c9b2ef; }
+main.content .sym-1 { --sym: var(--sym-1); }
+main.content .sym-2 { --sym: var(--sym-2); }
+main.content .sym-3 { --sym: var(--sym-3); }
+main.content .sym-4 { --sym: var(--sym-4); }
+main.content .sym-5 { --sym: var(--sym-5); }
+main.content :is(.sym-1, .sym-2, .sym-3, .sym-4, .sym-5) { color: var(--sym); border-radius: 3px; transition: background-color .15s ease, box-shadow .15s ease; }
+main.content span:is(.sym-1, .sym-2, .sym-3, .sym-4, .sym-5) { font-weight: 500; text-decoration: underline dotted color-mix(in srgb, var(--sym) 55%, transparent); text-underline-offset: .22em; }
+main.content[data-sym="1"] .sym-1, main.content[data-sym="2"] .sym-2, main.content[data-sym="3"] .sym-3,
+main.content[data-sym="4"] .sym-4, main.content[data-sym="5"] .sym-5 {
+  background: color-mix(in srgb, var(--sym) 16%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sym) 16%, transparent);
+}
+
+/* Margin notes, in the style of Tufte: footnotes ([^1]) sit beside the line that calls them
+   (reference-location: margin in posts/_metadata.yml), as does  ::: {.column-margin}  content. */
+.journal-post main.content .column-margin { font-family: var(--sans); font-size: .8rem; line-height: 1.5; color: var(--ink-soft); hyphens: auto; }
+.journal-post main.content .column-margin > :is(div, p) { padding-left: .8rem; border-left: 2px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+.journal-post main.content .column-margin p { margin-bottom: .4rem; }
+.journal-post main.content :is(.column-margin sup, a.footnote-ref sup) { font-family: var(--mono); font-size: .68em; font-weight: 500; color: var(--accent); }
+.journal-post main.content .column-margin sup { margin-right: .3rem; vertical-align: .35em; }
+
+/* Topics map: topics and the articles that carry them, each article drawn as its fingerprint
+   (topics.qmd builds it from the listing). */
+.topic-map { margin: 0 0 2rem; padding: .5rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.topic-map svg { display: block; width: 100%; height: auto; overflow: visible; }
+.topic-map .edge { stroke: color-mix(in srgb, var(--ink) 18%, transparent); stroke-width: 1; transition: stroke .15s ease, opacity .15s ease; }
+.topic-map .topic circle { fill: var(--bs-body-bg); stroke: var(--muted); stroke-width: 1.4; transition: fill .15s ease, stroke .15s ease; }
+.topic-map .topic text { font-family: var(--mono); font-size: 11.5px; fill: var(--ink-soft); }
+.topic-map .topic { cursor: pointer; }
+.topic-map .topic:is(:hover, :focus-visible, .is-active) circle { fill: var(--accent); stroke: var(--accent); }
+.topic-map .topic:is(:hover, :focus-visible, .is-active) text { fill: var(--accent); }
+.topic-map .article .plate { fill: var(--bs-body-bg); stroke: var(--line); stroke-width: 1; transition: stroke .15s ease; }
+.topic-map .article .fingerprint { fill: var(--accent); }
+.topic-map .article .label { font-family: var(--serif); font-size: 13px; fill: var(--ink-strong); opacity: 0; transition: opacity .15s ease; pointer-events: none; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.topic-map .article:is(:hover, :focus-visible) .plate { stroke: var(--accent); }
+.topic-map .article:is(:hover, :focus-visible) .label { opacity: 1; }
+.topic-map .article:focus-visible { outline: none; }
+.topic-map.has-focus .edge:not(.is-lit) { opacity: .25; }
+.topic-map.has-focus .edge.is-lit { stroke: var(--accent); }
+.topic-map.has-focus :is(.article, .topic):not(.is-lit) { opacity: .35; }
+.topic-map figcaption { margin: .2rem .6rem .3rem; font-size: .8rem; color: var(--muted); }
+
+/* Reading trace (assets/signature.html): the cells not read yet are dimmed; a started or finished
+   page is marked in the listings. */
+.fingerprint rect { transition: opacity .35s ease; }
+.fingerprint rect.fp-dim { opacity: .16; }
+body.quarto-dark .fingerprint rect.fp-dim { opacity: .22; }
+.article-preview .listing-progress { color: var(--accent); }
+.article-preview .listing-progress.is-done::before { content: ''; display: inline-block; width: .42rem; height: .42rem; margin-right: .4rem; border-radius: 50%; background: var(--accent); vertical-align: .08rem; }
+.featured-paper .paper-meta .listing-progress.is-done::before { margin-right: .4rem; }
+#TOC #toc-title { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+#TOC #toc-title .fingerprint { width: 26px; height: 26px; margin-right: .1rem; }
+
+/* Page transitions (assets/page-transitions.html): the navbar stays put, the page fades, and an
+   article opened from a listing carries its fingerprint and title across. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+#quarto-header { view-transition-name: site-header; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+::view-transition-group(article-print), ::view-transition-group(article-title) { animation-duration: .5s; animation-timing-function: cubic-bezier(.25, .8, .25, 1); }
+/* The title changes size and wraps differently: keep each snapshot's proportions and crossfade. */
+::view-transition-old(article-title), ::view-transition-new(article-title) { width: auto; height: 100%; object-fit: none; object-position: left top; }
+
 /* ---------- Small screens ---------- */
 @media (max-width: 767.98px) {
   body { font-size: 16px; }
@@ -450,8 +584,12 @@ main.page-columns > :is(aside.author-card, nav.read-next) { grid-column: body-co
   .article-preview > *, .article-preview .preview-top { grid-column: 1; grid-row: auto; }
   .article-preview .preview-top { flex-direction: row; gap: .6rem; padding-top: 0; margin-bottom: .4rem; }
   .article-preview .preview-top > * + *::before { content: '·'; margin-right: .6rem; }
-  .article-preview.has-figure .preview-top { grid-row: auto; }
   .article-preview .listing-figure { padding: .6rem .7rem; margin-bottom: 1.1rem; }
+  .article-preview .preview-top .fingerprint { display: none; }
+  .featured-paper .paper-head { flex-wrap: wrap; row-gap: .35rem; }
+  .featured-paper .paper-running { flex: 1 1 0; min-width: 12rem; }
+  .featured-paper .paper-meta { order: 3; flex-basis: 100%; justify-content: flex-start; }
+  .journal-post #title-block-header .quarto-title-meta > .fingerprint { display: none; }
   .journal-post main.content .quarto-figure figure > div:has(> img, > a > img) { padding: .6rem .65rem; border-radius: 10px; }
   .series-row { grid-template-columns: minmax(0, 1fr); row-gap: .9rem; }
   .journal-post main.content :is(.roadmap, .pg-roadmap) ol { grid-template-columns: minmax(0, 1fr); }

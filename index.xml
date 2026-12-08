@@ -2123,6 +2123,7 @@ Qualcomm Innovation Center. 2026. <em><span>AIMET</span>: <span>AI</span> Model 
 Changelog
 </summary>
 <ul>
+<li><strong>2026-12-08.</strong> Section 1.4: the merge loop with incremental pair counts and an inverted index, measured against the naive loop. The three algorithms are now written in paper style, with numbered lines.</li>
 <li><strong>2026-11-27.</strong> Part 1, sections 1.0 to 1.3: why bytes, the BPE algorithm, pre-tokenization and parallel counting.</li>
 </ul>
 </details>
@@ -2179,25 +2180,38 @@ font-style: inherit;"># UnicodeDecodeError: b'\xc3' alone is not valid</span></s
 <h3 class="anchored" data-anchor-id="sec-bpe">1.1 Byte-pair encoding, on paper</h3>
 <p>Byte-pair encoding (BPE) began as a compression algorithm (Gage, 1994): find the most frequent pair of adjacent symbols, replace it with a new symbol, repeat. Sennrich et al.&nbsp;<a href="https://arxiv.org/abs/1508.07909">(2016)</a> used it to build subword vocabularies for translation, and GPT-2 made the <em>byte-level</em> version standard: the starting symbols are the 256 bytes, so any text can be encoded.</p>
 <p>Training a BPE tokenizer means deciding, in order, which pairs to merge. The output is two things: the <strong>vocabulary</strong>, a map from ID to the bytes it stands for, and the <strong>list of merges</strong> in the order they were learned. The order matters, because encoding new text will replay the merges in that same order.</p>
-<div class="a1-algorithm">
-<p>Algorithm 1 · Naive byte-level BPE training</p>
+<p>Algorithm 1 states the procedure with the notation used in the rest of Part 1. The training text is cut into pre-tokens (1.2); <img src="https://latex.codecogs.com/png.latex?w_1,%20%5Cldots,%20w_m"> are the <strong>distinct</strong> pre-tokens and <img src="https://latex.codecogs.com/png.latex?f_j"> is the number of times <img src="https://latex.codecogs.com/png.latex?w_j"> occurs. Each <img src="https://latex.codecogs.com/png.latex?w_j"> is held as a sequence of tokens <img src="https://latex.codecogs.com/png.latex?t_j">, which starts as its UTF-8 bytes and gets shorter with every merge. <img src="https://latex.codecogs.com/png.latex?N(a,%20b)"> is the number of times token <img src="https://latex.codecogs.com/png.latex?a"> is directly followed by token <img src="https://latex.codecogs.com/png.latex?b">, counted inside pre-tokens and weighted by <img src="https://latex.codecogs.com/png.latex?f_j">. <img src="https://latex.codecogs.com/png.latex?V"> is the target vocabulary size and <img src="https://latex.codecogs.com/png.latex?a%20%5CVert%20b"> is the concatenation of two byte strings.</p>
+<div class="algorithm">
+<p><span class="algo-label">Algorithm 1</span> <span class="algo-title">Byte-level BPE training, naive version, following Sennrich et al.&nbsp;(2016)</span></p>
+<p><strong>Input:</strong> training text <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%20C">; special tokens <img src="https://latex.codecogs.com/png.latex?s_1,%20%5Cldots,%20s_k">; target vocabulary size <img src="https://latex.codecogs.com/png.latex?V%20%5Cge%20256%20+%20k"></p>
+<p><strong>Output:</strong> vocabulary <img src="https://latex.codecogs.com/png.latex?%5Cmathrm%7Bvocab%7D">, a map from ID to bytes; ordered list of merges <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%20M"></p>
 <ol type="1">
-<li><strong>Initialise the vocabulary</strong> with the 256 single bytes and the special tokens, such as <code>&lt;|endoftext|&gt;</code>.</li>
-<li><strong>Pre-tokenize</strong> the corpus into chunks such as words, and count how often each distinct chunk occurs (1.2).</li>
-<li><strong>Represent each chunk</strong> as a sequence of single-byte tokens, keeping its count.</li>
-<li><strong>Repeat</strong> until the vocabulary reaches <code>vocab_size</code>:
-<ol type="a">
-<li>Count every adjacent pair of tokens inside every chunk, weighted by the chunk’s count.</li>
-<li>Take the most frequent pair <img src="https://latex.codecogs.com/png.latex?(A,%20B)">. Break ties by taking the <strong>lexicographically greater</strong> pair.</li>
-<li>Replace every adjacent <img src="https://latex.codecogs.com/png.latex?A%5C,B"> by the new token <img src="https://latex.codecogs.com/png.latex?AB"> in every chunk.</li>
-<li>Append <img src="https://latex.codecogs.com/png.latex?(A,%20B)"> to the merges and add <img src="https://latex.codecogs.com/png.latex?AB"> to the vocabulary.</li>
+<li><img src="https://latex.codecogs.com/png.latex?%5Cmathrm%7Bvocab%7D%20%5Cleftarrow%20%5C%7B%5C,%20i%20%5Cmapsto%20%5Ctext%7Bthe%20byte%20%7D%20i%20:%200%20%5Cle%20i%20%3C%20256%20%5C,%5C%7D%20%5Ccup%20%5C%7B%5C,%20255%20+%20i%20%5Cmapsto%20%5Coperatorname%7Butf8%7D(s_i)%20:%201%20%5Cle%20i%20%5Cle%20k%20%5C,%5C%7D">; <img src="https://latex.codecogs.com/png.latex?%5C;%5Cmathcal%20M%20%5Cleftarrow%20()"></li>
+<li><img src="https://latex.codecogs.com/png.latex?(w_j,%20f_j)_%7Bj=1%7D%5Em%20%5Cleftarrow"> distinct pre-tokens of <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%20C"> and their counts <span class="algo-comment">Algorithm 2</span></li>
+<li><strong>for</strong> <img src="https://latex.codecogs.com/png.latex?j%20=%201,%20%5Cldots,%20m"> <strong>do</strong> <img src="https://latex.codecogs.com/png.latex?t_j%20%5Cleftarrow"> the bytes of <img src="https://latex.codecogs.com/png.latex?%5Coperatorname%7Butf8%7D(w_j)">, one token each</li>
+<li><strong>while</strong> <img src="https://latex.codecogs.com/png.latex?%7C%5Cmathrm%7Bvocab%7D%7C%20%3C%20V"> <strong>do</strong>
+<ol type="1">
+<li><img src="https://latex.codecogs.com/png.latex?N%20%5Cleftarrow%200"></li>
+<li><strong>for</strong> <img src="https://latex.codecogs.com/png.latex?j%20=%201,%20%5Cldots,%20m"> <strong>do</strong> <span class="algo-comment">rescans every pre-token, every round</span>
+<ol type="1">
+<li><strong>for</strong> each adjacent pair <img src="https://latex.codecogs.com/png.latex?(a,%20b)"> in <img src="https://latex.codecogs.com/png.latex?t_j"> <strong>do</strong> <img src="https://latex.codecogs.com/png.latex?N(a,%20b)%20%5Cleftarrow%20N(a,%20b)%20+%20f_j"></li>
 </ol></li>
+<li><strong>end for</strong></li>
+<li><strong>if</strong> <img src="https://latex.codecogs.com/png.latex?N"> has no pair <strong>then break</strong> <span class="algo-comment">every pre-token is a single token</span></li>
+<li><img src="https://latex.codecogs.com/png.latex?(a%5E%5Cstar,%20b%5E%5Cstar)%20%5Cleftarrow%20%5Carg%5Cmax_%7B(a,%20b)%7D%20%5Cbig(N(a,%20b),%20(a,%20b)%5Cbig)"> <span class="algo-comment">ties: the lexicographically greater pair</span></li>
+<li><strong>for</strong> <img src="https://latex.codecogs.com/png.latex?j%20=%201,%20%5Cldots,%20m"> <strong>do</strong> <img src="https://latex.codecogs.com/png.latex?t_j%20%5Cleftarrow%20%5Coperatorname%7BMerge%7D(t_j,%20a%5E%5Cstar,%20b%5E%5Cstar)"></li>
+<li>Append <img src="https://latex.codecogs.com/png.latex?(a%5E%5Cstar,%20b%5E%5Cstar)"> to <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%20M">; <img src="https://latex.codecogs.com/png.latex?%5C;%5Cmathrm%7Bvocab%7D%5B%5C,%7C%5Cmathrm%7Bvocab%7D%7C%5C,%5D%20%5Cleftarrow%20a%5E%5Cstar%20%5CVert%20b%5E%5Cstar"></li>
+</ol></li>
+<li><strong>end while</strong></li>
+<li><strong>return</strong> <img src="https://latex.codecogs.com/png.latex?%5Cmathrm%7Bvocab%7D,%20%5Cmathcal%20M"></li>
 </ol>
-<p><span class="a1-cost">Step 4a rescans every chunk on every merge. With about 10,000 merges, that rescan is what makes the naive version slow; 1.4 replaces it with incremental updates.</span></p>
 </div>
-<p>Three rules in this algorithm are easy to get wrong:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Coperatorname%7BMerge%7D(t,%20a,%20b)"> reads <img src="https://latex.codecogs.com/png.latex?t"> from left to right. Each time the next two tokens are <img src="https://latex.codecogs.com/png.latex?a"> then <img src="https://latex.codecogs.com/png.latex?b">, it writes the single token <img src="https://latex.codecogs.com/png.latex?a%20%5CVert%20b"> and skips both; otherwise it copies one token. Occurrences never overlap: merging <img src="https://latex.codecogs.com/png.latex?(%5Ctexttt%7Ba%7D,%20%5Ctexttt%7Ba%7D)"> turns <code>a a a</code> into <code>aa a</code>, not <code>aa aa</code>.</p>
+<p>Lines 5 to 8 rescan every pre-token for every merge, and line 11 rewrites every one of them, even though most do not contain the pair just chosen. With about 10,000 merges, that is what makes this version slow; 1.4 keeps the counts from one round to the next instead.</p>
+<p>Four rules in this algorithm are easy to get wrong:</p>
 <ul>
-<li><strong>Merges never cross chunk boundaries.</strong> Pairs are counted <em>inside</em> pre-tokens only, so a token can never contain the end of one word and the start of the next.</li>
+<li><strong>The 256 base tokens are bytes, not characters.</strong> Entry <img src="https://latex.codecogs.com/png.latex?i"> is <code>bytes([i])</code>, one byte. <code>chr(i).encode("utf-8")</code> looks equivalent and is not: for <img src="https://latex.codecogs.com/png.latex?i%20%5Cge%20128"> it gives two bytes (<code>chr(233)</code> is <code>é</code>, encoded as <code>b'\xc3\xa9'</code>), so the base vocabulary would not cover all 256 byte values.</li>
+<li><strong>Merges never cross pre-token boundaries.</strong> Pairs are counted <em>inside</em> pre-tokens only, so a token can never contain the end of one word and the start of the next.</li>
 <li><strong>Ties are broken deterministically.</strong> When several pairs have the same count, the assignment requires the lexicographically greater one, so everyone’s tokenizer comes out identical. In Python this is simply <code>max</code> over <code>(count, pair)</code>, because tuples of <code>bytes</code> compare element by element.</li>
 <li><strong>No end-of-word marker.</strong> The original BPE added a special end-of-word symbol. Byte-level BPE does not need one: spaces are bytes too, and the pre-tokenizer attaches them to the word that follows, so word boundaries are already in the data.</li>
 </ul>
@@ -2513,138 +2527,46 @@ font-style: inherit;">in</span> pretoken_counts.items()</span>
 <section id="sec-parallel" class="level3">
 <h3 class="anchored" data-anchor-id="sec-parallel">1.3 Pre-tokenizing a 2 GB file in parallel</h3>
 <p>Even as a single pass, running the GPT-2 regex over 2.23 GB of text in one Python process is slow. That pass is the main bottleneck before any merge happens. The regex work is independent from one document to the next, so it can be split across CPU cores with <code>multiprocessing</code>. The only constraint is where to cut the file.</p>
+<p>Algorithm 2 is the whole procedure. Lines 1 to 11 choose where to cut, lines 12 to 18 are the work each process does on its slice, and line 19 combines the results. Its output is exactly what line 2 of Algorithm 1 needs.</p>
+<div class="algorithm">
+<p><span class="algo-label">Algorithm 2</span> <span class="algo-title">Parallel pre-tokenization of a large file</span></p>
+<p><strong>Input:</strong> file <img src="https://latex.codecogs.com/png.latex?F"> of <img src="https://latex.codecogs.com/png.latex?L"> bytes; number of workers <img src="https://latex.codecogs.com/png.latex?K">; separator $= $ <code>&lt;|endoftext|&gt;</code>; special tokens <img src="https://latex.codecogs.com/png.latex?s_1,%20%5Cldots,%20s_k">; pre-tokenization pattern <img src="https://latex.codecogs.com/png.latex?P"></p>
+<p><strong>Output:</strong> the distinct pre-tokens <img src="https://latex.codecogs.com/png.latex?w_1,%20%5Cldots,%20w_m"> of <img src="https://latex.codecogs.com/png.latex?F"> and their counts <img src="https://latex.codecogs.com/png.latex?f_1,%20%5Cldots,%20f_m"></p>
+<ol type="1">
+<li><img src="https://latex.codecogs.com/png.latex?%5Cbeta_i%20%5Cleftarrow%20i%20%5Clfloor%20L/K%20%5Crfloor"> for <img src="https://latex.codecogs.com/png.latex?0%20%5Cle%20i%20%3C%20K">; <img src="https://latex.codecogs.com/png.latex?%5C;%5Cbeta_K%20%5Cleftarrow%20L"> <span class="algo-comment">evenly spaced guesses</span></li>
+<li><strong>for</strong> <img src="https://latex.codecogs.com/png.latex?i%20=%201,%20%5Cldots,%20K-1"> <strong>do</strong>
+<ol type="1">
+<li><img src="https://latex.codecogs.com/png.latex?x%20%5Cleftarrow%20%5Cbeta_i"></li>
+<li><strong>loop</strong>
+<ol type="1">
+<li><img src="https://latex.codecogs.com/png.latex?B%20%5Cleftarrow"> the 4,096 bytes of <img src="https://latex.codecogs.com/png.latex?F"> starting at offset <img src="https://latex.codecogs.com/png.latex?x"> <span class="algo-comment">never the whole file</span></li>
+<li><strong>if</strong> <img src="https://latex.codecogs.com/png.latex?B"> is empty <strong>then</strong> <img src="https://latex.codecogs.com/png.latex?%5Cbeta_i%20%5Cleftarrow%20L">; <strong>break</strong> <span class="algo-comment">end of file</span></li>
+<li><strong>if</strong> <img src="https://latex.codecogs.com/png.latex?%5Csigma"> occurs in <img src="https://latex.codecogs.com/png.latex?B">, first at offset <img src="https://latex.codecogs.com/png.latex?o">, <strong>then</strong> <img src="https://latex.codecogs.com/png.latex?%5Cbeta_i%20%5Cleftarrow%20x%20+%20o">; <strong>break</strong> <span class="algo-comment">snap to the next separator</span></li>
+<li><img src="https://latex.codecogs.com/png.latex?x%20%5Cleftarrow%20x%20+%204096"></li>
+</ol></li>
+<li><strong>end loop</strong></li>
+</ol></li>
+<li><strong>end for</strong></li>
+<li>Sort <img src="https://latex.codecogs.com/png.latex?%5Cbeta"> and remove duplicates <span class="algo-comment">two guesses can snap to the same separator</span></li>
+<li><strong>for each</strong> slice <img src="https://latex.codecogs.com/png.latex?%5B%5Cbeta_i,%20%5Cbeta_%7Bi+1%7D)"> with <img src="https://latex.codecogs.com/png.latex?%5Cbeta_i%20%3C%20%5Cbeta_%7Bi+1%7D">, <strong>in parallel on <img src="https://latex.codecogs.com/png.latex?K"> workers do</strong> <span class="algo-comment">a worker receives two offsets, not text</span>
+<ol type="1">
+<li><img src="https://latex.codecogs.com/png.latex?T%20%5Cleftarrow%20%5Coperatorname%7Bdecode%7D_%7B%5Ctext%7BUTF-8%7D%7D%5Cbig(F%5B%5Cbeta_i%20:%20%5Cbeta_%7Bi+1%7D%5D%5Cbig)"> <span class="algo-comment">a cut never falls inside a character</span></li>
+<li><img src="https://latex.codecogs.com/png.latex?c_i%20%5Cleftarrow"> an empty counter</li>
+<li><strong>for each</strong> segment of <img src="https://latex.codecogs.com/png.latex?T"> between two special tokens <strong>do</strong> <span class="algo-comment">split longest token first; the tokens are dropped</span>
+<ol type="1">
+<li><strong>for each</strong> match <img src="https://latex.codecogs.com/png.latex?u"> of <img src="https://latex.codecogs.com/png.latex?P"> in the segment, from left to right, <strong>do</strong> <img src="https://latex.codecogs.com/png.latex?c_i(u)%20%5Cleftarrow%20c_i(u)%20+%201"></li>
+</ol></li>
+<li><strong>end for</strong></li>
+</ol></li>
+<li><strong>end for</strong></li>
+<li><img src="https://latex.codecogs.com/png.latex?c%20%5Cleftarrow%20%5Csum_i%20c_i"> <span class="algo-comment">added as workers finish, in any order</span></li>
+<li><strong>return</strong> the keys <img src="https://latex.codecogs.com/png.latex?w_j"> of <img src="https://latex.codecogs.com/png.latex?c"> and their counts <img src="https://latex.codecogs.com/png.latex?f_j%20=%20c(w_j)"></li>
+</ol>
+</div>
 <section id="cutting-on-document-boundaries" class="level4">
 <h4 class="anchored" data-anchor-id="cutting-on-document-boundaries">Cutting on document boundaries</h4>
-<p>If a cut lands in the middle of a word, the two halves are counted as two different pre-tokens and the counts are wrong. Cutting <strong>at the start of an <code>&lt;|endoftext|&gt;</code></strong> is always safe, because merges never cross documents anyway. The course provides a function for this, which I use unchanged. It places evenly spaced guesses in the file, then moves each guess forward, 4 KB at a time, until it finds the next special token:</p>
-<div class="code-with-filename">
-<div class="code-with-filename-file">
-<pre><strong>cs336_basics/tokenizer.py · find_chunk_boundaries (course starter code, condensed)</strong></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="cs336_basics/tokenizer.py · find_chunk_boundaries (course starter code, condensed)" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1">chunk_size <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">=</span> file_size <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">//</span> desired_num_chunks</span>
-<span id="cb5-2">chunk_boundaries <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">=</span> [i <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">*</span> chunk_size <span class="cf" style="color: #003B4F;
-background-color: null;
-font-weight: bold;
-font-style: inherit;">for</span> i <span class="kw" style="color: #003B4F;
-background-color: null;
-font-weight: bold;
-font-style: inherit;">in</span> <span class="bu" style="color: null;
-background-color: null;
-font-style: inherit;">range</span>(desired_num_chunks <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">+</span> <span class="dv" style="color: #AD0000;
-background-color: null;
-font-style: inherit;">1</span>)]</span>
-<span id="cb5-3">chunk_boundaries[<span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">-</span><span class="dv" style="color: #AD0000;
-background-color: null;
-font-style: inherit;">1</span>] <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">=</span> file_size</span>
-<span id="cb5-4"></span>
-<span id="cb5-5"><span class="cf" style="color: #003B4F;
-background-color: null;
-font-weight: bold;
-font-style: inherit;">for</span> bi <span class="kw" style="color: #003B4F;
-background-color: null;
-font-weight: bold;
-font-style: inherit;">in</span> <span class="bu" style="color: null;
-background-color: null;
-font-style: inherit;">range</span>(<span class="dv" style="color: #AD0000;
-background-color: null;
-font-style: inherit;">1</span>, <span class="bu" style="color: null;
-background-color: null;
-font-style: inherit;">len</span>(chunk_boundaries) <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">-</span> <span class="dv" style="color: #AD0000;
-background-color: null;
-font-style: inherit;">1</span>):</span>
-<span id="cb5-6">    initial_position <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">=</span> chunk_boundaries[bi]</span>
-<span id="cb5-7">    <span class="bu" style="color: null;
-background-color: null;
-font-style: inherit;">file</span>.seek(initial_position)</span>
-<span id="cb5-8">    <span class="cf" style="color: #003B4F;
-background-color: null;
-font-weight: bold;
-font-style: inherit;">while</span> <span class="va" style="color: #111111;
-background-color: null;
-font-style: inherit;">True</span>:</span>
-<span id="cb5-9">        mini_chunk <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">=</span> <span class="bu" style="color: null;
-background-color: null;
-font-style: inherit;">file</span>.read(<span class="dv" style="color: #AD0000;
-background-color: null;
-font-style: inherit;">4096</span>)</span>
-<span id="cb5-10">        <span class="cf" style="color: #003B4F;
-background-color: null;
-font-weight: bold;
-font-style: inherit;">if</span> mini_chunk <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">==</span> <span class="st" style="color: #20794D;
-background-color: null;
-font-style: inherit;">b""</span>:                       <span class="co" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;"># reached the end of the file</span></span>
-<span id="cb5-11">            chunk_boundaries[bi] <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">=</span> file_size</span>
-<span id="cb5-12">            <span class="cf" style="color: #003B4F;
-background-color: null;
-font-weight: bold;
-font-style: inherit;">break</span></span>
-<span id="cb5-13">        found_at <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">=</span> mini_chunk.find(split_special_token)</span>
-<span id="cb5-14">        <span class="cf" style="color: #003B4F;
-background-color: null;
-font-weight: bold;
-font-style: inherit;">if</span> found_at <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">!=</span> <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">-</span><span class="dv" style="color: #AD0000;
-background-color: null;
-font-style: inherit;">1</span>:                          <span class="co" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;"># snap to the next separator</span></span>
-<span id="cb5-15">            chunk_boundaries[bi] <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">=</span> initial_position <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">+</span> found_at</span>
-<span id="cb5-16">            <span class="cf" style="color: #003B4F;
-background-color: null;
-font-weight: bold;
-font-style: inherit;">break</span></span>
-<span id="cb5-17">        initial_position <span class="op" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;">+=</span> <span class="dv" style="color: #AD0000;
-background-color: null;
-font-style: inherit;">4096</span></span>
-<span id="cb5-18"></span>
-<span id="cb5-19"><span class="cf" style="color: #003B4F;
-background-color: null;
-font-weight: bold;
-font-style: inherit;">return</span> <span class="bu" style="color: null;
-background-color: null;
-font-style: inherit;">sorted</span>(<span class="bu" style="color: null;
-background-color: null;
-font-style: inherit;">set</span>(chunk_boundaries))                <span class="co" style="color: #5E5E5E;
-background-color: null;
-font-style: inherit;"># duplicates collapse</span></span></code></pre></div></div>
-</div>
-<p>The file is opened in binary mode, and only the bytes near each guess are read. Choosing the boundaries costs a few kilobytes of reading, whatever the size of the file.</p>
+<p>If a cut lands in the middle of a word, the two halves are counted as two different pre-tokens and the counts are wrong. Cutting <strong>at the start of an <code>&lt;|endoftext|&gt;</code></strong> is always safe, because merges never cross documents anyway. The course provides a function for this, <code>find_chunk_boundaries</code>, which I use unchanged: it is lines 1 to 11 of Algorithm 2. It places evenly spaced guesses in the file, then moves each guess forward, 4 KB at a time, until it finds the next special token.</p>
+<p>The file is opened in binary mode, and only the bytes near each guess are read. Choosing the boundaries costs a few kilobytes of reading, whatever the size of the file. Two guesses that fall in the same long document snap to the same separator, which is why line 11 removes duplicates and why there can be fewer slices than workers.</p>
 <div class="a1-demo" data-demo="chunks">
 
 </div>
@@ -2656,14 +2578,14 @@ font-style: inherit;"># duplicates collapse</span></span></code></pre></div></di
 <div class="code-with-filename-file">
 <pre><strong>cs336_basics/tokenizer.py · parallel pre-tokenization (condensed)</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="cs336_basics/tokenizer.py · parallel pre-tokenization (condensed)" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><span class="kw" style="color: #003B4F;
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="cs336_basics/tokenizer.py · parallel pre-tokenization (condensed)" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><span class="kw" style="color: #003B4F;
 background-color: null;
 font-weight: bold;
 font-style: inherit;">def</span> pretokenize_chunk(args):</span>
-<span id="cb6-2">    input_path, start, end, pattern, special_tokens <span class="op" style="color: #5E5E5E;
+<span id="cb5-2">    input_path, start, end, pattern, special_tokens <span class="op" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">=</span> args</span>
-<span id="cb6-3">    <span class="cf" style="color: #003B4F;
+<span id="cb5-3">    <span class="cf" style="color: #003B4F;
 background-color: null;
 font-weight: bold;
 font-style: inherit;">with</span> <span class="bu" style="color: null;
@@ -2675,20 +2597,20 @@ background-color: null;
 font-style: inherit;">as</span> f:            <span class="co" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;"># each worker has its own file handle</span></span>
-<span id="cb6-4">        f.seek(start)</span>
-<span id="cb6-5">        chunk <span class="op" style="color: #5E5E5E;
+<span id="cb5-4">        f.seek(start)</span>
+<span id="cb5-5">        chunk <span class="op" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">=</span> f.read(end <span class="op" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">-</span> start)</span>
-<span id="cb6-6">    <span class="cf" style="color: #003B4F;
+<span id="cb5-6">    <span class="cf" style="color: #003B4F;
 background-color: null;
 font-weight: bold;
 font-style: inherit;">return</span> pretokenizer(chunk.decode(<span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">"utf-8"</span>), pattern, special_tokens)</span>
-<span id="cb6-7"></span>
-<span id="cb6-8"><span class="kw" style="color: #003B4F;
+<span id="cb5-7"></span>
+<span id="cb5-8"><span class="kw" style="color: #003B4F;
 background-color: null;
 font-weight: bold;
 font-style: inherit;">def</span> parallel_pretokenize(input_path, pattern, special_tokens, num_processes<span class="op" style="color: #5E5E5E;
@@ -2696,7 +2618,7 @@ background-color: null;
 font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
 background-color: null;
 font-style: inherit;">10</span>):</span>
-<span id="cb6-9">    <span class="cf" style="color: #003B4F;
+<span id="cb5-9">    <span class="cf" style="color: #003B4F;
 background-color: null;
 font-weight: bold;
 font-style: inherit;">with</span> <span class="bu" style="color: null;
@@ -2706,15 +2628,15 @@ background-color: null;
 font-style: inherit;">"rb"</span>) <span class="im" style="color: #00769E;
 background-color: null;
 font-style: inherit;">as</span> f:</span>
-<span id="cb6-10">        boundaries <span class="op" style="color: #5E5E5E;
+<span id="cb5-10">        boundaries <span class="op" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">=</span> find_chunk_boundaries(f, num_processes, <span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">b"&lt;|endoftext|&gt;"</span>)</span>
-<span id="cb6-11">    tasks <span class="op" style="color: #5E5E5E;
+<span id="cb5-11">    tasks <span class="op" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">=</span> [(input_path, s, e, pattern, special_tokens)</span>
-<span id="cb6-12">             <span class="cf" style="color: #003B4F;
+<span id="cb5-12">             <span class="cf" style="color: #003B4F;
 background-color: null;
 font-weight: bold;
 font-style: inherit;">for</span> s, e <span class="kw" style="color: #003B4F;
@@ -2734,11 +2656,11 @@ font-weight: bold;
 font-style: inherit;">if</span> s <span class="op" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">&lt;</span> e]</span>
-<span id="cb6-13"></span>
-<span id="cb6-14">    global_counts <span class="op" style="color: #5E5E5E;
+<span id="cb5-13"></span>
+<span id="cb5-14">    global_counts <span class="op" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">=</span> Counter()</span>
-<span id="cb6-15">    <span class="cf" style="color: #003B4F;
+<span id="cb5-15">    <span class="cf" style="color: #003B4F;
 background-color: null;
 font-weight: bold;
 font-style: inherit;">with</span> Pool(processes<span class="op" style="color: #5E5E5E;
@@ -2746,17 +2668,17 @@ background-color: null;
 font-style: inherit;">=</span>num_processes) <span class="im" style="color: #00769E;
 background-color: null;
 font-style: inherit;">as</span> pool:</span>
-<span id="cb6-16">        <span class="cf" style="color: #003B4F;
+<span id="cb5-16">        <span class="cf" style="color: #003B4F;
 background-color: null;
 font-weight: bold;
 font-style: inherit;">for</span> local_counts <span class="kw" style="color: #003B4F;
 background-color: null;
 font-weight: bold;
 font-style: inherit;">in</span> pool.imap_unordered(pretokenize_chunk, tasks):</span>
-<span id="cb6-17">            global_counts.update(local_counts)  <span class="co" style="color: #5E5E5E;
+<span id="cb5-17">            global_counts.update(local_counts)  <span class="co" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;"># addition does not care about order</span></span>
-<span id="cb6-18">    <span class="cf" style="color: #003B4F;
+<span id="cb5-18">    <span class="cf" style="color: #003B4F;
 background-color: null;
 font-weight: bold;
 font-style: inherit;">return</span> <span class="bu" style="color: null;
@@ -2774,11 +2696,363 @@ font-style: inherit;">dict</span>(global_counts)</span></code></pre></div></div>
 <p>The fix does not change the algorithm. <strong>Cut the file into many more chunks than there are processes</strong>, for example chunks of about 50 MB, and let the pool hand them out. Memory per worker then depends on the chunk size, not the file size, and the total stays bounded however large the corpus gets. Training the OpenWebText tokenizer is the next step, and it will need this change.</p>
 </section>
 </section>
+<section id="sec-merge-loop" class="level3">
+<h3 class="anchored" data-anchor-id="sec-merge-loop">1.4 The merge loop, from naive to fast</h3>
+<p>Pre-tokenization reduces 2.23 GB of text to about 60,000 weighted pre-tokens, read once. The merge loop then runs about 10,000 times on those pre-tokens, and in Algorithm 1 every round starts from scratch: lines 5 to 8 recount every pair of every pre-token, and line 11 rewrites every pre-token. Yet one merge changes very little.</p>
+<section id="most-pre-tokens-never-see-a-given-merge" class="level4">
+<h4 class="anchored" data-anchor-id="most-pre-tokens-never-see-a-given-merge">Most pre-tokens never see a given merge</h4>
+<p>A merge of <img src="https://latex.codecogs.com/png.latex?(a%5E%5Cstar,%20b%5E%5Cstar)"> changes a pre-token only if <img src="https://latex.codecogs.com/png.latex?a%5E%5Cstar"> is directly followed by <img src="https://latex.codecogs.com/png.latex?b%5E%5Cstar"> somewhere in it. On the TinyStories validation split, I recorded how many of the 13,111 distinct pre-tokens each of the first 1,000 merges actually changes. <strong>The median merge changes 8 of them</strong>, about 0.06 %; the mean is 47 and the largest is 1,768. On the training split the picture is the same: over all 9,743 merges, the median merge changes 3 of the 59,933 pre-tokens. A few merges touch thousands of pre-tokens, because they join very common pairs, such as a space followed by <code>t</code>, the first merge on TinyStories. Most merges build a longer, rarer piece of a few words. For all the other pre-tokens, the recount in lines 5 to 8 finds exactly the pairs it found in the previous round.</p>
+<p>So the counts can be kept from one round to the next and corrected only where a merge changes something. That needs two structures, both built once before the first merge:</p>
+<ul>
+<li>the <strong>pair counts</strong> <img src="https://latex.codecogs.com/png.latex?N(a,%20b)">, as in Algorithm 1, but kept up to date instead of being recomputed;</li>
+<li>an <strong>inverted index</strong> <img src="https://latex.codecogs.com/png.latex?I(a,%20b)">: the set of indices <img src="https://latex.codecogs.com/png.latex?j"> of the pre-tokens whose tokens <img src="https://latex.codecogs.com/png.latex?t_j"> contain the pair <img src="https://latex.codecogs.com/png.latex?(a,%20b)">, at least once.</li>
+</ul>
+<p>The index is what makes the update cheap. Without it, finding the pre-tokens that contain <img src="https://latex.codecogs.com/png.latex?(a%5E%5Cstar,%20b%5E%5Cstar)"> would again mean scanning all of them. With it, the merge visits exactly <img src="https://latex.codecogs.com/png.latex?I(a%5E%5Cstar,%20b%5E%5Cstar)">.</p>
+</section>
+<section id="the-first-merge-step-by-step" class="level4">
+<h4 class="anchored" data-anchor-id="the-first-merge-step-by-step">The first merge, step by step</h4>
+<p>Take the handout’s corpus again, with its pre-tokens numbered in order: <code>low</code> (<img src="https://latex.codecogs.com/png.latex?j%20=%200">, 5 times), <code>lower</code> (<img src="https://latex.codecogs.com/png.latex?j%20=%201">, twice), <code>widest</code> (<img src="https://latex.codecogs.com/png.latex?j%20=%202">, 3 times) and <code>newest</code> (<img src="https://latex.codecogs.com/png.latex?j%20=%203">, 6 times). After the initial count, part of the two structures reads:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Pair</th>
+<th style="text-align: right;"><img src="https://latex.codecogs.com/png.latex?N"></th>
+<th style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?I"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>(s, t)</code></td>
+<td style="text-align: right;">9</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?%5C%7B2,%203%5C%7D"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>(e, s)</code></td>
+<td style="text-align: right;">9</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?%5C%7B2,%203%5C%7D"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>(w, e)</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?%5C%7B1,%203%5C%7D"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>(l, o)</code></td>
+<td style="text-align: right;">7</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?%5C%7B0,%201%5C%7D"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>(o, w)</code></td>
+<td style="text-align: right;">7</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?%5C%7B0,%201%5C%7D"></td>
+</tr>
+</tbody>
+</table>
+<p>The tie between <code>(s, t)</code> and <code>(e, s)</code> goes to <code>(s, t)</code>. Its index sends the update to <code>widest</code> and <code>newest</code> only; <code>low</code> and <code>lower</code> are not read at all. For each of the two, the update removes the pre-token’s old pairs from <img src="https://latex.codecogs.com/png.latex?N"> and adds its new ones, weighted by its count:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?j"></th>
+<th style="text-align: left;">Before</th>
+<th style="text-align: left;">After</th>
+<th style="text-align: left;">Change to <img src="https://latex.codecogs.com/png.latex?N"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">2</td>
+<td style="text-align: left;"><code>w i d e s t</code></td>
+<td style="text-align: left;"><code>w i d e st</code></td>
+<td style="text-align: left;"><code>(e, s)</code> <img src="https://latex.codecogs.com/png.latex?-3">, <code>(s, t)</code> <img src="https://latex.codecogs.com/png.latex?-3">, <code>(e, st)</code> <img src="https://latex.codecogs.com/png.latex?+3"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">3</td>
+<td style="text-align: left;"><code>n e w e s t</code></td>
+<td style="text-align: left;"><code>n e w e st</code></td>
+<td style="text-align: left;"><code>(e, s)</code> <img src="https://latex.codecogs.com/png.latex?-6">, <code>(s, t)</code> <img src="https://latex.codecogs.com/png.latex?-6">, <code>(e, st)</code> <img src="https://latex.codecogs.com/png.latex?+6"></td>
+</tr>
+</tbody>
+</table>
+<p>The pairs <code>w i</code>, <code>i d</code>, <code>d e</code>, <code>n e</code>, <code>e w</code> and <code>w e</code> are removed and added back unchanged, so their counts do not move. After the update, <code>(s, t)</code> and <code>(e, s)</code> have count 0 and leave both structures, and the new pair <code>(e, st)</code> has count 9 and index <img src="https://latex.codecogs.com/png.latex?%5C%7B2,%203%5C%7D">. It is now the most frequent pair, ahead of <code>(w, e)</code> with 8, which is the handout’s second merge, <code>e st</code>.</p>
+</section>
+<section id="the-algorithm" class="level4">
+<h4 class="anchored" data-anchor-id="the-algorithm">The algorithm</h4>
+<div class="algorithm">
+<p><span class="algo-label">Algorithm 3</span> <span class="algo-title">Byte-level BPE training with incremental pair counts and an inverted index</span></p>
+<p><strong>Input:</strong> distinct pre-tokens <img src="https://latex.codecogs.com/png.latex?w_1,%20%5Cldots,%20w_m"> and their counts <img src="https://latex.codecogs.com/png.latex?f_1,%20%5Cldots,%20f_m"> (Algorithm 2); special tokens <img src="https://latex.codecogs.com/png.latex?s_1,%20%5Cldots,%20s_k">; target vocabulary size <img src="https://latex.codecogs.com/png.latex?V"></p>
+<p><strong>Output:</strong> vocabulary <img src="https://latex.codecogs.com/png.latex?%5Cmathrm%7Bvocab%7D">; ordered list of merges <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%20M"></p>
+<ol type="1">
+<li><img src="https://latex.codecogs.com/png.latex?%5Cmathrm%7Bvocab%7D%20%5Cleftarrow"> the 256 bytes and <img src="https://latex.codecogs.com/png.latex?s_1,%20%5Cldots,%20s_k">, as in Algorithm 1; <img src="https://latex.codecogs.com/png.latex?%5C;%5Cmathcal%20M%20%5Cleftarrow%20()"></li>
+<li><strong>for</strong> <img src="https://latex.codecogs.com/png.latex?j%20=%201,%20%5Cldots,%20m"> <strong>do</strong> <img src="https://latex.codecogs.com/png.latex?t_j%20%5Cleftarrow"> the bytes of <img src="https://latex.codecogs.com/png.latex?%5Coperatorname%7Butf8%7D(w_j)">, one token each</li>
+<li><img src="https://latex.codecogs.com/png.latex?N%20%5Cleftarrow%200">; <img src="https://latex.codecogs.com/png.latex?%5C;I(p)%20%5Cleftarrow%20%5Cvarnothing"> for every pair <img src="https://latex.codecogs.com/png.latex?p"> <span class="algo-comment">built once, before the first merge</span></li>
+<li><strong>for</strong> <img src="https://latex.codecogs.com/png.latex?j%20=%201,%20%5Cldots,%20m"> <strong>do</strong>
+<ol type="1">
+<li><strong>for</strong> each adjacent pair <img src="https://latex.codecogs.com/png.latex?p"> in <img src="https://latex.codecogs.com/png.latex?t_j"> <strong>do</strong> <img src="https://latex.codecogs.com/png.latex?N(p)%20%5Cleftarrow%20N(p)%20+%20f_j">; <img src="https://latex.codecogs.com/png.latex?%5C;I(p)%20%5Cleftarrow%20I(p)%20%5Ccup%20%5C%7Bj%5C%7D"></li>
+</ol></li>
+<li><strong>end for</strong></li>
+<li><strong>while</strong> <img src="https://latex.codecogs.com/png.latex?%7C%5Cmathrm%7Bvocab%7D%7C%20%3C%20V"> <strong>and</strong> <img src="https://latex.codecogs.com/png.latex?N"> has a pair <strong>do</strong>
+<ol type="1">
+<li><img src="https://latex.codecogs.com/png.latex?p%5E%5Cstar%20=%20(a%5E%5Cstar,%20b%5E%5Cstar)%20%5Cleftarrow%20%5Carg%5Cmax_%7Bp%7D%20%5Cbig(N(p),%20p%5Cbig)"> <span class="algo-comment">still a pass over all pairs</span></li>
+<li><img src="https://latex.codecogs.com/png.latex?%5CDelta%20%5Cleftarrow%20%5Cvarnothing"> <span class="algo-comment">pairs whose count changes</span></li>
+<li><strong>for each</strong> <img src="https://latex.codecogs.com/png.latex?j%20%5Cin%20I(p%5E%5Cstar)"> <strong>do</strong> <span class="algo-comment">only the pre-tokens that contain <img src="https://latex.codecogs.com/png.latex?p%5E%5Cstar"></span>
+<ol type="1">
+<li><img src="https://latex.codecogs.com/png.latex?D_%7B%5Ctext%7Bold%7D%7D%20%5Cleftarrow"> the pairs of <img src="https://latex.codecogs.com/png.latex?t_j">, each counted <img src="https://latex.codecogs.com/png.latex?f_j"> times per occurrence</li>
+<li><img src="https://latex.codecogs.com/png.latex?t_j%20%5Cleftarrow%20%5Coperatorname%7BMerge%7D(t_j,%20a%5E%5Cstar,%20b%5E%5Cstar)">; <img src="https://latex.codecogs.com/png.latex?%5C;D_%7B%5Ctext%7Bnew%7D%7D%20%5Cleftarrow"> the pairs of <img src="https://latex.codecogs.com/png.latex?t_j">, counted the same way</li>
+<li><img src="https://latex.codecogs.com/png.latex?N%20%5Cleftarrow%20N%20-%20D_%7B%5Ctext%7Bold%7D%7D%20+%20D_%7B%5Ctext%7Bnew%7D%7D"> <span class="algo-comment">no other count changes</span></li>
+<li><strong>for each</strong> pair <img src="https://latex.codecogs.com/png.latex?p"> in <img src="https://latex.codecogs.com/png.latex?D_%7B%5Ctext%7Bold%7D%7D"> but not in <img src="https://latex.codecogs.com/png.latex?D_%7B%5Ctext%7Bnew%7D%7D"> <strong>do</strong> <img src="https://latex.codecogs.com/png.latex?I(p)%20%5Cleftarrow%20I(p)%20%5Csetminus%20%5C%7Bj%5C%7D"></li>
+<li><strong>for each</strong> pair <img src="https://latex.codecogs.com/png.latex?p"> in <img src="https://latex.codecogs.com/png.latex?D_%7B%5Ctext%7Bnew%7D%7D"> but not in <img src="https://latex.codecogs.com/png.latex?D_%7B%5Ctext%7Bold%7D%7D"> <strong>do</strong> <img src="https://latex.codecogs.com/png.latex?I(p)%20%5Cleftarrow%20I(p)%20%5Ccup%20%5C%7Bj%5C%7D"></li>
+<li><img src="https://latex.codecogs.com/png.latex?%5CDelta%20%5Cleftarrow%20%5CDelta%20%5Ccup%20D_%7B%5Ctext%7Bold%7D%7D%20%5Ccup%20D_%7B%5Ctext%7Bnew%7D%7D"></li>
+</ol></li>
+<li><strong>end for</strong></li>
+<li><strong>for each</strong> <img src="https://latex.codecogs.com/png.latex?p%20%5Cin%20%5CDelta"> with <img src="https://latex.codecogs.com/png.latex?N(p)%20=%200"> <strong>do</strong> delete <img src="https://latex.codecogs.com/png.latex?N(p)"> and <img src="https://latex.codecogs.com/png.latex?I(p)"> <span class="algo-comment"><img src="https://latex.codecogs.com/png.latex?p%5E%5Cstar"> always leaves here</span></li>
+<li>Append <img src="https://latex.codecogs.com/png.latex?p%5E%5Cstar"> to <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%20M">; <img src="https://latex.codecogs.com/png.latex?%5C;%5Cmathrm%7Bvocab%7D%5B%5C,%7C%5Cmathrm%7Bvocab%7D%7C%5C,%5D%20%5Cleftarrow%20a%5E%5Cstar%20%5CVert%20b%5E%5Cstar"></li>
+</ol></li>
+<li><strong>end while</strong></li>
+<li><strong>return</strong> <img src="https://latex.codecogs.com/png.latex?%5Cmathrm%7Bvocab%7D,%20%5Cmathcal%20M"></li>
+</ol>
+</div>
+<p>Algorithm 3 learns the same merges as Algorithm 1, in the same order. After line 18 the counts <img src="https://latex.codecogs.com/png.latex?N"> are exactly what lines 5 to 8 of Algorithm 1 would recount from the new tokens: the pre-tokens outside <img src="https://latex.codecogs.com/png.latex?I(p%5E%5Cstar)"> did not change, and each one inside it has had its old contribution replaced by its new one. The arg max on line 8 therefore sees the same counts, and the same tie-break chooses the same pair.</p>
+<p>Three details of lines 10 to 18 keep this correct.</p>
+<ul>
+<li><strong>Remove the whole old pre-token, add the whole new one.</strong> It is tempting to update only the neighbors of each merged occurrence: in <code>n e w e s t</code>, decrease <code>(e, s)</code> and increase <code>(e, st)</code>. That needs special cases as soon as two occurrences touch, as in <code>a a a a</code> merged on <code>(a, a)</code>, where the neighbor of one merge is the other. Subtracting <img src="https://latex.codecogs.com/png.latex?D_%7B%5Ctext%7Bold%7D%7D"> and adding <img src="https://latex.codecogs.com/png.latex?D_%7B%5Ctext%7Bnew%7D%7D"> costs a little more and has no special case.</li>
+<li><strong>The index records presence, not occurrences.</strong> A pre-token can contain a pair twice, and a merge can remove one occurrence and keep the other. So <img src="https://latex.codecogs.com/png.latex?j"> leaves <img src="https://latex.codecogs.com/png.latex?I(p)"> only when <img src="https://latex.codecogs.com/png.latex?p"> is absent from <img src="https://latex.codecogs.com/png.latex?D_%7B%5Ctext%7Bnew%7D%7D"> (line 14), not whenever one occurrence disappears. Because <img src="https://latex.codecogs.com/png.latex?I(p)"> is a set, <img src="https://latex.codecogs.com/png.latex?j"> is listed once however often <img src="https://latex.codecogs.com/png.latex?p"> occurs.</li>
+<li><strong><img src="https://latex.codecogs.com/png.latex?p%5E%5Cstar"> disappears completely.</strong> <img src="https://latex.codecogs.com/png.latex?%5Coperatorname%7BMerge%7D"> replaces every occurrence of <img src="https://latex.codecogs.com/png.latex?p%5E%5Cstar">, so its count drops to 0 and line 18 removes it. Without that clean-up, pairs with count 0 would pile up in <img src="https://latex.codecogs.com/png.latex?N"> and slow down every later arg max.</li>
+</ul>
+<p>In my implementation, the pre-tokens move from the dictionary of 1.2 into two parallel lists, so a pre-token is identified by its position <img src="https://latex.codecogs.com/png.latex?j"> and can be rewritten in place, without rehashing a dictionary key. The initial count is lines 2 to 6 of Algorithm 3:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>cs336_basics/tokenizer.py · train_bpe, building the counts and the index</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="cs336_basics/tokenizer.py · train_bpe, building the counts and the index" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1">words <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">list</span>(tokens_freq.keys())            <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># t_j, rewritten by each merge</span></span>
+<span id="cb6-2">freqs <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">list</span>(tokens_freq.values())          <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># f_j, never changes</span></span>
+<span id="cb6-3"></span>
+<span id="cb6-4">pair_counts <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> Counter()                     <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># N</span></span>
+<span id="cb6-5">pair_to_words <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> defaultdict(<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">set</span>)            <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># I</span></span>
+<span id="cb6-6"></span>
+<span id="cb6-7"><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> idx, (tokens, freq) <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">enumerate</span>(<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">zip</span>(words, freqs)):</span>
+<span id="cb6-8">    local_stats <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> get_token_stats(tokens, freq)   <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># pairs of t_j, weighted by f_j</span></span>
+<span id="cb6-9">    pair_counts.update(local_stats)</span>
+<span id="cb6-10">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> pair <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> local_stats:</span>
+<span id="cb6-11">        pair_to_words[pair].add(idx)</span></code></pre></div></div>
+</div>
+<p>and each round of the loop is lines 8 to 19:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>cs336_basics/tokenizer.py · train_bpe, one merge (condensed)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="cs336_basics/tokenizer.py · train_bpe, one merge (condensed)" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1">best_pair <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">max</span>(pair_counts, key<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">lambda</span> p: (pair_counts[p], p))</span>
+<span id="cb7-2"></span>
+<span id="cb7-3">touched_pairs <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">set</span>()</span>
+<span id="cb7-4"><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> idx <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">list</span>(pair_to_words[best_pair]):  <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># a copy: the loop edits this set</span></span>
+<span id="cb7-5">    old_stats <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> get_token_stats(words[idx], freqs[idx])</span>
+<span id="cb7-6">    words[idx] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> merge_word(words[idx], best_pair)</span>
+<span id="cb7-7">    new_stats <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> get_token_stats(words[idx], freqs[idx])</span>
+<span id="cb7-8"></span>
+<span id="cb7-9">    pair_counts.subtract(old_stats)         <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># N - D_old</span></span>
+<span id="cb7-10">    pair_counts.update(new_stats)           <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">#   + D_new</span></span>
+<span id="cb7-11"></span>
+<span id="cb7-12">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> pair <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> old_stats.keys() <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span> new_stats.keys():</span>
+<span id="cb7-13">        pair_to_words[pair].discard(idx)</span>
+<span id="cb7-14">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> pair <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> new_stats.keys() <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span> old_stats.keys():</span>
+<span id="cb7-15">        pair_to_words[pair].add(idx)</span>
+<span id="cb7-16">    touched_pairs.update(old_stats)</span>
+<span id="cb7-17">    touched_pairs.update(new_stats)</span>
+<span id="cb7-18"></span>
+<span id="cb7-19"><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> pair <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> touched_pairs:                  <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># forget pairs that disappeared</span></span>
+<span id="cb7-20">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">if</span> pair_counts[pair] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">&lt;=</span> <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>:</span>
+<span id="cb7-21">        pair_counts.pop(pair, <span class="va" style="color: #111111;
+background-color: null;
+font-style: inherit;">None</span>)</span>
+<span id="cb7-22">        pair_to_words.pop(pair, <span class="va" style="color: #111111;
+background-color: null;
+font-style: inherit;">None</span>)</span>
+<span id="cb7-23"></span>
+<span id="cb7-24">vocab[<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">len</span>(vocab)] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> best_pair[<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span> best_pair[<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>]</span>
+<span id="cb7-25">merges.append(best_pair)</span></code></pre></div></div>
+</div>
+<p>The <code>list(...)</code> copy on the loop line is required. Each pre-token in <code>pair_to_words[best_pair]</code> loses <code>best_pair</code> when it is merged, so the loop removes elements from the very set it walks through, and Python raises <code>RuntimeError: Set changed size during iteration</code> without the copy.</p>
+</section>
+<section id="what-it-changes" class="level4">
+<h4 class="anchored" data-anchor-id="what-it-changes">What it changes</h4>
+<p>To measure the difference, I wrote a direct implementation of Algorithm 1 that uses the same helper functions, <code>get_token_stats</code> and <code>merge_word</code>, and timed both versions on the TinyStories validation split for the first 1,000 merges. Both produce the same 1,000 merges, in the same order. The timing script, <a href="https://github.com/desire-del/desire-del.github.io/blob/master/projects/cs336-assignment-1/experiments/merge_loop_timing.py"><code>experiments/merge_loop_timing.py</code></a>, sits next to this page.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">First 1,000 merges, TinyStories validation (13,111 pre-tokens)</th>
+<th style="text-align: right;">Algorithm 1 (naive)</th>
+<th style="text-align: right;">Algorithm 3 (incremental)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Building <img src="https://latex.codecogs.com/png.latex?N"> and <img src="https://latex.codecogs.com/png.latex?I"> once</td>
+<td style="text-align: right;">n/a</td>
+<td style="text-align: right;">0.08 s</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Recounting all pairs (lines 5–8)</td>
+<td style="text-align: right;">30.8 s</td>
+<td style="text-align: right;">n/a</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Choosing the best pair (arg max)</td>
+<td style="text-align: right;">included above</td>
+<td style="text-align: right;">1.6 s</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Merging and updating</td>
+<td style="text-align: right;">19.1 s</td>
+<td style="text-align: right;">1.1 s</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Total</strong></td>
+<td style="text-align: right;"><strong>49.9 s</strong></td>
+<td style="text-align: right;"><strong>2.8 s</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The incremental loop is about 18 times faster here, and the gap grows with the size of the corpus, because the naive version pays for every pre-token on every merge.</p>
+<div class="a1-callout">
+<p><strong>Measured on the TinyStories training split (12 cores, 15 GB RAM under WSL), vocabulary of 10,000.</strong> Starting from the 59,933 pre-tokens, building <img src="https://latex.codecogs.com/png.latex?N"> and <img src="https://latex.codecogs.com/png.latex?I"> takes <strong>0.9 s</strong> and the 9,743 merges take <strong>250 s</strong>. Of those, applying the merges and updating <img src="https://latex.codecogs.com/png.latex?N"> and <img src="https://latex.codecogs.com/png.latex?I"> takes only <strong>10 s</strong>; the other <strong>239 s, 96 % of the loop</strong>, are spent in the arg max on line 8. The complete <code>train_bpe</code>, pre-tokenization included, runs in <strong>357 s</strong>, about 6 minutes. Its merges are the same 9,743, in the same order, as the instrumented copy of the loop used for these timings.</p>
+</div>
+</section>
+<section id="what-is-still-slow" class="level4">
+<h4 class="anchored" data-anchor-id="what-is-still-slow">What is still slow</h4>
+<p>The incremental update removed the cost it was designed to remove: rewriting pre-tokens and recounting pairs now takes 10 seconds for the whole vocabulary. What is left is line 8. To find the best pair, <code>max</code> still visits every pair in <img src="https://latex.codecogs.com/png.latex?N"> and builds a <code>(count, pair)</code> key for each, on every merge. <img src="https://latex.codecogs.com/png.latex?N"> starts with 2,108 distinct pairs, and each merge adds the pairs its new token forms with its neighbors, so this single line now does almost all the work of the loop, and it is the part that does not shrink when a merge is small.</p>
+<p>The next step is therefore to stop scanning all pairs to find the largest one. A max-heap of <img src="https://latex.codecogs.com/png.latex?(N(p),%20p)"> gives the best pair in logarithmic time. Its entries go stale when counts change, so a common approach is to push a new entry at every change and, when popping, discard entries whose count no longer matches <img src="https://latex.codecogs.com/png.latex?N">. The ordering also has to respect the tie-break, which with Python’s <code>heapq</code> (a min-heap) means wrapping pairs of <code>bytes</code> in a key that reverses their comparison. I have not implemented this yet.</p>
+</section>
+</section>
 <section id="sec-next" class="level3 unnumbered">
 <h3 class="unnumbered anchored" data-anchor-id="sec-next">Next in Part 1</h3>
 <p>The rest of Part 1 is being written:</p>
 <ul>
-<li><strong>1.4 · The merge loop, from naive to fast.</strong> Incremental pair counts and an inverted index from pairs to the words that contain them, the profile that shows choosing the best pair now takes about half the training time, and a priority queue to fix it.</li>
 <li><strong>1.5 · Training results.</strong> Time, memory and the longest tokens for TinyStories (10K vocabulary) and OpenWebText (32K).</li>
 <li><strong>1.6 · Encoding and decoding.</strong> Replaying merges by rank, special tokens, malformed bytes and streaming large files with <code>encode_iterable</code>.</li>
 <li><strong>1.7 · Tokenizer experiments.</strong> Compression ratios (TinyStories: 4.03 bytes per token), cross-domain tokenization, throughput, and why <code>uint16</code> is enough for token IDs.</li>
@@ -3612,16 +3886,16 @@ Technical conditions for general state spaces
 </section>
 <section id="why-clipping-the-ratio-alone-is-not-enough" class="level4">
 <h4 class="anchored" data-anchor-id="why-clipping-the-ratio-alone-is-not-enough">Why clipping the ratio alone is not enough</h4>
-<p>Take one sample from the corridor batch: <em>right</em> in <img src="https://latex.codecogs.com/png.latex?s_3">, with advantage <img src="https://latex.codecogs.com/png.latex?%5Chat%20A=+14">, collected at <img src="https://latex.codecogs.com/png.latex?p=0.2">. Its ratio is <img src="https://latex.codecogs.com/png.latex?%5Crho=p'/0.2">. The unclipped term <img src="https://latex.codecogs.com/png.latex?%5Crho%5Chat%20A"> keeps rewarding larger <img src="https://latex.codecogs.com/png.latex?p'"> without limit. Clipping the ratio to <img src="https://latex.codecogs.com/png.latex?%5B1-%5Cepsilon,1+%5Cepsilon%5D=%5B0.8,1.2%5D"> stops that reward once <img src="https://latex.codecogs.com/png.latex?p'%3E0.24">, which is what we want.</p>
-<p>Now take <em>right</em> in <img src="https://latex.codecogs.com/png.latex?s_2">, with <img src="https://latex.codecogs.com/png.latex?%5Chat%20A=-6">. If <img src="https://latex.codecogs.com/png.latex?p'"> has drifted <em>up</em>, this sample’s term <img src="https://latex.codecogs.com/png.latex?%5Crho%5Chat%20A"> becomes more negative and its gradient pushes <img src="https://latex.codecogs.com/png.latex?p'"> back down: a useful correction. Clipping the ratio alone would flatten that term above <img src="https://latex.codecogs.com/png.latex?%5Crho=1.2"> and delete the correction. We want to stop rewarding moves that look profitable, but keep penalizing moves that look harmful. Taking the smaller of the unclipped and clipped terms does exactly that:</p>
+<p>Take one sample from the corridor batch: <em>right</em> in <img src="https://latex.codecogs.com/png.latex?s_3">, with <span class="sym-2">advantage</span> <img src="https://latex.codecogs.com/png.latex?%5Cclass%7Bsym-2%7D%7B%5Chat%20A%7D=+14">, collected at <img src="https://latex.codecogs.com/png.latex?p=0.2">. Its <span class="sym-1">ratio</span> is <img src="https://latex.codecogs.com/png.latex?%5Cclass%7Bsym-1%7D%7B%5Crho%7D=p'/0.2">. The unclipped term <img src="https://latex.codecogs.com/png.latex?%5Cclass%7Bsym-1%7D%7B%5Crho%7D%5Cclass%7Bsym-2%7D%7B%5Chat%20A%7D"> keeps rewarding larger <img src="https://latex.codecogs.com/png.latex?p'"> without limit. Clipping the ratio to <img src="https://latex.codecogs.com/png.latex?%5B1-%5Cclass%7Bsym-3%7D%7B%5Cepsilon%7D,1+%5Cclass%7Bsym-3%7D%7B%5Cepsilon%7D%5D=%5B0.8,1.2%5D">, the band set by the <span class="sym-3">clipping threshold</span> <img src="https://latex.codecogs.com/png.latex?%5Cclass%7Bsym-3%7D%7B%5Cepsilon%7D=0.2">, stops that reward once <img src="https://latex.codecogs.com/png.latex?p'%3E0.24">, which is what we want.</p>
+<p>Now take <em>right</em> in <img src="https://latex.codecogs.com/png.latex?s_2">, with <img src="https://latex.codecogs.com/png.latex?%5Cclass%7Bsym-2%7D%7B%5Chat%20A%7D=-6">. If <img src="https://latex.codecogs.com/png.latex?p'"> has drifted <em>up</em>, this sample’s term <img src="https://latex.codecogs.com/png.latex?%5Cclass%7Bsym-1%7D%7B%5Crho%7D%5Cclass%7Bsym-2%7D%7B%5Chat%20A%7D"> becomes more negative and its gradient pushes <img src="https://latex.codecogs.com/png.latex?p'"> back down: a useful correction. Clipping the ratio alone would flatten that term above <img src="https://latex.codecogs.com/png.latex?%5Cclass%7Bsym-1%7D%7B%5Crho%7D=1.2"> and delete the correction. We want to stop rewarding moves that look profitable, but keep penalizing moves that look harmful. Taking the smaller of the unclipped and clipped terms does exactly that:</p>
 <div class="pg-equation">
-<p><span id="eq-ppo-clip"><img src="https://latex.codecogs.com/png.latex?%0A%5Cboxed%7BL%5E%7B%5Crm%20CLIP%7D(%5Ctheta)=%5Cmathbb%20E_%7B%5Crm%20old%7D%5CBig%5B%7B%5Ccolor%7B#426B9A%7D%7B%5Cmin%7D%7D%5CBig(%5Crho_t(%5Ctheta)%5Chat%20A_t,%5C%20%5Coperatorname%7Bclip%7D%5Cbig(%5Crho_t(%5Ctheta),1-%5Cepsilon,1+%5Cepsilon%5Cbig)%5Chat%20A_t%5CBig)%5CBig%5D.%7D%0A%5Ctag%7B43%7D"></span></p>
+<p><span id="eq-ppo-clip"><img src="https://latex.codecogs.com/png.latex?%0A%5Cboxed%7BL%5E%7B%5Crm%20CLIP%7D(%5Ctheta)=%5Cmathbb%20E_%7B%5Crm%20old%7D%5CBig%5B%7B%5Ccolor%7B#426B9A%7D%7B%5Cmin%7D%7D%5CBig(%5Cclass%7Bsym-1%7D%7B%5Crho_t(%5Ctheta)%7D%5Cclass%7Bsym-2%7D%7B%5Chat%20A_t%7D,%5C%20%5Coperatorname%7Bclip%7D%5Cbig(%5Cclass%7Bsym-1%7D%7B%5Crho_t(%5Ctheta)%7D,1-%5Cclass%7Bsym-3%7D%7B%5Cepsilon%7D,1+%5Cclass%7Bsym-3%7D%7B%5Cepsilon%7D%5Cbig)%5Cclass%7Bsym-2%7D%7B%5Chat%20A_t%7D%5CBig)%5CBig%5D.%7D%0A%5Ctag%7B43%7D"></span></p>
 </div>
 </section>
 <section id="both-signs-every-region" class="level4">
 <h4 class="anchored" data-anchor-id="both-signs-every-region">Both signs, every region</h4>
-<p>Multiplying by a positive <img src="https://latex.codecogs.com/png.latex?%5Chat%20A"> preserves order and a negative one reverses it, so the per-sample objective is</p>
-<p><span id="eq-piecewise"><img src="https://latex.codecogs.com/png.latex?%0A%5Cell(%5Crho,%5Chat%20A)=%0A%5Cbegin%7Bcases%7D%0A%5Chat%20A%5C,%5Cmin(%5Crho,1+%5Cepsilon),%20&amp;%20%5Chat%20A%3E0,%5C%5C%0A%5Chat%20A%5C,%5Cmax(%5Crho,1-%5Cepsilon),%20&amp;%20%5Chat%20A%3C0.%0A%5Cend%7Bcases%7D%0A%5Ctag%7B44%7D"></span></p>
+<p>Multiplying by a positive <img src="https://latex.codecogs.com/png.latex?%5Cclass%7Bsym-2%7D%7B%5Chat%20A%7D"> preserves order and a negative one reverses it, so the per-sample objective is</p>
+<p><span id="eq-piecewise"><img src="https://latex.codecogs.com/png.latex?%0A%5Cell(%5Cclass%7Bsym-1%7D%7B%5Crho%7D,%5Cclass%7Bsym-2%7D%7B%5Chat%20A%7D)=%0A%5Cbegin%7Bcases%7D%0A%5Cclass%7Bsym-2%7D%7B%5Chat%20A%7D%5C,%5Cmin(%5Cclass%7Bsym-1%7D%7B%5Crho%7D,1+%5Cclass%7Bsym-3%7D%7B%5Cepsilon%7D),%20&amp;%20%5Cclass%7Bsym-2%7D%7B%5Chat%20A%7D%3E0,%5C%5C%0A%5Cclass%7Bsym-2%7D%7B%5Chat%20A%7D%5C,%5Cmax(%5Cclass%7Bsym-1%7D%7B%5Crho%7D,1-%5Cclass%7Bsym-3%7D%7B%5Cepsilon%7D),%20&amp;%20%5Cclass%7Bsym-2%7D%7B%5Chat%20A%7D%3C0.%0A%5Cend%7Bcases%7D%0A%5Ctag%7B44%7D"></span></p>
 <div class="pg-clipping-table">
 <table class="caption-top table">
 <colgroup>
